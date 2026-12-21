@@ -1,0 +1,231 @@
+.sheetTools,
+.sheetTools > div {
+  flex-wrap: wrap;
+}
+.sheetTools button {
+  padding: 8px;
+}
+.sheet.club {
+  --navy: #202e4d;
+  color: var(--navy);
+}
+.club .badge {
+  display: grid;
+  place-items: center;
+  background: var(--navy);
+  color: white;
+  padding: 0 0.35em;
+  min-width: 2.5em;
+  height: 2.5em;
+  letter-spacing: -0.04em;
+  border-radius: 4px;
+  font-size: 1.3em;
+}
+.club .passport {
+  display: grid;
+  grid-template-columns: 22% 22% 33% 23%;
+  border: 1.5px solid var(--navy);
+  padding: 0;
+  margin: 0;
+  font-size: 0.92em;
+}
+.passport > div {
+  padding: 0.7em;
+}
+.passport > div:first-child {
+  display: flex;
+  align-items: center;
+  gap: 0.7em;
+}
+.passport > div + div {
+  border-left: 1px solid var(--navy);
+}
+.passport span {
+  display: block;
+  font-size: 0.85em;
+  font-weight: 800;
+  text-transform: uppercase;
+  color: #485870;
+}
+.passport hr {
+  border: none;
+  border-top: 1px solid #bac3cf;
+}
+.clubRow {
+  border: 1px solid var(--navy);
+  border-top: 0;
+  padding: 1em;
+  break-inside: avoid;
+}
+.clubBody {
+  display: grid;
+  grid-template-columns: 41% minmax(0, 1fr);
+  gap: 1.35em;
+  align-items: center;
+}
+.clubBody.plain {
+  display: block;
+}
+.clubText p {
+  margin: 0.55em 0;
+}
+.club .duration {
+  display: block;
+  margin-top: 0.8em;
+}
+.club .drawing small {
+  font-size: 0.83em;
+}
+.sheet.club.deck {
+  padding: 0;
+  background: transparent;
+  counter-reset: page;
+}
+.club .slide {
+  position: relative;
+  background: white;
+  min-height: 34em;
+  display: grid;
+  align-content: center;
+  padding: 2em 2em 3em;
+  border: 1em solid var(--navy);
+  border-bottom-width: 2.2em;
+  box-shadow:
+    inset 0 0 0 4px white,
+    inset 0 0 0 5px #8d98b0;
+  break-before: page;
+  break-inside: avoid;
+}
+.club .slide:first-child {
+  break-before: auto;
+}
+.slide + .slide {
+  margin-top: 1.2em;
+}
+.slide footer {
+  position: absolute;
+  bottom: -2.1em;
+  height: 2em;
+  color: white;
+  text-align: center;
+  width: 100%;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+.slide .badge {
+  position: absolute;
+  left: 0.55em;
+  top: 0.55em;
+}
+.slide .slideTop {
+  text-align: center;
+  border-bottom: 1px solid #8692ac;
+  padding: 0 3.2em 1em;
+  margin-bottom: 1.45em;
+}
+.slide .slideTop h2 {
+  font:
+    1.85em Georgia,
+    serif;
+  margin-bottom: 0.3em;
+}
+.slide .clubBody {
+  grid-template-columns: 52% 1fr;
+}
+.coverPage {
+  text-align: center;
+}
+.coverPage h2 {
+  font:
+    2.7em Georgia,
+    serif;
+  border-bottom: 1px solid #8692ac;
+  margin: 0.4em auto;
+  padding-bottom: 0.4em;
+}
+@media print {
+  @page slide {
+    size: 320mm 180mm;
+    margin: 0;
+  }
+  .deck,
+  #paper:has(.deck) {
+    page: slide;
+  }
+  .sheet.club.portrait {
+    font-size: 10pt;
+    padding: 0;
+  }
+  .sheet.club.deck {
+    font-size: 14pt;
+  }
+  .club .slide {
+    min-height: 179mm;
+    box-sizing: border-box;
+    margin: 0;
+    break-before: auto;
+    break-after: page;
+  }
+  .club .slide:last-child {
+    break-after: auto;
+  }
+  .club {
+    print-color-adjust: exact;
+  }
+}
+@media screen and (max-width: 800px) {
+  .sheetTools > div {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+  }
+  .club .passport {
+    grid-template-columns: 1fr 1fr;
+  }
+  .passport > div:nth-child(3) {
+    border-left: none;
+  }
+  .passport > div:nth-child(n + 3) {
+    border-top: 1px solid;
+  }
+  .club .clubBody {
+    display: block;
+  }
+  .club .slide {
+    padding: 1.2em;
+    min-height: 26em;
+    border-width: 0.55em;
+    border-bottom-width: 2.2em;
+  }
+  .slide .badge {
+    display: none;
+  }
+  .club .slideTop {
+    padding: 0 0 1em;
+  }
+  .slide .drawing {
+    margin-bottom: 1em;
+  }
+}
+.sessionPick {
+  display: grid;
+  grid-template-columns: 1fr auto auto;
+  align-items: center;
+  gap: 8px;
+  padding-top: 12px;
+  border-top: 1px solid var(--edge);
+}
+aside details {
+  margin: 0;
+}
+aside details label {
+  margin-top: 7px;
+}
+@media screen and (max-width: 700px) {
+  .sessionPick {
+    grid-template-columns: 1fr 1fr;
+  }
+  .sessionPick > div {
+    grid-column: 1/-1;
+  }
+}

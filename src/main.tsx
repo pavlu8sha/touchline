@@ -59,10 +59,20 @@ import {
   type Data,
   type Drill,
   type Plan,
+  readPlan,
 } from "./data";
 import { library, paths, phases, template, weeks } from "./program";
 import { Field, Motion } from "./Field";
 import { Editor } from "./Editor";
+import { Session, unlockSound } from "./Session";
+import {
+  type Live,
+  actual as liveMinutes,
+  begin,
+  pause,
+  store,
+  stored,
+} from "./live.ts";
 import { Cloud } from "./Cloud";
 import { Adapt, StockFields, Shortage, describe } from "./Adapt";
 const key = "touchline.v2";
@@ -194,6 +204,15 @@ function App() {
     }
   }
   /* One step back, offered only until something else changes. */
+  const [live, setLive] = useState<Live | undefined>(() => stored(readPlan));
+  function run(l?: Live) {
+    store(l);
+    setLive(l);
+  }
+  useEffect(() => {
+    /* A reload in the middle of a session goes straight back to the clock. */
+    if (live && live.since !== null) show("live");
+  }, []);
   const [undo, offerUndo] = useState<{ back: Partial<Data>; at: string }>();
   function undoable(change: Partial<Data>, text: string) {
     const back = Object.fromEntries(
@@ -936,7 +955,6 @@ function App() {
           {t("Адаптировать под состав и время|Adapt to squad and time")}
         </button>
         <button
-          className="lime"
           disabled={!p.blocks.length || !p.title.trim()}
           onClick={() => logForm(p)}
         >
@@ -951,7 +969,19 @@ function App() {
           )}
         </small>
         <Workshop {...{ p, t, data, commit, draft, open, layout, setLayout }} />
-        <div className="pair railActions">
+        <div className="railActions">
+          <button
+            className="lime"
+            disabled={!live && !p.blocks.length}
+            onClick={() => {
+              unlockSound();
+              if (!live) run(begin(p, Date.now()));
+              show("live");
+            }}
+          >
+            <Play />
+            {live ? t("Вернуться|Return") : t("Начать|Start")}
+          </button>
           <button onClick={save} className="dark">
             {t("Сохранить|Save")}
           </button>
@@ -1489,13 +1519,15 @@ function App() {
       : t(
           modal === "edit"
             ? "Тактическая доска|Tactical board"
-            : modal === "adapt"
-              ? "Адаптация занятия|Adapt session"
-              : modal === "log"
-                ? "Проведённое занятие|Completed session"
-                : isReport
-                  ? "Отчёт о занятии|Session report"
-                  : "План-конспект|Session outline",
+            : modal === "live"
+              ? live?.plan.title || t("Тренировка|Session")
+              : modal === "adapt"
+                ? "Адаптация занятия|Adapt session"
+                : modal === "log"
+                  ? "Проведённое занятие|Completed session"
+                  : isReport
+                    ? "Отчёт о занятии|Session report"
+                    : "План-конспект|Session outline",
         );
   return (
     <>
@@ -1809,12 +1841,31 @@ function App() {
             }}
           />
         )}
+        {modal === "live" && live && (
+          <Session
+            live={live}
+            change={run}
+            t={t}
+            finish={() => {
+              const now = Date.now();
+              run(pause(live, now));
+              logForm(live.plan);
+              minutes(liveMinutes(live, now));
+            }}
+            discard={() => {
+              close();
+              run(undefined);
+            }}
+          />
+        )}
         {modal === "log" && (
           <form
             onSubmit={(e) => {
               e.preventDefault();
               if (!times.some(Boolean) || !record.team.trim()) return;
-              commit({ log: [completed(record, times), ...data.log] });
+              if (!commit({ log: [completed(record, times), ...data.log] }))
+                return;
+              if (live?.plan.id === record.id) run(undefined);
               close();
               navigate(3);
             }}

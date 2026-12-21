@@ -22,6 +22,7 @@ import {
   Play,
   Copy,
   Check,
+  Shuffle,
   ChevronLeft,
   ChevronRight,
 } from "lucide-react";
@@ -39,6 +40,7 @@ import {
   completed,
   inventory,
   total,
+  lastUsed,
   type Data,
   type Drill,
   type Plan,
@@ -47,6 +49,7 @@ import { library, paths, phases, template, weeks, weekPlans } from "./program";
 import { Field, Motion } from "./Field";
 import { Editor } from "./Editor";
 import { Cloud } from "./Cloud";
+import { Adapt, StockFields, Shortage, describe } from "./Adapt";
 const key = "touchline.v2";
 let previous: string | null = null;
 function boot() {
@@ -305,18 +308,11 @@ function App() {
               </span>
             ),
         )}
+        <Shortage q={q} t={t} />
       </div>
     );
   }
-  const warning = (d: Drill, q: Plan) =>
-    [
-      q.players % d.size
-        ? t("Без роли|Unassigned") + " · " + (q.players % d.size)
-        : "",
-      d.age > q.age ? "U" + d.age + "+" : "",
-    ]
-      .filter(Boolean)
-      .join(" / ");
+  const warning = (d: Drill, q: Plan) => describe(d, q, t);
   const [layout, setLayout] = useState(0),
     [paperField, switchField] = useState(false);
   const [isReport, report] = useState(false);
@@ -369,11 +365,7 @@ function App() {
   }
   function card(d: Drill) {
     const liked = data.favorites.includes(d.id);
-    const last = data.log
-      .filter((a) => a.blocks.some((b) => b.exercise?.id === d.id))
-      .map((a) => a.date)
-      .sort()
-      .at(-1);
+    const last = lastUsed(data.log, d.id, p.team);
     return (
       <article className="card" key={d.id}>
         <button
@@ -396,9 +388,16 @@ function App() {
               {d.size} <Clock3 />
               {d.min} {min}
             </span>
-            {last && (
+            {last.any && (
               <small>
-                {t("Проведено|Last used")} · {last}
+                {p.team.trim()
+                  ? p.team.trim() +
+                    " · " +
+                    (last.team || t("не проводили|not used yet")) +
+                    (last.any !== last.team
+                      ? " · " + t("все группы|all groups") + " " + last.any
+                      : "")
+                  : t("Проведено|Last used") + " · " + last.any}
               </small>
             )}
           </div>
@@ -662,6 +661,18 @@ function App() {
           {t("Свой блок или пауза|Custom block or break")}
         </button>
         {kit(p)}
+        <details>
+          <summary>{t("Инвентарь в наличии|Kit on hand")}</summary>
+          <StockFields
+            stock={p.stock}
+            change={(stock) => draft({ stock })}
+            t={t}
+          />
+        </details>
+        <button disabled={!p.blocks.length} onClick={() => show("adapt")}>
+          <Shuffle />
+          {t("Адаптировать под состав и время|Adapt to squad and time")}
+        </button>
         <div className="pair">
           <button onClick={save} className="dark">
             {t("Сохранить|Save")}
@@ -1059,11 +1070,13 @@ function App() {
       : t(
           modal === "edit"
             ? "Тактическая доска|Tactical board"
-            : modal === "log"
-              ? "Проведённое занятие|Completed session"
-              : isReport
-                ? "Отчёт о занятии|Session report"
-                : "План-конспект|Session outline",
+            : modal === "adapt"
+              ? "Адаптация занятия|Adapt session"
+              : modal === "log"
+                ? "Проведённое занятие|Completed session"
+                : isReport
+                  ? "Отчёт о занятии|Session report"
+                  : "План-конспект|Session outline",
         );
   return (
     <>
@@ -1223,6 +1236,33 @@ function App() {
               </button>
             </div>
           </>
+        )}
+        {modal === "adapt" && (
+          <Adapt
+            p={p}
+            list={list}
+            t={t}
+            apply={(q) => {
+              const keep = p.title.trim() && p.blocks.length;
+              if (
+                commit({
+                  plans: keep
+                    ? [p, ...data.plans.filter((a) => a.id !== p.id)]
+                    : data.plans,
+                  draft: q,
+                })
+              ) {
+                close();
+                say(
+                  keep
+                    ? t(
+                        "Копия в черновике, оригинал в «Моих планах»|Copy in draft, original in Plans",
+                      )
+                    : t("Копия в черновике|Copy in draft"),
+                );
+              }
+            }}
+          />
         )}
         {modal === "log" && (
           <form

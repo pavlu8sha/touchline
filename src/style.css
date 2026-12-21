@@ -837,3 +837,48 @@ fieldset {
     max-width: 60%;
   }
 }
+.stock {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 8px;
+  margin: 8px 0;
+}
+.stock label {
+  display: grid;
+  gap: 4px;
+  font-size: 12px;
+  margin: 0;
+}
+.kit .shortage {
+  flex-basis: 100%;
+  margin: 2px 0 0;
+  font-size: 12px;
+}
+.adapt .changes {
+  list-style: none;
+  padding: 0;
+  margin: 14px 0;
+  display: grid;
+  gap: 8px;
+}
+.adapt .changes li {
+  border: 1px solid #e3e8e2;
+  border-radius: 12px;
+  padding: 10px 12px;
+  display: grid;
+  gap: 6px;
+}
+.adapt .pair label {
+  display: grid;
+  gap: 4px;
+  margin: 0;
+}
+.adapt > button {
+  width: 100%;
+  margin-top: 12px;
+}
+@media (max-width: 480px) {
+  .stock {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}

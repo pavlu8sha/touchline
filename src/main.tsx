@@ -1,5 +1,6 @@
 import { Market } from "./Market";
-import { Store } from "lucide-react";
+import { Store, Clapperboard } from "lucide-react";
+import { Analysis } from "./Analysis";
 import { Video } from "./Video";
 import { Welcome } from "./Welcome";
 import { Replay } from "./Replay";
@@ -83,6 +84,7 @@ const tabs = [
   "Методика|Guides",
   "Мои данные|My data",
   "Витрина|Market",
+  "Разбор видео|Video review",
 ];
 const icons = [
   LayoutGrid,
@@ -92,6 +94,7 @@ const icons = [
   BookOpen,
   Database,
   Store,
+  Clapperboard,
 ];
 const route = new URLSearchParams(location.search);
 function App() {
@@ -1351,6 +1354,16 @@ function App() {
             catalog()
           ) : page === 6 ? (
             <Market {...{ data, t, open, commit }} />
+          ) : page === 7 ? (
+            <Analysis
+              data={data}
+              t={t}
+              commit={commit}
+              toPlan={(block) => {
+                if (commit({ draft: { ...p, blocks: [...p.blocks, block] } }))
+                  say(t("Разбор добавлен в план|Review added to plan"));
+              }}
+            />
           ) : page === 4 ? (
             guides()
           ) : page === 5 ? (

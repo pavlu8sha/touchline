@@ -1154,3 +1154,96 @@ dialog:has(.cinema):not(.edit) {
   width: 18px;
   flex-shrink: 0;
 }
+.analysis {
+  display: grid;
+  gap: 14px;
+  min-width: 0;
+}
+.analysis .academy svg {
+  width: 28px;
+  height: 28px;
+}
+.analysis .pair {
+  display: flex;
+  gap: 8px;
+}
+.analysis .pair > input {
+  flex: 1;
+  min-width: 0;
+}
+.analysis .screen {
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  background: #071510;
+  border-radius: 14px;
+  overflow: hidden;
+  display: block;
+}
+.analysis .screen iframe {
+  width: 100%;
+  height: 100%;
+  border: 0;
+  display: block;
+}
+.analysis .pick {
+  display: grid;
+  gap: 6px;
+  font-size: 13px;
+}
+.analysis .newReview {
+  display: grid;
+  gap: 10px;
+}
+.reviewItem button {
+  width: 100%;
+  display: grid;
+  gap: 4px;
+  text-align: left;
+  justify-items: start;
+}
+.markBar {
+  display: grid;
+  gap: 8px;
+  position: sticky;
+  bottom: 0;
+  background: inherit;
+}
+.markBar kbd {
+  font: inherit;
+  font-size: 11px;
+  opacity: 0.6;
+  border: 1px solid currentColor;
+  border-radius: 4px;
+  padding: 0 4px;
+}
+.analysis .marks {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+  display: grid;
+  gap: 6px;
+}
+.analysis .marks li {
+  display: grid;
+  grid-template-columns: 72px 140px minmax(0, 1fr) auto;
+  gap: 6px;
+  align-items: center;
+}
+.analysis .marks .at {
+  font-variant-numeric: tabular-nums;
+  font-weight: 700;
+}
+.analysis textarea {
+  min-height: 90px;
+}
+@media (max-width: 640px) {
+  .analysis .marks li {
+    grid-template-columns: 64px minmax(0, 1fr) auto;
+  }
+  .analysis .marks li input {
+    grid-column: 1 / -1;
+  }
+  .analysis .pair {
+    flex-wrap: wrap;
+  }
+}

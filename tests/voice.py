@@ -55,7 +55,7 @@ with sync_playwright() as pw:
     p.go_back()
     p.wait_for_selector("dialog", state="hidden")
     click("English")
-    click("Exercises")
+    click("Drills")
     p.locator(".view").first.click()
     click("App voice")
     assert p.evaluate("window.__spoken")[-1]["lang"] == "en-US"

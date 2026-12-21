@@ -1,0 +1,713 @@
+/* Screen layout: phone navigation, plan, drill cards and dialogs.
+   Printing is styled in sheet.css and club.css and must stay untouched here. */
+@media screen {
+  body {
+    -webkit-font-smoothing: antialiased;
+    -webkit-tap-highlight-color: transparent;
+  }
+  html:has(dialog[open]) {
+    overflow: hidden;
+  }
+  h1 {
+    letter-spacing: -0.04em;
+    line-height: 1.15;
+  }
+  button {
+    transition:
+      background-color 0.15s,
+      box-shadow 0.15s,
+      transform 0.12s;
+  }
+  button:active:not(:disabled) {
+    transform: scale(0.97);
+  }
+  input::placeholder,
+  textarea::placeholder {
+    color: #8a9b95;
+  }
+  input:focus,
+  textarea:focus,
+  select:focus {
+    border-color: #30806b;
+  }
+  input[type="file"] {
+    padding: 8px;
+    background: #f7faf8;
+    border-style: dashed;
+    border-color: #b9cbc4;
+    font-size: 13px;
+    color: var(--muted);
+  }
+  input[type="file"]::file-selector-button {
+    font: inherit;
+    font-weight: 750;
+    color: white;
+    background: var(--ink);
+    border: 0;
+    border-radius: 9px;
+    padding: 9px 14px;
+    margin-right: 12px;
+    cursor: pointer;
+  }
+
+  /* Navigation */
+  .tabs {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+  }
+  nav .tabs button:last-child {
+    margin-top: 0;
+  }
+  nav .tabs button:nth-child(5) {
+    margin-top: 18px;
+  }
+  .head {
+    min-height: 44px;
+  }
+
+  /* Catalogue */
+  .chips {
+    gap: 7px;
+  }
+  .filters {
+    gap: 8px;
+  }
+  .filters select,
+  .filters label,
+  .filters button {
+    height: 36px;
+    padding: 0 12px;
+    border: 1px solid var(--edge);
+    border-radius: 18px;
+    background-color: white;
+    font-size: 13px;
+    font-weight: 650;
+    color: var(--ink);
+  }
+  .filters label {
+    cursor: pointer;
+    gap: 7px;
+  }
+  .filters .on {
+    border-color: #24785b;
+    background: #e6f4ed;
+  }
+  .filters small {
+    display: block;
+    margin-left: auto;
+    font-weight: 650;
+  }
+  .cards {
+    align-items: stretch;
+  }
+  .card .caption {
+    padding: 12px 8px 14px;
+  }
+  .card .caption h3 {
+    margin: 4px 0 4px;
+  }
+  .card .view .meta {
+    padding-right: 48px;
+    min-height: 26px;
+  }
+  .card .caption small {
+    padding-right: 48px;
+  }
+  .card .caption .pitchInfo {
+    margin: 0 0 12px;
+    padding: 0;
+  }
+  .card .like {
+    inset: 14px 14px auto auto;
+    left: auto;
+    bottom: auto;
+    width: 36px;
+    height: 36px;
+    color: white;
+    background: #0b3026a6;
+  }
+  .card .plus {
+    inset: auto 12px 12px auto;
+    width: 40px;
+    height: 40px;
+    border-radius: 50%;
+  }
+  .card .plus.used {
+    background: var(--ink);
+    color: var(--lime);
+  }
+  .empty {
+    padding: 40px 20px;
+  }
+  .empty p {
+    max-width: 42ch;
+    font-size: 14px;
+  }
+  .empty .tools {
+    justify-content: center;
+    margin-top: 6px;
+  }
+
+  /* Calendar */
+  .dots {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 3px;
+    min-height: 8px;
+  }
+  .dots i {
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    border: 1.5px solid #2c9470;
+  }
+  .dots .done {
+    background: #2c9470;
+  }
+  .week .active .dots i {
+    border-color: var(--lime);
+  }
+  .week .active .dots .done {
+    background: var(--lime);
+  }
+  .legend {
+    justify-content: flex-start;
+    gap: 6px;
+  }
+  .legend .done {
+    margin-left: 8px;
+  }
+
+  /* Plan */
+  aside {
+    padding-bottom: 0;
+  }
+  .load {
+    display: flex;
+    gap: 2px;
+    height: 10px;
+    margin-top: -6px;
+    border-radius: 5px;
+    overflow: hidden;
+    background: #e6edea;
+  }
+  .load i {
+    background: #2c9470;
+    min-width: 3px;
+  }
+  .load .rest {
+    background: #a9cdbf;
+  }
+  .load.over i {
+    background: #d9673f;
+  }
+  .load.over .rest {
+    background: #efb79f;
+  }
+  .block {
+    gap: 8px;
+    padding: 10px;
+    border: 1px solid var(--edge);
+    border-radius: 16px;
+    background: #fbfdfc;
+  }
+  .blockHead {
+    display: grid;
+    grid-template-columns: 68px minmax(0, 1fr) auto;
+    gap: 10px;
+    align-items: center;
+  }
+  .blockHead .pitch,
+  .pause {
+    width: 68px;
+    height: 40px;
+    border-radius: 8px;
+  }
+  .pause {
+    display: grid;
+    place-items: center;
+    color: #5f8478;
+    background: #e6efeb;
+  }
+  .pause svg {
+    width: 18px;
+  }
+  .blockHead b,
+  .blockHead small {
+    display: block;
+    line-height: 1.3;
+  }
+  .block button {
+    background: none;
+    min-width: 34px;
+    min-height: 34px;
+  }
+  .blockTools {
+    display: flex;
+    align-items: center;
+    gap: 2px;
+  }
+  .stepper {
+    display: flex;
+    align-items: center;
+    margin-right: auto;
+    border: 1px solid var(--edge);
+    border-radius: 11px;
+    background: white;
+  }
+  .stepper input {
+    width: 40px;
+    padding: 6px 0;
+    border: 0;
+    text-align: center;
+    font-weight: 750;
+    appearance: textfield;
+    -moz-appearance: textfield;
+  }
+  .stepper input::-webkit-inner-spin-button {
+    display: none;
+  }
+  .block > input,
+  .block > textarea {
+    width: 100%;
+    padding: 7px 9px;
+    font-size: 13px;
+    border-color: transparent;
+    background: #eff5f2;
+  }
+  .block > input {
+    font-weight: 650;
+  }
+  .block > textarea {
+    field-sizing: content;
+    min-height: 36px;
+    resize: none;
+  }
+  aside .kit:empty {
+    display: none;
+  }
+  aside details {
+    margin: 0;
+  }
+  aside summary {
+    padding: 6px 0;
+    font-weight: 650;
+  }
+  .railActions {
+    position: sticky;
+    bottom: 0;
+    margin: auto -20px 0;
+    padding: 12px 20px;
+    background: white;
+    border-top: 1px solid var(--edge);
+  }
+
+  /* Dialogs */
+  dialog {
+    padding: 0 24px 24px;
+    box-shadow: 0 30px 80px #0715104d;
+  }
+  dialog > header {
+    position: sticky;
+    top: 0;
+    z-index: 4;
+    margin: 0 -24px 8px;
+    padding: 16px 24px 12px;
+    background: white;
+  }
+  dialog > header button {
+    flex: none;
+    width: 40px;
+    height: 40px;
+    padding: 0;
+    border-radius: 50%;
+    border: 0;
+    background: #edf3f0;
+  }
+  /* Its own toolbar sticks instead, see sheet.css. */
+  dialog.print > header {
+    position: static;
+    margin-inline: 0;
+    padding-inline: 0;
+    background: none;
+  }
+  dialog.view {
+    width: 720px;
+  }
+  .editor section:first-child {
+    top: 70px;
+  }
+  dialog.view > .switch {
+    width: max-content;
+    margin-bottom: 10px;
+  }
+  .tags,
+  .gear {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px;
+  }
+  .tags span,
+  .gear span {
+    padding: 4px 10px;
+    border-radius: 14px;
+    font-size: 13px;
+    font-weight: 650;
+    background: #eaf3ef;
+  }
+  .tags span:first-child {
+    color: #14523f;
+    background: #d5eddf;
+  }
+  .gear b {
+    margin-right: 4px;
+  }
+  dialog.view > h3 {
+    font-size: 20px;
+  }
+  dialog.view > p {
+    font-size: 15px;
+  }
+  .points {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+    gap: 8px;
+    margin: 16px 0;
+  }
+  .points > div {
+    padding: 12px 14px;
+    border-radius: 14px;
+    background: #f1f6f4;
+  }
+  .points dt {
+    font-size: 12px;
+    font-weight: 750;
+    color: #207759;
+  }
+  .points dd {
+    margin: 2px 0 0;
+  }
+  .actions {
+    position: sticky;
+    bottom: -24px;
+    z-index: 3;
+    margin: 16px -24px -24px;
+    padding: 12px 24px max(12px, env(safe-area-inset-bottom));
+    background: white;
+    border-top: 1px solid var(--edge);
+  }
+  .actions button {
+    min-height: 46px;
+    font-size: 14px;
+  }
+  .toast {
+    z-index: 20;
+    box-shadow: 0 10px 30px #07151040;
+  }
+  .scrim {
+    display: none;
+  }
+}
+
+@media screen and (max-width: 960px) {
+  .tabs {
+    flex-flow: row wrap;
+  }
+  nav .tabs button:nth-child(5) {
+    margin-top: 0;
+  }
+  nav > button:last-child {
+    margin-left: auto;
+  }
+}
+
+@media screen and (max-width: 760px) {
+  input,
+  select,
+  textarea,
+  .block > input,
+  .block > textarea,
+  .filters select {
+    /* Below 16px iOS zooms the page on focus. */
+    font-size: 16px;
+  }
+  nav {
+    position: sticky;
+    z-index: 5;
+    display: flex;
+    flex-wrap: nowrap;
+    justify-content: space-between;
+    padding: max(8px, env(safe-area-inset-top)) 14px 8px;
+    overflow: visible;
+  }
+  nav strong {
+    font-size: 19px;
+  }
+  nav > button:last-child {
+    min-height: 40px;
+    padding: 8px;
+    font-size: 13px;
+  }
+  nav > button svg {
+    display: block;
+  }
+  .tabs {
+    display: none;
+  }
+  .tabs.open {
+    position: fixed;
+    inset: auto 10px calc(76px + env(safe-area-inset-bottom));
+    z-index: 7;
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 6px;
+    padding: 12px;
+    border-radius: 22px;
+    background: #112f33;
+    box-shadow: 0 20px 50px #07151066;
+    animation: rise 0.2s ease-out;
+  }
+  nav .tabs button:nth-child(-n + 3) {
+    /* Already on the bottom bar. */
+    display: none;
+  }
+  nav .tabs button,
+  nav .tabs button:last-child {
+    grid-area: auto;
+    justify-content: flex-start;
+    gap: 10px;
+    min-height: 50px;
+    padding: 10px 14px;
+    font-size: 14px;
+    background: #ffffff0d;
+  }
+  .scrim {
+    display: block;
+    position: fixed;
+    inset: 0;
+    z-index: 4;
+    background: #07151073;
+  }
+  .shell {
+    padding-bottom: calc(84px + env(safe-area-inset-bottom));
+  }
+  main {
+    padding: 18px 16px;
+  }
+  main > * + * {
+    margin-top: 14px;
+  }
+  .head {
+    margin-bottom: 14px;
+  }
+  .head h1 {
+    font-size: 28px;
+  }
+  .shell:not(.planning) aside,
+  .planning main {
+    display: none;
+  }
+  aside {
+    border: 0;
+    padding: 20px 16px 0;
+    min-height: calc(100dvh - 140px);
+  }
+  .railActions {
+    bottom: calc(70px + env(safe-area-inset-bottom));
+    margin: auto -16px 0;
+    padding: 10px 16px;
+  }
+  .railActions button {
+    min-height: 46px;
+  }
+  .block button {
+    min-width: 42px;
+    min-height: 42px;
+  }
+
+  .mobile {
+    z-index: 6;
+    display: grid;
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    align-items: center;
+    gap: 0;
+    height: calc(70px + env(safe-area-inset-bottom));
+    padding: 6px 6px max(6px, env(safe-area-inset-bottom));
+  }
+  .mobile button {
+    flex-direction: column;
+    gap: 3px;
+    min-width: 0;
+    height: 56px;
+    padding: 0;
+    border: 0;
+    background: none;
+  }
+  .tabButton {
+    font-size: 11px;
+    font-weight: 650;
+    color: #657a73;
+  }
+  .mobile .tabButton svg {
+    width: 22px;
+    height: 22px;
+  }
+  .tabButton.current {
+    color: #0c5a43;
+  }
+  .mobile .planTab {
+    gap: 0;
+    margin: 0 4px;
+    border-radius: 18px;
+    color: #142c16;
+    background: var(--lime);
+  }
+  .planTab b {
+    font-size: 19px;
+    line-height: 1.1;
+  }
+  .planTab small {
+    font-size: 11px;
+    font-weight: 650;
+    color: inherit;
+  }
+  .mobile .planTab.current {
+    color: var(--lime);
+    background: var(--ink);
+  }
+
+  /* One swipeable row instead of three wrapped ones. */
+  main .switch,
+  main .chips,
+  main .filters {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    scrollbar-width: none;
+    margin-inline: -16px;
+    padding-inline: 16px;
+  }
+  main .tools:has(> .switch) {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 12px;
+  }
+  main .switch {
+    border-radius: 0;
+    padding-block: 2px;
+    background: none;
+  }
+  main .switch button,
+  main .chips button,
+  main .filters > * {
+    flex: none;
+    max-width: none;
+  }
+  main .switch button,
+  main .chips button {
+    min-height: 40px;
+    font-size: 14px;
+  }
+  .filters small {
+    margin: 0;
+  }
+  .search input {
+    min-height: 44px;
+  }
+  .cards {
+    gap: 10px;
+  }
+  .card .caption {
+    padding: 10px 4px 12px 6px;
+  }
+  .card .view .meta {
+    gap: 3px;
+    padding-right: 40px;
+    font-size: 12px;
+  }
+  .card .view .meta svg + svg {
+    margin-left: 4px;
+  }
+  .card .like {
+    inset: 12px 12px auto auto;
+  }
+  .card .plus {
+    inset: auto 8px 10px auto;
+    width: 40px;
+  }
+
+  dialog {
+    width: 100%;
+    max-width: 100%;
+    max-height: 94dvh;
+    margin: auto 0 0;
+    padding: 0 16px max(16px, env(safe-area-inset-bottom));
+    border-radius: 24px 24px 0 0;
+  }
+  dialog[open] {
+    animation: rise 0.22s ease-out;
+  }
+  dialog.view,
+  dialog.edit,
+  dialog.print,
+  dialog:has(.cinema):not(.edit) {
+    width: 100%;
+  }
+  dialog > header {
+    margin: 0 -16px 6px;
+    padding: 14px 16px 10px;
+  }
+  .editor section:first-child {
+    position: static;
+  }
+  .actions {
+    bottom: calc(-1 * max(16px, env(safe-area-inset-bottom)));
+    margin: 16px -16px calc(-1 * max(16px, env(safe-area-inset-bottom)));
+    padding-inline: 16px;
+  }
+  .toast {
+    top: calc(66px + env(safe-area-inset-top));
+    bottom: auto;
+  }
+  .points {
+    grid-template-columns: 1fr;
+    gap: 0;
+    padding: 4px 14px;
+    border-radius: 14px;
+    background: #f1f6f4;
+  }
+  .points > div {
+    display: grid;
+    grid-template-columns: 76px minmax(0, 1fr);
+    align-items: baseline;
+    padding: 9px 0;
+    border-radius: 0;
+  }
+  .points > div + div {
+    border-top: 1px solid var(--edge);
+  }
+}
+
+@media screen and (max-width: 370px) {
+  .card .caption {
+    padding: 12px 8px 14px;
+  }
+  .head {
+    flex-wrap: nowrap;
+  }
+}
+
+@keyframes rise {
+  from {
+    transform: translateY(24px);
+    opacity: 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  * {
+    animation: none !important;
+    transition: none !important;
+  }
+}

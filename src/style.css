@@ -284,7 +284,7 @@ input[type="checkbox"] {
   max-height: 370px;
   background: #258060;
 }
-.view {
+.card .view {
   display: flex;
   flex-direction: column;
   justify-content: start;
@@ -783,7 +783,7 @@ fieldset {
   background: #f0f4f1;
   color: #203f33;
 }
-.view .meta {
+.card .view .meta {
   flex-wrap: wrap;
   padding-right: 69px;
 }
@@ -804,7 +804,7 @@ fieldset {
 .week button {
   min-width: 0;
 }
-.view strong {
+.card .view strong {
   word-break: break-word;
 }
 @media (max-width: 1150px) {
@@ -812,7 +812,7 @@ fieldset {
     right: 46px;
     bottom: 9px;
   }
-  .view .meta {
+  .card .view .meta {
     padding-right: 56px;
   }
 }
@@ -826,7 +826,7 @@ fieldset {
   .card .plus {
     width: calc(100% - 56px);
   }
-  .view .meta,
+  .card .view .meta,
   .card .caption small {
     padding-right: 0;
   }

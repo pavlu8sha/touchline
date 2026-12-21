@@ -1145,3 +1145,12 @@ dialog:has(.cinema):not(.edit) {
 .videoExport button {
   white-space: normal;
 }
+.marketPick {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.marketPick input {
+  width: 18px;
+  flex-shrink: 0;
+}

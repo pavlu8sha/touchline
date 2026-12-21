@@ -1,3 +1,5 @@
+import { Market } from "./Market";
+import { Store } from "lucide-react";
 import { Video } from "./Video";
 import { Welcome } from "./Welcome";
 import { Replay } from "./Replay";
@@ -80,6 +82,7 @@ const tabs = [
   "Журнал|Journal",
   "Методика|Guides",
   "Мои данные|My data",
+  "Витрина|Market",
 ];
 const icons = [
   LayoutGrid,
@@ -88,6 +91,7 @@ const icons = [
   NotebookPen,
   BookOpen,
   Database,
+  Store,
 ];
 const route = new URLSearchParams(location.search);
 function App() {
@@ -1343,15 +1347,17 @@ function App() {
               </button>
             </article>
           )}
-          {!initial && fault
-            ? null
-            : page === 0
-              ? catalog()
-              : page === 4
-                ? guides()
-                : page === 5
-                  ? backup()
-                  : plans()}
+          {!initial && fault ? null : page === 0 ? (
+            catalog()
+          ) : page === 6 ? (
+            <Market {...{ data, t, open, commit }} />
+          ) : page === 4 ? (
+            guides()
+          ) : page === 5 ? (
+            backup()
+          ) : (
+            plans()
+          )}
           <div hidden={page !== 5}>
             <Cloud
               reportCloud={reportCloud}

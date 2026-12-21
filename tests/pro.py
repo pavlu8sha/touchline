@@ -29,6 +29,7 @@ with sync_playwright() as pw:
     click("Undo")
     click("Redo")
     click("Undo")
+    p.get_by_text("Скачать схему и видео",exact=True).click()
     with p.expect_download() as dl:
         click("Анимация SVG")
     assert 'dur="4s"' in dl.value.path().read_text()

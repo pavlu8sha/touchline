@@ -48,6 +48,7 @@ with sync_playwright() as pw:
     for x,y in [(.36,.33),(.65,.73)]:
         p.locator(".board").click(position={"x":rect["width"]*x,"y":rect["height"]*y})
     capture("Touchline-editor")
+    p.get_by_text("Скачать схему и видео",exact=True).click()
     with p.expect_download() as motion:
         click("Анимация SVG")
     svg = motion.value.path().read_text()

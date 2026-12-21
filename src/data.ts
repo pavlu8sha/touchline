@@ -65,6 +65,15 @@ const stock = z.object({
   goals: count,
 });
 const plan = z.object({
+  kickoff: z.string().optional(),
+  design: z
+    .object({
+      accent: z.string().regex(/^#[0-9a-f]{6}$/i),
+      focus: z.boolean(),
+      notes: z.boolean(),
+      cue: z.boolean(),
+    })
+    .optional(),
   club: z.string().optional(),
   coach: z.string().optional(),
   assistant: z.string().optional(),
@@ -85,6 +94,9 @@ const schema = z.object({
   own: z.array(drill),
   favorites: z.array(z.string()),
   plans: z.array(plan),
+  templates: z
+    .array(z.object({ name: z.string(), view: z.int().min(0).max(4), plan }))
+    .optional(),
   log: z.array(plan.extend({ date: z.iso.date() })),
   draft: plan,
 });

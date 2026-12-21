@@ -882,3 +882,59 @@ fieldset {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
+.workshop {
+  margin: 12px 0;
+  padding: 12px;
+  border: 1px solid #b7c7c9;
+  border-radius: 14px;
+  min-width: 0;
+}
+.workshop summary {
+  cursor: pointer;
+  font-weight: 750;
+}
+.workshop input,
+.workshop select {
+  max-width: 100%;
+  min-width: 0;
+}
+.workshop label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 8px 0;
+}
+.workshop input[type="checkbox"] {
+  width: 18px;
+  height: 18px;
+}
+.monthGrid {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 3px;
+  text-align: center;
+}
+.monthGrid button {
+  display: grid;
+  justify-items: center;
+  min-width: 0;
+  padding: 7px 0;
+  gap: 4px;
+}
+.monthGrid small {
+  font-size: 10px;
+  color: inherit;
+}
+.snapGrid::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background:
+    linear-gradient(#fff4 1px, transparent 1px),
+    linear-gradient(90deg, #fff4 1px, transparent 1px);
+  background-size: calc(100% / 30) calc(100% / 15);
+}
+.switch {
+  flex-wrap: wrap;
+}

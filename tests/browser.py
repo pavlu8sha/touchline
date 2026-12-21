@@ -82,10 +82,10 @@ with sync_playwright() as pw:
     with p.expect_download() as download:
         click("Скачать JSON")
     path = download.value.path()
-    p.locator("input[type=file]").set_input_files({"name":"bad.json","mimeType":"application/json","buffer":b"{}"})
+    p.locator("input[type=file]:not([aria-label])").set_input_files({"name":"bad.json","mimeType":"application/json","buffer":b"{}"})
     p.wait_for_selector(".toast")
     assert p.evaluate("JSON.parse(localStorage['touchline.v2']).log.length") == 1
-    p.locator("input[type=file]").set_input_files(path)
+    p.locator("input[type=file]:not([aria-label])").set_input_files(path)
     click("Заменить библиотеку")
     click("Методика")
     click("В календарь · 3 занятия")

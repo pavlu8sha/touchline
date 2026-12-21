@@ -1139,3 +1139,9 @@ dialog:has(.cinema):not(.edit) {
 .cinema label {
   color: #e0ede9;
 }
+.videoExport select {
+  max-width: 100%;
+}
+.videoExport button {
+  white-space: normal;
+}

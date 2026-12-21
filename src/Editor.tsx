@@ -1,3 +1,4 @@
+import { Video } from "./Video";
 import { Replay } from "./Replay";
 import { mirror, formation } from "./board";
 import { exportMotion } from "./export";
@@ -409,6 +410,7 @@ export function Editor({
         >
           {preview3 ? "2D" : "3D"}
         </button>
+        {!preview3 && <Video d={d} t={t} />}
         {preview3 && <Replay d={d} t={t} />}
         <div
           className={grid ? "board snapGrid" : "board"}

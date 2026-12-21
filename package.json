@@ -12,6 +12,7 @@
     "@fontsource-variable/manrope": "^5.3.2",
     "@supabase/supabase-js": "^2.120.1",
     "lucide-react": "^1.94.0",
+    "mediabunny": "^1.66.8",
     "pptxgenjs": "^4.0.1",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",

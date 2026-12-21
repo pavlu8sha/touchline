@@ -2,13 +2,13 @@ import * as T from "three";
 import type { Drill, Piece } from "./data";
 import { dimensions, playback } from "./spatial";
 
-export function scene(canvas: HTMLCanvasElement, d: Drill) {
+export function scene(canvas: HTMLCanvasElement, d: Drill, output = false) {
   const renderer = new T.WebGLRenderer({
     canvas,
     antialias: true,
     alpha: false,
   });
-  renderer.setPixelRatio(Math.min(2, window.devicePixelRatio));
+  renderer.setPixelRatio(output ? 1 : Math.min(2, window.devicePixelRatio));
   const world = new T.Scene(),
     camera = new T.PerspectiveCamera(39, 1, 0.1, 900);
   world.background = new T.Color(0x102d34);
@@ -109,14 +109,22 @@ export function scene(canvas: HTMLCanvasElement, d: Drill) {
         leg.position.set(side * 0.115, 0.84, 0);
         arm.position.set(side * 0.239, 1.37, 0);
         g.add(leg, arm);
-        joints.push(leg, arm);
-        part(leg, dark, 0, -0.13, 0, 0.18, 0.28, 0.22);
-        part(leg, skin, 0, -0.33, 0, 0.14, 0.18, 0.14);
-        part(leg, white, 0, -0.56, 0, 0.125, 0.36, 0.135);
-        part(leg, 0x122436, 0, -0.76, 0.05, 0.16, 0.13, 0.28);
-        part(arm, kit, 0, -0.1, 0, 0.148, 0.235, 0.18);
-        part(arm, skin, 0, -0.33, 0, 0.115, 0.28, 0.125);
-        part(arm, skin, 0, -0.51, 0.062, 0.11, 0.19, 0.12).rotation.x = -0.6;
+        const knee = new T.Group(),
+          elbow = new T.Group();
+        knee.position.y = -0.39;
+        leg.add(knee);
+        elbow.position.y = -0.31;
+        arm.add(elbow);
+        joints.push(leg, knee, arm, elbow);
+        part(leg, dark, 0, -0.105, 0, 0.101, 0.166, 0.12, sphere);
+        part(leg, skin, 0, -0.29, 0, 0.078, 0.17, 0.085, sphere);
+        part(knee, skin, 0, -0.04, 0, 0.07, 0.11, 0.072, sphere);
+        part(knee, white, 0, -0.21, 0, 0.072, 0.19, 0.073, sphere);
+        part(knee, 0x13233a, 0, -0.374, 0.048, 0.081, 0.071, 0.146, sphere);
+        part(arm, kit, 0, -0.09, 0, 0.092, 0.15, 0.105, sphere);
+        part(arm, skin, 0, -0.235, 0, 0.065, 0.127, 0.064, sphere);
+        part(elbow, skin, 0, -0.129, 0, 0.053, 0.181, 0.057, sphere);
+        part(elbow, skin, 0, -0.3, 0, 0.054, 0.073, 0.06, sphere);
         arm.rotation.z = side * 0.13;
       }
       g.rotation.y = p.type === "blue" ? Math.PI / 2 : -Math.PI / 2;
@@ -231,12 +239,44 @@ export function scene(canvas: HTMLCanvasElement, d: Drill) {
           g.rotation.y = Math.atan2(dx, dz);
           a.length += Math.hypot(dx, dz);
         }
-        joints.forEach(
-          (j, i) =>
-            (j.rotation.x = moving
-              ? Math.sin(a.length * 3.3) * (i === 0 || i === 3 ? 0.52 : -0.52)
-              : 0),
+        const ball = points.find(
+          (q) =>
+            q.type === "ball" &&
+            Math.hypot(x(q.x) - x(p.x), z(q.y) - z(p.y)) < 0.9,
         );
+        const distance = ball
+          ? Math.hypot(x(ball.x) - x(p.x), z(ball.y) - z(p.y))
+          : 1;
+        const touch = Math.max(0, 1 - distance / 0.9);
+        if (ball && !moving)
+          g.rotation.y = Math.atan2(x(ball.x) - x(p.x), z(ball.y) - z(p.y));
+        const phase = a.length * 2.85;
+        for (const side of [0, 1]) {
+          const [leg, knee, arm, elbow] = joints.slice(side * 4);
+          const stride = moving ? Math.sin(phase + side * Math.PI) : 0;
+          const back = moving
+            ? Math.max(0, Math.cos(phase + side * Math.PI))
+            : 0;
+          leg.rotation.x = 0.43 * stride - (side ? touch * 0.76 : 0) - 0.09;
+          knee.rotation.x = 0.17 + back * 0.82 + (side ? touch * 0.18 : 0);
+          arm.rotation.x = -stride * 0.55 + 0.14;
+          elbow.rotation.x = moving ? -1.03 : -0.29;
+        }
+        g.position.y = moving ? 0.034 * Math.abs(Math.sin(phase)) : 0;
+      } else if (p.type === "ball") {
+        const prev = previous.find((q) => q.id === p.id);
+        if (prev && progress > last) {
+          const dx = x(p.x) - x(prev.x),
+            dz = z(p.y) - z(prev.y);
+          for (const dot of g.children.slice(1, -1)) {
+            dot.position.y -= 0.165;
+            dot.position.applyAxisAngle(
+              new T.Vector3(dz, 0, -dx).normalize(),
+              Math.hypot(dx, dz) / 0.165,
+            );
+            dot.position.y += 0.165;
+          }
+        }
       }
     }
     last = progress;
@@ -260,7 +300,8 @@ export function scene(canvas: HTMLCanvasElement, d: Drill) {
     renderer.render(world, camera);
   }
   function resize() {
-    const { clientWidth: width, clientHeight: height } = canvas;
+    const width = output ? canvas.width : canvas.clientWidth,
+      height = output ? canvas.height : canvas.clientHeight;
     if (!height || !width) return;
     renderer.setSize(width, height, false);
     camera.aspect = width / height;

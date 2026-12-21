@@ -6,6 +6,10 @@ export function dimensions(field: string) {
     : [0, 0];
   return w >= 6 && h >= 5 && w <= 120 && h <= 100 ? [w, h] : [30, 16];
 }
+// Constant rolling resistance, with the arrival locked to the authored timestamp.
+export function roll(t: number) {
+  return t + 0.26 * t * (1 - t);
+}
 export function playback(d: Drill) {
   const frame = d.frames[0];
   const arrows = frame.filter(
@@ -41,14 +45,33 @@ export function playback(d: Drill) {
     const t = Math.min(1, Math.max(progress, 0)) * steps;
     if (d.frames.length > 1) {
       const i = Math.min(Math.floor(t), steps - 1);
-      return interpolate(d.frames[i], d.frames[i + 1], t - i);
+      const u = t - i;
+      const next = d.frames[i + 1];
+      return interpolate(d.frames[i], next, u).map((p) => {
+        const start = d.frames[i].find((o) => o.id === p.id);
+        if (!start || p.type !== "ball") return p;
+        const target = next.find((o) => o.id === p.id);
+        if (!target) return p;
+        const f = roll(u);
+        return {
+          ...p,
+          x: start.x + (target.x - start.x) * f,
+          y: start.y + (target.y - start.y) * f,
+        };
+      });
     }
     return frame.map((p) => {
       const route = routes.get(p.id);
       if (!route) return p;
       const i = Math.min(route.length - 1, Math.floor(t)),
         a = route[i],
-        f = Math.min(1, t - i);
+        u = Math.min(1, t - i),
+        f =
+          p.type !== "ball"
+            ? u
+            : a.type === "dribble"
+              ? u + 0.04 * Math.sin(6 * Math.PI * u)
+              : roll(u);
       const x = route[i - 1]?.x2 ?? p.x,
         y = route[i - 1]?.y2 ?? p.y;
       const dx = a.x2! - x,
@@ -61,7 +84,9 @@ export function playback(d: Drill) {
           y +
           dy * f +
           dx * bend +
-          (a.type === "dribble" && p.type === "ball" ? 8 * f : 0),
+          (a.type === "dribble" && p.type === "ball"
+            ? 6 * Math.sin(Math.PI * f)
+            : 0),
       };
     });
   }

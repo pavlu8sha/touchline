@@ -1,3 +1,4 @@
+import { Video } from "./Video";
 import { Welcome } from "./Welcome";
 import { Replay } from "./Replay";
 import { academy } from "./academy";
@@ -1453,6 +1454,7 @@ function App() {
                 ))}
               </div>
             )}
+            {!spatial && <Video d={selected} t={t} />}
             {detail(selected)}
             {selected.id.startsWith("academy-v1-") && (
               <section className="workshop">

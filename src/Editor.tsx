@@ -366,7 +366,9 @@ export function Editor({
                   ]);
                 }}
               >
-                {side === "blue" ? t("Синие|Blue") : t("Красные|Red")}
+                {side === "blue"
+                  ? t("Расставить синих|Place blue team")
+                  : t("Расставить красных|Place red team")}
               </button>
             ))}
           </div>

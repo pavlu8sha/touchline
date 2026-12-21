@@ -17,11 +17,12 @@ with sync_playwright() as pw:
     assert p.locator(".card").count()>=12
     click("Нарисовать")
     click("Расстановка и сетка")
-    click("Синие")
-    click("Красные")
+    click("Расставить синих")
+    click("Расставить красных")
     click("Привязка к сетке")
     click("↔ Все кадры")
     assert p.locator(".snapGrid").count()==1
+    assert p.locator(".snapGrid circle[fill]").count()==14
     p.go_back()
     click("Методика")
     click("В план")
@@ -49,6 +50,7 @@ with sync_playwright() as pw:
     p.get_by_label("Consecutive weeks").select_option("2")
     click("Schedule · 6")
     assert len(state()["plans"])==6
+    assert len(set(q["date"] for q in state()["plans"]))==6
     p.locator("summary").filter(has_text="Month").click()
     assert p.locator(".monthGrid button").count()>=28
     assert p.evaluate("document.body.scrollWidth")<=375

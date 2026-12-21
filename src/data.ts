@@ -90,7 +90,19 @@ const plan = z.object({
   review: z.string(),
   stock: stock.optional(),
 });
+const listing = z.object({
+  id: z.string(),
+  author: z.string().trim().min(1).max(80),
+  title: z.string().trim().min(1).max(120),
+  summary: z.string().trim().min(1).max(600),
+  price: z.int().min(1).max(100000),
+  plans: z.array(plan).min(1).max(12),
+  published: z.boolean(),
+  purchased: z.boolean(),
+});
+export type Listing = z.infer<typeof listing>;
 const schema = z.object({
+  market: z.array(listing).optional(),
   version: z.literal(2),
   own: z.array(drill),
   favorites: z.array(z.string()),
@@ -132,7 +144,7 @@ export const fresh = (): Data => ({
 });
 export function validate(value: unknown) {
   const data = schema.parse(value);
-  for (const group of [data.own, data.plans, data.log]) {
+  for (const group of [data.own, data.plans, data.log, data.market ?? []]) {
     if (new Set(group.map((x) => x.id)).size !== group.length)
       throw Error("duplicate");
   }

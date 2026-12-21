@@ -1,0 +1,236 @@
+import { z } from "zod";
+import { drills, difficulty } from "../studio/catalog.js";
+import { decode, readWorkspace } from "../studio/model.js";
+export const types = [
+  "blue",
+  "red",
+  "ball",
+  "cone",
+  "goal",
+  "dummy",
+  "ladder",
+  "zone",
+  "pass",
+  "run",
+  "dribble",
+] as const;
+const unit = z.number().min(0).max(300),
+  height = unit.max(150),
+  num = z.int().min(1).max(100);
+const item = z.object({
+  id: z.string(),
+  type: z.enum(types),
+  x: unit,
+  y: height,
+  x2: unit.optional(),
+  y2: height.optional(),
+  bend: z.number().min(-80).max(80).optional(),
+});
+const frame = z.array(item).max(500);
+const drill = z.object({
+  id: z.string(),
+  name: z.string().trim().min(1),
+  goal: z.string(),
+  rules: z.string(),
+  cue: z.string(),
+  easy: z.string(),
+  hard: z.string(),
+  topic: num.max(5),
+  age: num,
+  size: num,
+  min: z.int().min(1).max(180),
+  level: num.max(3),
+  field: z.string(),
+  pitch: z.enum(["full", "half", "blank"]),
+  cover: z.int().min(0).max(59).optional(),
+  frames: z.array(frame).min(1).max(60),
+  balls: z.int().nonnegative(),
+  bibs: z.int().nonnegative(),
+  cones: z.int().nonnegative(),
+  goals: z.int().nonnegative(),
+});
+const block = z.object({
+  exercise: drill.optional(),
+  min: z.int().min(1).max(180),
+  note: z.string(),
+});
+const day = z.union([z.literal(""), z.iso.date()]);
+const plan = z.object({
+  id: z.string(),
+  title: z.string(),
+  team: z.string(),
+  date: day,
+  age: num,
+  players: num,
+  time: z.int().min(1).max(360),
+  goal: z.string(),
+  blocks: z.array(block),
+  review: z.string(),
+});
+const schema = z.object({
+  version: z.literal(2),
+  own: z.array(drill),
+  favorites: z.array(z.string()),
+  plans: z.array(plan),
+  log: z.array(plan.extend({ date: z.iso.date() })),
+  draft: plan,
+});
+export type Data = z.infer<typeof schema>;
+export type Plan = z.infer<typeof plan>;
+export type Drill = z.infer<typeof drill>;
+export type Piece = z.infer<typeof item>;
+export const uid = () => crypto.randomUUID();
+export const today = () =>
+  new Intl.DateTimeFormat("sv-SE", { timeZone: "Asia/Tbilisi" }).format(
+    new Date(),
+  );
+export const empty = (): Plan => ({
+  id: uid(),
+  title: "",
+  team: "",
+  date: "",
+  age: 12,
+  players: 12,
+  time: 60,
+  goal: "",
+  blocks: [],
+  review: "",
+});
+export const fresh = (): Data => ({
+  version: 2,
+  own: [],
+  plans: [],
+  log: [],
+  draft: empty(),
+  favorites: [],
+});
+export function validate(value: unknown) {
+  const data = schema.parse(value);
+  for (const group of [data.own, data.plans, data.log]) {
+    if (new Set(group.map((x) => x.id)).size !== group.length)
+      throw Error("duplicate");
+  }
+  return data;
+}
+type Old = Omit<Drill, "pitch" | "frames" | "level" | "goals"> & {
+  level?: number;
+  goals?: number;
+  team: string;
+  opponents: string;
+  pass: string;
+  run: string;
+  markers?: string;
+  ball?: string;
+  nets?: string;
+};
+function convert(d: Old) {
+  const pieces: Piece[] = [];
+  function points(type: Piece["type"], s = "") {
+    for (const str of s.split(" ").filter(Boolean)) {
+      const [x, y] = str.split(",").map(Number);
+      pieces.push({ type, x, y, id: String(pieces.length) });
+    }
+  }
+  points("blue", d.team);
+  points("red", d.opponents);
+  points("cone", d.markers);
+  points("ball", d.ball);
+  points("goal", d.nets);
+  for (const type of ["pass", "run"] as const)
+    for (const path of d[type].split(";").filter(Boolean)) {
+      const pts = path.split(" ").map((s) => s.split(",").map(Number));
+      for (let i = 1; i < pts.length; i++)
+        pieces.push({
+          type,
+          id: String(pieces.length),
+          x: pts[i - 1][0],
+          y: pts[i - 1][1],
+          x2: pts[i][0],
+          y2: pts[i][1],
+        });
+    }
+  return drill.parse({
+    ...d,
+    level: d.level ?? difficulty[d.id as keyof typeof difficulty],
+    goals: d.goals ?? (d.id === "match" ? 2 : 0),
+    pitch: "full",
+    frames: [pieces],
+  });
+}
+export const base = (drills as Old[]).map(convert);
+export function migrate(workspace: string | null, archive: string | null) {
+  const { own, log } = readWorkspace(workspace, drills);
+  const data = fresh();
+  data.own = own.map(convert);
+  const lookup = [...base, ...data.own];
+  const plans = decode(archive, lookup);
+  function upgrade(
+    p: Plan & { blocks: { id: string; min: number; note: string }[] },
+  ) {
+    return {
+      ...empty(),
+      ...p,
+      blocks: p.blocks.map((b: any) => ({
+        ...b,
+        exercise: lookup.find((d) => d.id === b.id),
+      })),
+    };
+  }
+  data.plans = plans.map(upgrade);
+  data.log = log.map((e: any) => ({
+    ...upgrade(e.plan),
+    date: e.day,
+    team: e.team,
+    review: e.review,
+  }));
+  return validate(data);
+}
+export function interpolate(a: Piece[], b: Piece[], t: number) {
+  if (t >= 1) return b;
+  return a.map((p) => {
+    const q = b.find((x) => x.id === p.id);
+    if (!q) return p;
+    const out = { ...p };
+    for (const k of ["x", "y", "x2", "y2"] as const) {
+      const start = p[k],
+        end = q[k];
+      if (start !== undefined && end !== undefined)
+        out[k] = start + (end - start) * t;
+    }
+    return out;
+  });
+}
+export const total = (p: Plan) => p.blocks.reduce((a, b) => a + b.min, 0);
+export function completed(p: Plan, mins: number[]) {
+  if (
+    mins.length !== p.blocks.length ||
+    !mins.some(Boolean) ||
+    mins.some((n) => !Number.isInteger(n) || n < 0 || n > 180) ||
+    !p.date ||
+    p.date > today()
+  )
+    throw Error("invalid");
+  return plan.parse({
+    ...p,
+    id: uid(),
+    blocks: p.blocks
+      .map((b, i) => ({ ...b, min: mins[i] }))
+      .filter((b) => b.min),
+  });
+}
+export function inventory(p: Plan) {
+  const counts = { balls: 0, bibs: 0, cones: 0, goals: 0, dummy: 0, ladder: 0 };
+  for (const { exercise: d } of p.blocks) {
+    if (!d) continue;
+    for (const k of Object.keys(counts) as (keyof typeof counts)[]) {
+      const amount =
+        k === "dummy" || k === "ladder"
+          ? Math.max(
+              ...d.frames.map((f) => f.filter((o) => o.type === k).length),
+            )
+          : d[k];
+      counts[k] = Math.max(counts[k], Math.floor(p.players / d.size) * amount);
+    }
+  }
+  return counts;
+}

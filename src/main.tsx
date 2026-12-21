@@ -1,0 +1,1305 @@
+import { createRoot } from "react-dom/client";
+import { useState, useEffect, useRef } from "react";
+import {
+  BookOpen,
+  CalendarDays,
+  ClipboardList,
+  Clock3,
+  Database,
+  ArrowDown,
+  ArrowUp,
+  Heart,
+  Languages,
+  LayoutGrid,
+  NotebookPen,
+  Plus,
+  Printer,
+  Search,
+  Trash2,
+  Users,
+  X,
+  Pencil,
+  Play,
+  Copy,
+  Check,
+  ChevronLeft,
+  ChevronRight,
+} from "lucide-react";
+import "@fontsource-variable/manrope/index.css";
+import "./style.css";
+import { topics, levels } from "../studio/catalog";
+import {
+  validate,
+  migrate,
+  empty,
+  fresh,
+  today,
+  uid,
+  completed,
+  inventory,
+  total,
+  type Data,
+  type Drill,
+  type Plan,
+} from "./data";
+import { library, paths, phases, template, weeks, weekPlans } from "./program";
+import { Field, Motion } from "./Field";
+import { Editor } from "./Editor";
+import { Cloud } from "./Cloud";
+const key = "touchline.v2";
+let previous: string | null = null;
+function boot() {
+  try {
+    previous = localStorage.getItem(key);
+    return previous === null
+      ? migrate(
+          localStorage.getItem("touchline.workspace.v1"),
+          localStorage.getItem("touchline.plans.v1"),
+        )
+      : validate(JSON.parse(previous));
+  } catch {
+    return null;
+  }
+}
+const initial = boot();
+const tabs = [
+  "Упражнения|Exercises",
+  "Мои планы|Plans",
+  "Календарь|Calendar",
+  "Журнал|Journal",
+  "Методика|Guides",
+  "Мои данные|My data",
+];
+const icons = [
+  LayoutGrid,
+  ClipboardList,
+  CalendarDays,
+  NotebookPen,
+  BookOpen,
+  Database,
+];
+function App() {
+  const [data, set] = useState<Data>(initial ?? fresh()),
+    [fault, fail] = useState(!initial),
+    [page, tab] = useState(0),
+    [en, lang] = useState(false),
+    [modal, show] = useState(""),
+    [selected, pick] = useState<Drill>(),
+    [slot, edit] = useState(-1);
+  const [query, search] = useState(""),
+    [topic, filter] = useState(0),
+    [mode, scope] = useState(0),
+    [level, rank] = useState(0),
+    [fits, match] = useState(false),
+    [duration, limit] = useState(0);
+  const [frameIndex, framePick] = useState(0);
+  const [record, log] = useState(empty),
+    [times, minutes] = useState<number[]>([]),
+    [date, day] = useState(today),
+    [toast, say] = useState(""),
+    [pending, offer] = useState<Data>(),
+    [print, preview] = useState<Plan>(),
+    [animate, play] = useState(false);
+  const popup = useRef<HTMLDialogElement>(null);
+  const t = (s: string) => s.split("|")[+en] ?? s;
+  const p = data.draft,
+    list = [...data.own, ...library],
+    min = t("мин|min");
+  const actual = total(p);
+  useEffect(() => {
+    document.documentElement.lang = en ? "en" : "ru";
+  }, [en]);
+  useEffect(() => {
+    if (!toast) return;
+    const id = setTimeout(() => say(""), 3400);
+    return () => clearTimeout(id);
+  }, [toast]);
+  useEffect(() => {
+    const unload = (e: BeforeUnloadEvent) => {
+      if (fault || modal === "edit" || modal === "log") {
+        e.preventDefault();
+        e.returnValue = true;
+      }
+    };
+    window.addEventListener("beforeunload", unload);
+    return () => window.removeEventListener("beforeunload", unload);
+  }, [fault, modal]);
+  useEffect(() => {
+    const el = popup.current!;
+    if (modal) {
+      el.showModal();
+      el.scrollTop = 0;
+      if (!history.state?.popup) history.pushState({ popup: true }, "");
+    }
+    const back = () => {
+      el.close();
+      show("");
+    };
+    window.addEventListener("popstate", back);
+    return () => {
+      window.removeEventListener("popstate", back);
+      if (modal) el.close();
+    };
+  }, [modal]);
+  function close() {
+    if (history.state?.popup) history.back();
+    else show("");
+  }
+  function commit(change: Partial<Data>) {
+    const next = { ...data, ...change };
+    try {
+      const parsed = validate(next);
+      if (fault || localStorage.getItem(key) !== previous) throw Error();
+      const value = JSON.stringify(parsed);
+      localStorage.setItem(key, value);
+      previous = value;
+      set(parsed);
+      return true;
+    } catch {
+      fail(true);
+      set(next);
+      window.scrollTo(0, 0);
+      return false;
+    }
+  }
+  function draft(q: Partial<Plan>) {
+    commit({ draft: { ...p, ...q } });
+  }
+  const navigate = (i: number) => {
+    tab(i);
+    search("");
+    window.scrollTo(0, 0);
+  };
+  function open(q: Plan) {
+    if (
+      (p.blocks.length || p.title) &&
+      !confirm(
+        t(
+          "Заменить черновик? Сохранённые планы останутся.|Replace draft? Saved plans will remain.",
+        ),
+      )
+    )
+      return;
+    commit({ draft: q });
+    navigate(0);
+    document.querySelector("aside")?.scrollIntoView({ block: "nearest" });
+  }
+  function add(d: Drill, extra: Partial<Data> = {}, i = -1) {
+    const blocks = p.blocks.slice();
+    const b = { exercise: d, min: d.min, note: i < 0 ? "" : blocks[i].note };
+    if (i < 0) blocks.push(b);
+    else blocks[i] = b;
+    if (commit({ ...extra, draft: { ...p, blocks } }))
+      say(t("В плане|In plan") + " · " + t(d.name));
+  }
+  function draw(d?: Drill, i = -1) {
+    pick(d);
+    edit(i);
+    show("edit");
+  }
+  function save() {
+    if (!p.title.trim() || !p.blocks.length)
+      return say(
+        t("Укажите название и добавьте блок|Enter a name and add a block"),
+      );
+    if (commit({ plans: [p, ...data.plans.filter((a) => a.id !== p.id)] }))
+      say(t("План сохранён|Plan saved"));
+  }
+  function logForm(q: Plan) {
+    log({
+      ...q,
+      date: q.date && q.date <= today() ? q.date : today(),
+      team: q.team || "U" + q.age,
+    });
+    minutes(q.blocks.map((b) => b.min));
+    show("log");
+  }
+  function download(obj: Data) {
+    const url = URL.createObjectURL(
+      new Blob([JSON.stringify(obj)], { type: "application/json" }),
+    );
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = "Touchline-" + today() + ".json";
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(url), 1500);
+  }
+  function restore() {
+    if (!pending || fault) return;
+    if (
+      !confirm(
+        t(
+          "Заменить локальные данные? Перед заменой будет скачана текущая копия.|Replace local data? Current data will be downloaded first.",
+        ),
+      )
+    )
+      return;
+    download(data);
+    if (commit(pending)) {
+      offer(undefined);
+      say(t("Библиотека восстановлена|Library restored"));
+    }
+  }
+  function detail(d: Drill) {
+    return (
+      <>
+        <div className="tags">
+          {t(topics[d.topic])} · U{d.age}+ · {d.size} {t("игр.|players")} ·{" "}
+          {d.field} {t("м|m")}
+        </div>
+        <h3>{t(d.goal)}</h3>
+        <p>{t(d.rules)}</p>
+        <b>{t("На площадку|Per grid")}</b>
+        <p>
+          {t("Мячи|Balls")} × {d.balls} · {t("Фишки|Cones")} × {d.cones} ·{" "}
+          {t("Манишки|Bibs")} × {d.bibs} · {t("Ворота|Goals")} × {d.goals}
+        </p>
+        {[d.cue, d.easy, d.hard].map(
+          (v, i) =>
+            v && (
+              <p key={i}>
+                <b>
+                  {t(["Вопрос|Question", "Проще|Easier", "Сложнее|Harder"][i])}
+                  　
+                </b>
+                {t(v)}
+              </p>
+            ),
+        )}
+      </>
+    );
+  }
+  function kit(q: Plan) {
+    const gear = Object.entries(inventory(q));
+    return (
+      <div className="kit">
+        {gear.map(
+          ([k, v], i) =>
+            v > 0 && (
+              <span key={k}>
+                {t(
+                  [
+                    "Мячи|Balls",
+                    "Фишки|Cones",
+                    "Ворота|Goals",
+                    "Манишки|Bibs",
+                    "Манекены|Dummies",
+                    "Лестницы|Ladders",
+                  ][
+                    [
+                      "balls",
+                      "cones",
+                      "goals",
+                      "bibs",
+                      "dummy",
+                      "ladder",
+                    ].indexOf(k)
+                  ],
+                )}{" "}
+                × {v}
+              </span>
+            ),
+        )}
+      </div>
+    );
+  }
+  const warning = (d: Drill, q: Plan) =>
+    [
+      q.players % d.size
+        ? t("Без роли|Unassigned") + " · " + (q.players % d.size)
+        : "",
+      d.age > q.age ? "U" + d.age + "+" : "",
+    ]
+      .filter(Boolean)
+      .join(" / ");
+  function summary(q: Plan) {
+    let elapsed = 0;
+    return (
+      <>
+        <h2>{q.title}</h2>
+        <b>
+          {[q.team, q.date, "U" + q.age].filter(Boolean).join(" · ")} ·{" "}
+          {q.players} {t("игр.|players")} · {total(q)} {min}
+        </b>
+        <p>{q.goal}</p>
+        {kit(q)}
+        {q.blocks.map(({ exercise: d, min: m, note }, i) => {
+          const start = elapsed;
+          elapsed += m;
+          return (
+            <article className="printBlock" key={i}>
+              <h3>
+                {start}–{elapsed}　{d ? t(d.name) : t("Свой блок|Custom block")}
+              </h3>
+              {d && (
+                <>
+                  <Field d={d} frame={d.frames[d.cover ?? 0]} />
+                  <b>
+                    {Math.floor(q.players / d.size)} × {d.size}　{warning(d, q)}
+                  </b>
+                  {detail(d)}
+                </>
+              )}
+              <p>{note}</p>
+            </article>
+          );
+        })}
+        <p>{q.review}</p>
+      </>
+    );
+  }
+  const found = list.filter(
+    (d) =>
+      (!mode ||
+        (mode === 1
+          ? data.own.some((o) => o.id === d.id)
+          : data.favorites.includes(d.id))) &&
+      (!topic || d.topic === topic) &&
+      (!fits || !warning(d, p)) &&
+      (!level || d.level === level) &&
+      (!duration || d.min <= duration) &&
+      [d.name, d.goal, d.rules, d.field, topics[d.topic]]
+        .join(" ")
+        .toLowerCase()
+        .includes(query.trim().toLowerCase()),
+  );
+  const searchbar = (
+    <label className="search">
+      <Search />
+      <input
+        type="search"
+        value={query}
+        onChange={(e) => search(e.target.value)}
+        placeholder={t("Поиск по названию или цели|Search name or objective")}
+      />
+    </label>
+  );
+  function reset() {
+    search("");
+    scope(0);
+    filter(0);
+    rank(0);
+    limit(0);
+    match(false);
+  }
+  function card(d: Drill) {
+    const liked = data.favorites.includes(d.id);
+    const last = data.log
+      .filter((a) => a.blocks.some((b) => b.exercise?.id === d.id))
+      .map((a) => a.date)
+      .sort()
+      .at(-1);
+    return (
+      <article className="card" key={d.id}>
+        <button
+          className="view"
+          onClick={() => {
+            pick(d);
+            play(false);
+            framePick(0);
+            show("view");
+          }}
+        >
+          <Field d={d} />
+          <div className="caption">
+            <div className="eyebrow">
+              {t(topics[d.topic])} · U{d.age}+ {d.frames.length > 1 && <Play />}
+            </div>
+            <h3>{t(d.name)}</h3>
+            <span className="meta">
+              <Users />
+              {d.size} <Clock3 />
+              {d.min} {min}
+            </span>
+            {last && (
+              <small>
+                {t("Проведено|Last used")} · {last}
+              </small>
+            )}
+          </div>
+        </button>
+        <button
+          className="like"
+          aria-label={t("Избранное|Favorite")}
+          onClick={() =>
+            commit({
+              favorites: liked
+                ? data.favorites.filter((f) => f !== d.id)
+                : [...data.favorites, d.id],
+            })
+          }
+        >
+          <Heart fill={liked ? "#ee6548" : "none"} />
+        </button>
+        <button
+          className="plus"
+          aria-label={t("Добавить|Add")}
+          onClick={() => add(d)}
+        >
+          <Plus />
+        </button>
+      </article>
+    );
+  }
+  function catalog() {
+    return (
+      <>
+        <div className="tools">
+          <div className="switch">
+            {["Все|All", "Мои|Mine", "Избранное|Favorites"].map((s, i) => (
+              <button
+                key={i}
+                className={mode === i ? "active" : ""}
+                onClick={() => scope(i)}
+              >
+                {t(s)}
+              </button>
+            ))}
+          </div>
+          {searchbar}
+        </div>
+        <div className="tools">
+          {topics.map((s, i) => (
+            <button
+              key={i}
+              className={topic === i ? "chip selected" : "chip"}
+              onClick={() => filter(i)}
+            >
+              {t(s)}
+            </button>
+          ))}
+        </div>
+        <div className="tools filters">
+          <select
+            aria-label="Level"
+            value={level}
+            onChange={(e) => rank(+e.target.value)}
+          >
+            {levels.map((l, i) => (
+              <option key={i} value={i}>
+                {t(l)}
+              </option>
+            ))}
+          </select>
+          <select
+            aria-label="Time"
+            value={duration}
+            onChange={(e) => limit(+e.target.value)}
+          >
+            {[0, 10, 15, 20].map((n) => (
+              <option key={n} value={n}>
+                {n
+                  ? t("До |Up to ") + n + " " + min
+                  : t("Любое время|Any time")}
+              </option>
+            ))}
+          </select>
+          <label>
+            <input
+              type="checkbox"
+              checked={fits}
+              onChange={(e) => match(e.target.checked)}
+            />
+            {t("Под мой состав|Fits squad")}
+          </label>
+          <small>
+            {found.length} / {list.length}
+          </small>
+        </div>
+        <div className="cards">{found.map(card)}</div>
+        {!found.length && (
+          <div className="empty">
+            {t("Нет совпадений|No results")}{" "}
+            <button onClick={reset}>{t("Все упражнения|All drills")}</button>
+          </div>
+        )}
+      </>
+    );
+  }
+  function rail() {
+    let start = 0;
+    return (
+      <aside>
+        <div className="flex">
+          <h2>{t("План занятия|Session plan")}</h2>
+          <button onClick={() => open(empty())}>
+            <Plus />
+            {t("Новый|New")}
+          </button>
+        </div>
+        <input
+          aria-label="Title"
+          placeholder={t("Название тренировки|Session title")}
+          value={p.title}
+          onChange={(e) => draft({ title: e.target.value })}
+        />
+        <input
+          aria-label="Objective"
+          placeholder={t("Чему учимся сегодня?|What are we learning?")}
+          value={p.goal}
+          onChange={(e) => draft({ goal: e.target.value })}
+        />
+        <div className="pair">
+          <input
+            aria-label="Team"
+            placeholder={t("Группа|Team")}
+            value={p.team}
+            onChange={(e) => draft({ team: e.target.value })}
+          />
+          <input
+            type="date"
+            aria-label="Date"
+            value={p.date}
+            onChange={(e) => draft({ date: e.target.value })}
+          />
+        </div>
+        <div className="three">
+          {(["age", "players", "time"] as const).map((k, i) => (
+            <label key={k}>
+              {t(["Возраст|Age", "Игроков|Players", "Минут|Minutes"][i])}
+              <Numeric
+                n={p[k]}
+                max={[100, 100, 360][i]}
+                change={(n) => draft({ [k]: n })}
+              />
+            </label>
+          ))}
+        </div>
+        <div className="flex">
+          <b>
+            {actual} / {p.time} {min}
+          </b>
+          <small className={actual > p.time ? "warn" : ""}>
+            {actual === p.time
+              ? "✓"
+              : (actual > p.time ? t("Сверх|Over") : t("Осталось|Left")) +
+                " " +
+                Math.abs(p.time - actual) +
+                " " +
+                min}
+          </small>
+        </div>
+        <progress value={actual} max={p.time} />
+        {!p.blocks.length && (
+          <div className="empty">
+            <ClipboardList />
+            <h3>{t("Первый блок|First block")}</h3>
+            <p>
+              {t(
+                "Нажмите + на упражнении или откройте готовое занятие.|Tap + on a drill or open a template.",
+              )}
+            </p>
+            <button onClick={() => open(template(1, 1, t))}>
+              {t("Пример на 60 минут|60 min example")} →
+            </button>
+          </div>
+        )}
+        {p.blocks.map((b, i) => {
+          const d = b.exercise,
+            from = start;
+          start += b.min;
+          const update = (patch: Partial<typeof b>) =>
+            draft({
+              blocks: p.blocks.map((x, j) =>
+                i === j ? { ...x, ...patch } : x,
+              ),
+            });
+          const shift = (delta: number) => {
+            const blocks = p.blocks.slice();
+            blocks.splice(i + delta, 0, ...blocks.splice(i, 1));
+            draft({ blocks });
+          };
+          return (
+            <div className="block" key={i}>
+              <div className="flex">
+                <b>
+                  {i + 1}. {d ? t(d.name) : t("Свой блок|Custom block")}
+                </b>
+                <button
+                  aria-label="Remove"
+                  onClick={() =>
+                    draft({ blocks: p.blocks.filter((_, j) => j !== i) })
+                  }
+                >
+                  <X />
+                </button>
+              </div>
+              <div className="flex">
+                <small>
+                  {from}–{start}
+                </small>
+                <Numeric
+                  n={b.min}
+                  max={180}
+                  change={(min) => update({ min })}
+                />
+                {min}
+                {d && (
+                  <button
+                    aria-label="Edit"
+                    onClick={() => draw({ ...d, min: b.min }, i)}
+                  >
+                    <Pencil />
+                  </button>
+                )}
+                <button disabled={!i} aria-label="Up" onClick={() => shift(-1)}>
+                  <ArrowUp />
+                </button>
+                <button
+                  disabled={i === p.blocks.length - 1}
+                  aria-label="Down"
+                  onClick={() => shift(1)}
+                >
+                  <ArrowDown />
+                </button>
+              </div>
+              {d && <small className="warn">{warning(d, p)}</small>}
+              <textarea
+                rows={1}
+                value={b.note}
+                placeholder={t("Заметки и роли|Notes and roles")}
+                onChange={(e) => update({ note: e.target.value })}
+              />
+            </div>
+          );
+        })}
+        <button
+          onClick={() => draft({ blocks: [...p.blocks, { note: "", min: 3 }] })}
+        >
+          <Plus />
+          {t("Свой блок или пауза|Custom block or break")}
+        </button>
+        {kit(p)}
+        <div className="pair">
+          <button onClick={save} className="dark">
+            {t("Сохранить|Save")}
+          </button>
+          <button
+            disabled={!p.blocks.length}
+            onClick={() => {
+              preview(p);
+              show("print");
+            }}
+          >
+            <Printer />
+            PDF
+          </button>
+        </div>
+        <button
+          className="lime"
+          disabled={!p.blocks.length || !p.title.trim()}
+          onClick={() => logForm(p)}
+        >
+          <Check />
+          {t("Записать в журнал|Log session")}
+        </button>
+        <small>
+          {t(
+            fault
+              ? "Не сохранено|Not saved"
+              : "Черновик · на этом устройстве|Draft · on this device",
+          )}
+        </small>
+      </aside>
+    );
+  }
+  function plans() {
+    const history = page === 3;
+    const term = query.trim().toLowerCase();
+    const records = (
+      history
+        ? data.log
+        : page === 2
+          ? [...data.plans, ...data.log]
+          : data.plans
+    )
+      .filter(
+        (q) =>
+          (page !== 2 || q.date === date) &&
+          [
+            q.team,
+            q.title,
+            q.date,
+            q.goal,
+            q.review,
+            ...q.blocks.map((b) => b.exercise?.name || b.note),
+          ]
+            .join(" ")
+            .toLowerCase()
+            .includes(term),
+      )
+      .sort((a, b) => b.date.localeCompare(a.date));
+    const shift = (n: number) => {
+      const v = new Date(date + "T12:00Z");
+      v.setUTCDate(v.getUTCDate() + n);
+      return v.toISOString().slice(0, 10);
+    };
+    return (
+      <>
+        {page === 2 ? (
+          <>
+            <div className="tools">
+              <button aria-label="Previous" onClick={() => day(shift(-7))}>
+                <ChevronLeft />
+              </button>
+              <input
+                type="date"
+                value={date}
+                onChange={(e) => day(e.target.value || today())}
+              />
+              <button aria-label="Next" onClick={() => day(shift(7))}>
+                <ChevronRight />
+              </button>
+              <button onClick={() => day(today())}>{t("Сегодня|Today")}</button>
+              <button
+                className="lime"
+                onClick={() => open({ ...empty(), date })}
+              >
+                <Plus />
+                {t("Запланировать|Schedule")}
+              </button>
+            </div>
+            <div className="week">
+              {Array.from({ length: 7 }, (_, i) => {
+                const v = shift(i - ((new Date(date).getUTCDay() + 6) % 7));
+                return (
+                  <button
+                    key={v}
+                    className={date === v ? "active" : ""}
+                    onClick={() => day(v)}
+                  >
+                    {new Date(v).toLocaleDateString(en ? "en" : "ru", {
+                      weekday: "short",
+                      timeZone: "UTC",
+                    })}
+                    <b>{v.slice(-2)}</b>
+                    <small>
+                      {data.plans.filter((q) => q.date === v).length || "·"} /{" "}
+                      {data.log.filter((q) => q.date === v).length || "·"}
+                    </small>
+                  </button>
+                );
+              })}
+            </div>
+            <small>
+              {t(
+                "Под датой — планы / проведено|Below each date — planned / completed",
+              )}
+            </small>
+          </>
+        ) : (
+          searchbar
+        )}
+        {!records.length && (
+          <div className="empty">
+            {t("Здесь пока нет записей|No entries yet")}
+          </div>
+        )}
+        {records.map((q) => {
+          const done = data.log.includes(q);
+          return (
+            <article className="row" key={q.id}>
+              <small>
+                {done ? t("Проведено|Completed") : t("План|Plan")} ·{" "}
+                {q.date || t("Без даты|Undated")} · {q.team} · {total(q)} {min}
+              </small>
+              <h2>{q.title}</h2>
+              <p>{q.goal}</p>
+              <details>
+                <summary>
+                  {t("Упражнения|Exercises")} · {q.blocks.length}
+                </summary>
+                {q.blocks.map((b, i) => (
+                  <p key={i}>
+                    {b.min} {min}　{b.exercise ? t(b.exercise.name) : b.note}
+                  </p>
+                ))}
+              </details>
+              <p>{q.review}</p>
+              <div className="tools">
+                {!done && (
+                  <>
+                    <button className="dark" onClick={() => open(q)}>
+                      {t("Открыть|Open")}
+                    </button>
+                    <button onClick={() => logForm(q)}>
+                      {t("Проведено|Log")}
+                    </button>
+                  </>
+                )}
+                <button
+                  onClick={() =>
+                    open({
+                      ...q,
+                      id: uid(),
+                      date: "",
+                      review: "",
+                      title: q.title + t(" · копия| · copy"),
+                    })
+                  }
+                >
+                  <Copy />
+                  {t("Повторить|Reuse")}
+                </button>
+                <button
+                  onClick={() => {
+                    preview(q);
+                    show("print");
+                  }}
+                >
+                  <Printer />
+                  PDF
+                </button>
+                <button
+                  aria-label="Delete"
+                  onClick={() => {
+                    if (confirm(t("Удалить эту запись?|Delete entry?")))
+                      commit(
+                        done
+                          ? { log: data.log.filter((v) => v !== q) }
+                          : { plans: data.plans.filter((v) => v !== q) },
+                      );
+                  }}
+                >
+                  <Trash2 />
+                </button>
+              </div>
+            </article>
+          );
+        })}
+      </>
+    );
+  }
+  const [week, weekIndex] = useState([0, 4, 0]),
+    [startDate, startOn] = useState(today);
+  function guides() {
+    return (
+      <>
+        <p>
+          {t(
+            "Примеры по мотивам курса KickStart. Выберите этап недели и адаптируйте план под площадку и группу. Перед началом проверьте ворота, покрытие и безопасные расстояния.|Examples inspired by the KickStart course. Adapt each session to your group. Check goals, surface and clearances before starting.",
+          )}
+        </p>
+        {paths.map(([age, title, ...steps], i) => (
+          <article key={age} className="row">
+            <b className="eyebrow">
+              {age}　·　12 {t("недель|weeks")}
+            </b>
+            <h2>{t(title)}</h2>
+            <div className="tools">
+              {steps.slice(0, 3).map((s, j) => (
+                <b key={j}>
+                  {j + 1}. {t(s)}
+                </b>
+              ))}
+            </div>
+            <p>{t(steps[3])}</p>
+            <div className="pair">
+              <label>
+                {t("Неделя цикла|Cycle week")}
+                <select
+                  value={week[i]}
+                  onChange={(e) =>
+                    weekIndex(
+                      week.map((v, k) => (i === k ? +e.target.value : v)),
+                    )
+                  }
+                >
+                  {weeks[i].map((v, k) => (
+                    <option key={k} value={k}>
+                      {k + 1} · {t(v)}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <label>
+                {t("Первое занятие|First session")}
+                <input
+                  type="date"
+                  value={startDate}
+                  max="9999-12-26"
+                  onChange={(e) => startOn(e.target.value)}
+                />
+              </label>
+            </div>
+            <button
+              className="dark"
+              disabled={!startDate || startDate > "9999-12-26"}
+              onClick={() => {
+                const plans = weekPlans(i, week[i], startDate, age, t);
+                if (
+                  !confirm(
+                    t(
+                      "Добавить три отдельных плана для |Add three plans for ",
+                    ) +
+                      age +
+                      "? " +
+                      plans.map((a) => a.date).join(", "),
+                  )
+                )
+                  return;
+                if (commit({ plans: [...plans, ...data.plans] })) {
+                  day(startDate);
+                  navigate(2);
+                }
+              }}
+            >
+              {t("В календарь · 3 занятия|Schedule 3 sessions")}
+            </button>
+            <small>{t("Общие шаблоны этапа|General stage templates")}</small>
+            <div className="tools">
+              {phases.map((s, j) => (
+                <button key={j} onClick={() => open(template(i, j, t))}>
+                  {t(s)} · {!i && j < 2 ? 45 : 60} {min}
+                </button>
+              ))}
+            </div>
+          </article>
+        ))}
+        <article className="row">
+          <h2>{t("Как менять сопротивление|Changing pressure")}</h2>
+          <p>
+            {t(
+              "Сначала защитник обозначает сторону, затем действует в коридоре. Разрешите отбор по сигналу, потом свободный отбор. В конце уберите подсказки и проверьте действие в игре. Меняйте одно условие за серию.|First show a side, then limit the defender to a channel. Allow tackles on signal, then live defending. Finish with unprompted play. Change one condition at a time.",
+            )}
+          </p>
+        </article>
+      </>
+    );
+  }
+  function backup() {
+    return (
+      <>
+        <article className="row">
+          <h2>{t("Резервная копия|Backup")}</h2>
+          <p>
+            {t(
+              "Хранение в этом браузере. Файл включает планы, черновик, упражнения и журнал. Храните его в безопасном месте.|Saved in this browser. The file includes plans, draft, drills and history. Store it safely.",
+            )}
+          </p>
+          <button onClick={() => download(data)} className="dark">
+            <Database />
+            {t("Скачать JSON|Download JSON")}
+          </button>
+          <label>
+            {t("Открыть копию|Open backup")}
+            <input
+              type="file"
+              accept=".json"
+              onChange={async (e) => {
+                const file = e.target.files?.[0];
+                if (!file) return;
+                offer(undefined);
+                try {
+                  offer(validate(JSON.parse(await file.text())));
+                } catch {
+                  say(
+                    t(
+                      "Повреждённая копия. Данные сохранены.|Invalid backup. No changes made.",
+                    ),
+                  );
+                }
+              }}
+            />
+          </label>
+          {pending && (
+            <div>
+              <p>
+                {pending.own.length} {t("упр.|drills")} · {pending.plans.length}{" "}
+                {t("планов|plans")} · {pending.log.length}{" "}
+                {t("занятий|sessions")}
+              </p>
+              <button disabled={fault} className="lime" onClick={restore}>
+                {t("Заменить библиотеку|Replace library")}
+              </button>
+            </div>
+          )}
+        </article>
+        <article className="row">
+          <h2>Supabase</h2>
+          <Cloud data={data} t={t} restore={offer} />
+        </article>
+      </>
+    );
+  }
+  const title =
+    modal === "view" && selected
+      ? t(selected.name)
+      : t(
+          modal === "edit"
+            ? "Тактическая доска|Tactical board"
+            : modal === "log"
+              ? "Проведённое занятие|Completed session"
+              : "План-конспект|Session outline",
+        );
+  return (
+    <>
+      <div className="shell">
+        <nav>
+          <strong>
+            <i>
+              <svg width="30" height="30" viewBox="0 0 32 32">
+                <path
+                  fill="currentColor"
+                  d="M5 8H28L26 13H18L14 25H8L12 13H4ZM21 15H26L23 25H18Z"
+                />
+              </svg>
+            </i>
+            Touchline
+          </strong>
+          {tabs.map((s, i) => {
+            const Icon = icons[i];
+            return (
+              <button
+                key={i}
+                className={page === i ? "current" : ""}
+                onClick={() => navigate(i)}
+              >
+                <Icon />
+                {t(s)}
+              </button>
+            );
+          })}
+          <button onClick={() => lang(!en)}>
+            <Languages />
+            {en ? "Русский" : "English"}
+          </button>
+        </nav>
+        <main>
+          <div className="flex head">
+            <h1>{t(tabs[page])}</h1>
+            <button className="lime" onClick={() => draw()}>
+              <Plus />
+              {t("Нарисовать|Draw drill")}
+            </button>
+          </div>
+          {fault && (
+            <article role="alert">
+              {t(
+                "Нет надёжного доступа к хранилищу или другая вкладка изменила данные. Изменения не записаны. Скачайте черновик перед повтором.|Storage unavailable or changed elsewhere. Changes are unsaved. Download before retry.",
+              )}{" "}
+              <button onClick={() => download(data)}>JSON</button>
+              <button onClick={() => location.reload()}>
+                {t("Повторить|Retry")}
+              </button>
+            </article>
+          )}
+          {!initial && fault
+            ? null
+            : page === 0
+              ? catalog()
+              : page === 4
+                ? guides()
+                : page === 5
+                  ? backup()
+                  : plans()}
+        </main>
+        {(!fault || initial) && rail()}
+      </div>
+      <div className="mobile">
+        <button onClick={() => window.scrollTo(0, 0)}>{t("Наверх|Top")}</button>
+        <button
+          className="lime"
+          onClick={() => document.querySelector("aside")?.scrollIntoView()}
+        >
+          {t("План|Plan")} · {actual}/{p.time} {min}
+        </button>
+      </div>
+      {toast && (
+        <div role="status" className="toast">
+          {toast}
+        </div>
+      )}
+      <dialog
+        ref={popup}
+        className={modal}
+        onCancel={(e) => {
+          e.preventDefault();
+          close();
+        }}
+      >
+        <header className="flex">
+          <h2>{title}</h2>
+          <button aria-label="Close" onClick={close}>
+            <X />
+          </button>
+        </header>
+        {modal === "edit" && (
+          <Editor
+            source={selected}
+            t={t}
+            save={(d, use) => {
+              const own = [d, ...data.own];
+              if (use) add(d, { own }, slot);
+              else commit({ own });
+              close();
+              reset();
+              scope(1);
+              navigate(0);
+            }}
+          />
+        )}
+        {modal === "view" && selected && (
+          <>
+            {animate ? (
+              <Motion d={selected} />
+            ) : (
+              <Field d={selected} frame={selected.frames[frameIndex]} />
+            )}
+            {selected.frames.length > 1 && (
+              <div className="tools">
+                <button onClick={() => play(!animate)}>
+                  <Play />
+                  {animate ? t("Стоп|Stop") : t("Анимация|Play")}
+                </button>
+                {selected.frames.map((_, i) => (
+                  <button
+                    key={i}
+                    className={!animate && frameIndex === i ? "active" : ""}
+                    onClick={() => {
+                      framePick(i);
+                      play(false);
+                    }}
+                  >
+                    {i + 1}
+                  </button>
+                ))}
+              </div>
+            )}
+            {detail(selected)}
+            <div className="tools">
+              <button
+                onClick={() => {
+                  pick(selected);
+                  edit(-1);
+                  show("edit");
+                }}
+              >
+                <Pencil />
+                {t("Мой вариант|Adapt")}
+              </button>
+              <button
+                className="lime"
+                onClick={() => {
+                  add({ ...selected, cover: frameIndex });
+                  close();
+                }}
+              >
+                <Plus />
+                {t("В план|Add to plan")}
+              </button>
+            </div>
+          </>
+        )}
+        {modal === "log" && (
+          <form
+            onSubmit={(e) => {
+              e.preventDefault();
+              if (!times.some(Boolean) || !record.team.trim()) return;
+              commit({ log: [completed(record, times), ...data.log] });
+              close();
+              navigate(3);
+            }}
+          >
+            <h3>{record.title}</h3>
+            <label>
+              {t("Группа|Group")}
+              <input
+                required
+                value={record.team}
+                onChange={(e) => log({ ...record, team: e.target.value })}
+              />
+            </label>
+            <input
+              required
+              type="date"
+              max={today()}
+              value={record.date}
+              onChange={(e) => log({ ...record, date: e.target.value })}
+            />
+            <p>
+              {t(
+                "Фактические минуты. 0 исключает блок.|Actual minutes. Enter 0 to skip.",
+              )}
+            </p>
+            {record.blocks.map((b, i) => (
+              <label className="flex" key={i}>
+                {b.exercise ? t(b.exercise.name) : b.note || "—"}
+                <input
+                  type="number"
+                  min="0"
+                  max="180"
+                  required
+                  value={times[i]}
+                  onChange={(e) =>
+                    minutes(
+                      times.map((n, j) => (j === i ? +e.target.value : n)),
+                    )
+                  }
+                />
+              </label>
+            ))}
+            <label>
+              {t(
+                "Что получилось и что повторить?|What worked and what to repeat?",
+              )}
+              <textarea
+                value={record.review}
+                onChange={(e) => log({ ...record, review: e.target.value })}
+              />
+            </label>
+            <button
+              className="lime"
+              disabled={!times.some(Boolean) || !record.team.trim()}
+            >
+              {t("В журнал|Log session")}
+            </button>
+          </form>
+        )}
+        {modal === "print" && print && (
+          <>
+            <button className="dark" onClick={() => window.print()}>
+              <Printer />
+              {t("Печать / PDF|Print / PDF")}
+            </button>
+            {summary(print)}
+          </>
+        )}
+      </dialog>
+      {modal === "print" && print && <div id="paper">{summary(print)}</div>}
+    </>
+  );
+}
+function Numeric({
+  n,
+  max,
+  change,
+}: {
+  n: number;
+  max: number;
+  change: (n: number) => void;
+}) {
+  const [v, set] = useState(String(n));
+  useEffect(() => set(String(n)), [n]);
+  return (
+    <input
+      type="number"
+      min="1"
+      max={max}
+      value={v}
+      onBlur={() => set(String(n))}
+      onChange={(e) => {
+        const x = e.target.value;
+        set(x);
+        if (+x > 0 && +x <= max && Number.isInteger(+x)) change(+x);
+      }}
+    />
+  );
+}
+createRoot(document.getElementById("root")!).render(<App />);
+if (
+  import.meta.env.PROD &&
+  location.protocol !== "file:" &&
+  "serviceWorker" in navigator
+)
+  navigator.serviceWorker.register("./sw.js");

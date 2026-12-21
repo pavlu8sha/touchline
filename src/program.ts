@@ -124,6 +124,16 @@ export function template(
     title: t(paths[group][1]) + " · " + t(phases[stage]),
     goal: t(paths[group][5]),
     blocks: notes.map((note, i) => ({
+      phase: t(
+        [
+          "Ввод|Briefing",
+          "Активация|Activation",
+          "Основная часть|Main practice",
+          "Пауза|Break",
+          "Учебная игра|Game",
+          "Итог|Review",
+        ][i],
+      ),
       note: t(note),
       min: durations[i],
       ...(d[i] ? { exercise: library.find((x) => x.id === d[i]) } : {}),

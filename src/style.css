@@ -535,20 +535,6 @@ dialog.edit {
   background: white;
   border-radius: 50%;
 }
-.printBlock {
-  break-inside: avoid;
-  border-top: 1px solid #ddd;
-  padding: 13px 0;
-  display: flow-root;
-}
-.printBlock .pitch {
-  width: 40%;
-  float: right;
-  margin: 8px;
-}
-.printBlock p {
-  margin: 4px 0;
-}
 fieldset {
   border: 0;
   min-width: 0;

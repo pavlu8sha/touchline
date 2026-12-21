@@ -1,3 +1,4 @@
+import { academy } from "./academy";
 import { Month, Workshop } from "./Workshop";
 import { methods, cycle, pathways } from "./cycle";
 import { sample, sessions } from "./club";
@@ -110,7 +111,7 @@ function App() {
   const popup = useRef<HTMLDialogElement>(null);
   const t = (s: string) => s.split("|")[+en] ?? s;
   const p = data.draft,
-    list = [...data.own, ...library, ...methods],
+    list = [...data.own, ...library, ...methods, ...academy],
     min = t("мин|min");
   const actual = total(p);
   useEffect(() => {
@@ -333,7 +334,15 @@ function App() {
       />
     );
   }
-  const [path, setPath] = useState(-1);
+  const [cloudStatus, reportCloud] = useState("");
+  const [path, setPath] = useState(-1),
+    [variant, variantSet] = useState(-1),
+    [visible, more] = useState(24),
+    [compact, density] = useState(false);
+  useEffect(
+    () => more(24),
+    [mode, path, variant, topic, level, duration, query, fits],
+  );
   const found = list.filter(
     (d) =>
       (!mode ||
@@ -342,7 +351,10 @@ function App() {
           : mode === 3
             ? methods.some((m) => m.id === d.id) &&
               (path < 0 || pathways[path].keys.includes(d.id.slice(7)))
-            : data.favorites.includes(d.id))) &&
+            : mode === 4
+              ? d.id.startsWith("academy-v1-") &&
+                (variant === -1 || d.id.endsWith("-" + variant))
+              : data.favorites.includes(d.id))) &&
       (!topic || d.topic === topic) &&
       (!fits || !warning(d, p)) &&
       (!level || d.level === level) &&
@@ -367,6 +379,7 @@ function App() {
     search("");
     scope(0);
     setPath(-1);
+    variantSet(-1);
     filter(0);
     rank(0);
     limit(0);
@@ -392,6 +405,9 @@ function App() {
               {t(topics[d.topic])} · U{d.age}+ {d.frames.length > 1 && <Play />}
             </div>
             <h3>{t(d.name)}</h3>
+            <small className="pitchInfo">
+              {d.field} {t("м|m")} · {t(levels[d.level])}
+            </small>
             <span className="meta">
               <Users />
               {d.size} <Clock3 />
@@ -444,6 +460,7 @@ function App() {
               "Мои|Mine",
               "Избранное|Favorites",
               "Практикум|Practice lab",
+              "Академия|Academy",
             ].map((s, i) => (
               <button
                 key={i}
@@ -493,6 +510,28 @@ function App() {
             )}
           </p>
         )}
+        {mode === 4 && (
+          <section className="academy">
+            <b>Touchline · 01</b>
+            <h2>
+              {t("25 упражнений · 200 вариантов|25 exercises · 200 variations")}
+            </h2>
+            <label>
+              {t("Условие игры|Game constraint")}{" "}
+              <select
+                value={variant}
+                onChange={(e) => variantSet(+e.target.value)}
+              >
+                <option value="-1">{t("Все варианты|All variations")}</option>
+                {Array.from({ length: 8 }, (_, i) => (
+                  <option key={i} value={i}>
+                    {t(academy[i * 25].name).split(" · ")[1]}
+                  </option>
+                ))}
+              </select>
+            </label>
+          </section>
+        )}
         <div className="tools filters">
           <select
             aria-label="Level"
@@ -530,7 +569,23 @@ function App() {
             {found.length} / {list.length}
           </small>
         </div>
-        <div className="cards">{found.map(card)}</div>
+        <div className="displayBar">
+          <b>
+            {t("Подборка|Collection")} · {found.length}
+          </b>
+          <button aria-pressed={compact} onClick={() => density(!compact)}>
+            {t(compact ? "Крупные карточки|Large cards" : "Компактно|Compact")}
+          </button>
+        </div>
+        <div className={compact ? "cards dense" : "cards"}>
+          {found.slice(0, visible).map(card)}
+        </div>
+        {found.length > visible && (
+          <button className="more" onClick={() => more(visible + 24)}>
+            {t("Показать ещё|Show more")} ·{" "}
+            {Math.min(24, found.length - visible)}
+          </button>
+        )}
         {!found.length && (
           <div className="empty">
             {t("Нет совпадений|No results")}{" "}
@@ -1208,10 +1263,6 @@ function App() {
             </div>
           )}
         </article>
-        <article className="row">
-          <h2>Supabase</h2>
-          <Cloud data={data} t={t} restore={offer} />
-        </article>
       </>
     );
   }
@@ -1270,6 +1321,11 @@ function App() {
               {t("Нарисовать|Draw drill")}
             </button>
           </div>
+          {page !== 5 && cloudStatus && (
+            <button className="syncStatus" onClick={() => navigate(5)}>
+              ☁ {t(cloudStatus)}
+            </button>
+          )}
           {fault && (
             <article role="alert">
               {t(
@@ -1290,6 +1346,16 @@ function App() {
                 : page === 5
                   ? backup()
                   : plans()}
+          <div hidden={page !== 5}>
+            <Cloud
+              reportCloud={reportCloud}
+              data={data}
+              t={t}
+              restore={offer}
+              apply={commit}
+              blocked={!!modal || !!pending || fault}
+            />
+          </div>
         </main>
         {(!fault || initial) && rail()}
       </div>
@@ -1364,6 +1430,30 @@ function App() {
               </div>
             )}
             {detail(selected)}
+            {selected.id.startsWith("academy-v1-") && (
+              <section className="workshop">
+                <b>{t("Изменить условие|Change constraint")}</b>
+                <div className="tools">
+                  {academy
+                    .filter(
+                      (a) => a.id.slice(0, -1) === selected.id.slice(0, -1),
+                    )
+                    .map((a) => (
+                      <button
+                        className={a.id === selected.id ? "active" : ""}
+                        key={a.id}
+                        onClick={() => {
+                          pick(a);
+                          framePick(0);
+                          play(false);
+                        }}
+                      >
+                        {t(a.name).split(" · ")[1]}
+                      </button>
+                    ))}
+                </div>
+              </section>
+            )}
             {methods.some((m) => m.id === selected.id) && (
               <small>
                 {t("Встречается в занятиях|Used in sessions")} ·{" "}

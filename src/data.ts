@@ -28,6 +28,7 @@ const item = z.object({
 });
 const frame = z.array(item).max(500);
 const drill = z.object({
+  tempo: z.number().min(0.4).max(5).optional(),
   id: z.string(),
   name: z.string().trim().min(1),
   goal: z.string(),

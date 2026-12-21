@@ -27,6 +27,7 @@ import {
 } from "lucide-react";
 import "@fontsource-variable/manrope/index.css";
 import "./style.css";
+import { SessionSheet, SheetTools } from "./SessionSheet";
 import { topics, levels } from "../studio/catalog";
 import {
   validate,
@@ -186,7 +187,11 @@ function App() {
   }
   function add(d: Drill, extra: Partial<Data> = {}, i = -1) {
     const blocks = p.blocks.slice();
-    const b = { exercise: d, min: d.min, note: i < 0 ? "" : blocks[i].note };
+    const b = {
+      ...(i < 0 ? { note: "" } : blocks[i]),
+      exercise: d,
+      min: d.min,
+    };
     if (i < 0) blocks.push(b);
     else blocks[i] = b;
     if (commit({ ...extra, draft: { ...p, blocks } }))
@@ -312,40 +317,20 @@ function App() {
     ]
       .filter(Boolean)
       .join(" / ");
+  const [layout, setLayout] = useState(0),
+    [paperField, switchField] = useState(false);
+  const [isReport, report] = useState(false);
   function summary(q: Plan) {
-    let elapsed = 0;
     return (
-      <>
-        <h2>{q.title}</h2>
-        <b>
-          {[q.team, q.date, "U" + q.age].filter(Boolean).join(" · ")} ·{" "}
-          {q.players} {t("игр.|players")} · {total(q)} {min}
-        </b>
-        <p>{q.goal}</p>
-        {kit(q)}
-        {q.blocks.map(({ exercise: d, min: m, note }, i) => {
-          const start = elapsed;
-          elapsed += m;
-          return (
-            <article className="printBlock" key={i}>
-              <h3>
-                {start}–{elapsed}　{d ? t(d.name) : t("Свой блок|Custom block")}
-              </h3>
-              {d && (
-                <>
-                  <Field d={d} frame={d.frames[d.cover ?? 0]} />
-                  <b>
-                    {Math.floor(q.players / d.size)} × {d.size}　{warning(d, q)}
-                  </b>
-                  {detail(d)}
-                </>
-              )}
-              <p>{note}</p>
-            </article>
-          );
-        })}
-        <p>{q.review}</p>
-      </>
+      <SessionSheet
+        light={paperField}
+        view={layout}
+        q={q}
+        t={t}
+        kit={kit(q)}
+        warning={warning}
+        done={isReport}
+      />
     );
   }
   const found = list.filter(
@@ -613,7 +598,8 @@ function App() {
             <div className="block" key={i}>
               <div className="flex">
                 <b>
-                  {i + 1}. {d ? t(d.name) : t("Свой блок|Custom block")}
+                  {i + 1}.{" "}
+                  {d ? t(d.name) : b.phase || t("Свой блок|Custom block")}
                 </b>
                 <button
                   aria-label="Remove"
@@ -654,6 +640,12 @@ function App() {
                 </button>
               </div>
               {d && <small className="warn">{warning(d, p)}</small>}
+              <input
+                aria-label={t("Этап занятия|Session phase")}
+                placeholder={t("Этап, например разминка|Phase, e.g. warm-up")}
+                value={b.phase ?? ""}
+                onChange={(e) => update({ phase: e.target.value })}
+              />
               <textarea
                 rows={1}
                 value={b.note}
@@ -677,12 +669,13 @@ function App() {
           <button
             disabled={!p.blocks.length}
             onClick={() => {
+              report(false);
               preview(p);
               show("print");
             }}
           >
             <Printer />
-            PDF
+            {t("Конспект|Outline")}
           </button>
         </div>
         <button
@@ -803,8 +796,45 @@ function App() {
                 {done ? t("Проведено|Completed") : t("План|Plan")} ·{" "}
                 {q.date || t("Без даты|Undated")} · {q.team} · {total(q)} {min}
               </small>
-              <h2>{q.title}</h2>
+              <h2>
+                <button
+                  className="planLink"
+                  onClick={() => {
+                    report(done);
+                    preview(q);
+                    show("print");
+                  }}
+                >
+                  {q.title}
+                </button>
+              </h2>
               <p>{q.goal}</p>
+              {q.blocks.some((b) => b.exercise) && (
+                <div className="planThumbs">
+                  {q.blocks.flatMap((b, i) =>
+                    b.exercise
+                      ? [
+                          <button
+                            key={i}
+                            onClick={() => {
+                              report(done);
+                              preview(q);
+                              show("print");
+                            }}
+                          >
+                            <Field
+                              d={b.exercise}
+                              frame={b.exercise.frames[b.exercise.cover ?? 0]}
+                            />
+                            <span>
+                              {b.min} {min} · {t(b.exercise.name)}
+                            </span>
+                          </button>,
+                        ]
+                      : [],
+                  )}
+                </div>
+              )}
               <details>
                 <summary>
                   {t("Упражнения|Exercises")} · {q.blocks.length}
@@ -843,12 +873,13 @@ function App() {
                 </button>
                 <button
                   onClick={() => {
+                    report(done);
                     preview(q);
                     show("print");
                   }}
                 >
                   <Printer />
-                  PDF
+                  {t("Конспект|Outline")}
                 </button>
                 <button
                   aria-label="Delete"
@@ -1030,7 +1061,9 @@ function App() {
             ? "Тактическая доска|Tactical board"
             : modal === "log"
               ? "Проведённое занятие|Completed session"
-              : "План-конспект|Session outline",
+              : isReport
+                ? "Отчёт о занятии|Session report"
+                : "План-конспект|Session outline",
         );
   return (
     <>
@@ -1224,7 +1257,7 @@ function App() {
             </p>
             {record.blocks.map((b, i) => (
               <label className="flex" key={i}>
-                {b.exercise ? t(b.exercise.name) : b.note || "—"}
+                {b.exercise ? t(b.exercise.name) : b.phase || b.note || "—"}
                 <input
                   type="number"
                   min="0"
@@ -1258,10 +1291,13 @@ function App() {
         )}
         {modal === "print" && print && (
           <>
-            <button className="dark" onClick={() => window.print()}>
-              <Printer />
-              {t("Печать / PDF|Print / PDF")}
-            </button>
+            <SheetTools
+              light={paperField}
+              toggle={() => switchField(!paperField)}
+              view={layout}
+              change={setLayout}
+              t={t}
+            />
             {summary(print)}
           </>
         )}

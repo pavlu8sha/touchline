@@ -70,6 +70,11 @@ with sync_playwright() as pw:
     click("В журнал")
     p.wait_for_selector("dialog", state="hidden")
     assert "Test" in p.inner_text("main")
+    p.locator(".planThumbs button").first.click()
+    click("Карточки")
+    assert p.locator("dialog .film svg").count() == 1
+    click("Close")
+    p.wait_for_selector("dialog", state="hidden")
     click("Календарь")
     p.locator("main input[type=date]").fill("2026-01-01")
     assert p.locator("main article").count() == 2
@@ -87,10 +92,32 @@ with sync_playwright() as pw:
     assert p.locator("main article").count() == 1
     click("Методика")
     click("Под давлением · 60 мин")
-    click("PDF")
+    click("Конспект")
     p.wait_for_selector("dialog[open]")
-    p.pdf(path=os.path.join(os.getenv("SCREEN_DIR","/tmp"),"Touchline-session.pdf"),format="A4",margin={"top":"12mm","left":"12mm","bottom":"12mm","right":"12mm"})
+    for i, name in enumerate(["Таблица", "На поле", "Карточки"]):
+        click(name)
+        if i == 1:
+            p.locator(".lightToggle input").check()
+        if i == 2:
+            p.locator(".lightToggle input").uncheck()
+        assert p.locator(f"dialog .v{i} section").count() == 6
+        assert "58–60" in p.inner_text("dialog")
+        p.pdf(path=os.path.join(os.getenv("SCREEN_DIR","/tmp"), f"Touchline-{i}.pdf"), format="A4", print_background=True, prefer_css_page_size=True)
+        p.set_viewport_size({"width": 375, "height": 810})
+        assert p.evaluate("document.querySelector('dialog').scrollWidth <= document.querySelector('dialog').clientWidth")
+        p.set_viewport_size({"width": 1440, "height": 960})
     click("Close")
+    p.wait_for_selector("dialog", state="hidden")
+    p.locator('[aria-label="Этап занятия"]').first.fill("Тест этапа")
+    p.reload()
+    click("English")
+    click("Outline")
+    for label in ["Table", "Pitchside", "Cards"]:
+        click(label)
+        assert "Тест этапа" in p.inner_text("dialog")
+        assert "60 min" in p.inner_text("dialog")
+    p.go_back()
+    p.wait_for_selector("dialog", state="hidden")
     p.context.set_offline(True)
     p.reload()
     p.wait_for_selector(".card")

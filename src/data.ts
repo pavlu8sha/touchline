@@ -53,6 +53,7 @@ const block = z.object({
   exercise: drill.optional(),
   min: z.int().min(1).max(180),
   note: z.string(),
+  phase: z.string().optional(),
 });
 const day = z.union([z.literal(""), z.iso.date()]);
 const plan = z.object({

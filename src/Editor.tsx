@@ -75,7 +75,9 @@ export function Editor({
   const undo = useRef<{ frames: Piece[][]; index: number }[]>([]),
     drag = useRef<{ p: Piece; x: number; y: number } | undefined>(undefined),
     frame = d.frames[index];
+  const redo = useRef<typeof undo.current>([]);
   const remember = () => {
+    redo.current = [];
     undo.current = [...undo.current.slice(-49), { frames: d.frames, index }];
   };
   const change = (patch: Partial<Drill>) => set((v) => ({ ...v, ...patch }));
@@ -264,6 +266,7 @@ export function Editor({
               if (start) return point(undefined);
               const prev = undo.current.pop();
               if (prev) {
+                redo.current.push({ frames: d.frames, index });
                 play(false);
                 go(prev.index);
                 change({ frames: prev.frames });
@@ -271,6 +274,23 @@ export function Editor({
             }}
           >
             <Undo2 />
+          </button>
+          <button
+            type="button"
+            aria-label="Redo"
+            disabled={!redo.current.length}
+            onClick={() => {
+              const next = redo.current.pop();
+              if (next) {
+                undo.current.push({ frames: d.frames, index });
+                point(undefined);
+                play(false);
+                go(next.index);
+                change({ frames: next.frames });
+              }
+            }}
+          >
+            <Undo2 style={{ transform: "scaleX(-1)" }} />
           </button>
         </div>
         <div className="tools">
@@ -447,6 +467,58 @@ export function Editor({
             </button>
           )}
         </div>
+        {d.frames.length > 1 && (
+          <div className="timeline">
+            <label>
+              {t("Секунд на кадр|Seconds per frame")}
+              <input
+                type="range"
+                min="0.4"
+                max="5"
+                step="0.1"
+                value={d.tempo ?? 1.4}
+                onChange={(e) => change({ tempo: +e.target.value })}
+              />
+            </label>
+            <b>
+              {(d.tempo ?? 1.4).toFixed(1)} ·{" "}
+              {((d.tempo ?? 1.4) * d.frames.length).toFixed(1)}{" "}
+              {t("с всего|s total")}
+            </b>
+            <div className="tools">
+              {[-1, 1, 0].map((step) => (
+                <button
+                  type="button"
+                  key={step}
+                  disabled={index + step < 0 || index + step >= d.frames.length}
+                  onClick={() => {
+                    if (
+                      !step &&
+                      !confirm(t("Удалить текущий кадр?|Delete current frame?"))
+                    )
+                      return;
+                    remember();
+                    point(undefined);
+                    play(false);
+                    const frames = d.frames.slice();
+                    const [cur] = frames.splice(index, 1);
+                    if (step) frames.splice(index + step, 0, cur);
+                    go(Math.min(index + step, frames.length - 1));
+                    change({ frames });
+                  }}
+                >
+                  {t(
+                    step === 0
+                      ? "Удалить кадр|Delete frame"
+                      : step < 0
+                        ? "← Раньше|← Earlier"
+                        : "Позже →|Later →",
+                  )}
+                </button>
+              ))}
+            </div>
+          </div>
+        )}
         {d.frames.length > 1 && (
           <>
             <button type="button" onClick={() => exportMotion(d)}>

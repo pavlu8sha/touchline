@@ -148,7 +148,11 @@ export function Motion({ d }: { d: Drill }) {
       start = performance.now();
     const loop = (n: number) => {
       set(
-        Math.min((Math.max(0, n - start) / 1400) % d.frames.length, d.frames.length - 1),
+        Math.min(
+          (Math.max(0, n - start) / ((d.tempo ?? 1.4) * 1000)) %
+            d.frames.length,
+          d.frames.length - 1,
+        ),
       );
       handle = requestAnimationFrame(loop);
     };

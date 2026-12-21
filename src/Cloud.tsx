@@ -1,5 +1,6 @@
+import { Sync } from "./Sync";
 import { createClient } from "@supabase/supabase-js";
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import { validate, type Data } from "./data";
 import type { T } from "./Editor";
 const env = import.meta.env;
@@ -11,11 +12,19 @@ export function Cloud({
   data,
   t,
   restore,
+  apply,
+  blocked,
+  reportCloud,
 }: {
   data: Data;
   t: T;
+  reportCloud: (s: string) => void;
+  apply: (d: Data) => boolean;
+  blocked: boolean;
   restore: (value: Data) => void;
 }) {
+  const [sync, toggle] = useState(false);
+  const owner = useRef("");
   const [identity, account] = useState("");
   const [message, msg] = useState(""),
     [email, set] = useState(""),
@@ -25,7 +34,12 @@ export function Cloud({
   useEffect(() => {
     if (!client) return;
     const { data } = client.auth.onAuthStateChange((_, s) => {
-      id(s?.user.id ?? "");
+      if (owner.current === (s?.user.id ?? "")) return;
+      reportCloud("");
+      owner.current = s?.user.id ?? "";
+      toggle(false);
+      msg("");
+      id(owner.current);
       account(s?.user.email ?? "");
       version(null);
     });
@@ -59,7 +73,8 @@ export function Cloud({
         return;
       }
       const { data: session, error: err } = await db.auth.getUser();
-      if (err || session.user?.id !== user) throw Error();
+      if (owner.current !== user || err || session.user?.id !== user)
+        throw Error();
       if (action === "backup") {
         if (rev === null) throw Error();
         if (
@@ -83,6 +98,7 @@ export function Cloud({
           .select("revision")
           .single();
         if (error) throw error;
+        if (owner.current !== user) return;
         version(rev + 1);
         msg(t("Копия сохранена|Backup saved"));
         return;
@@ -93,6 +109,7 @@ export function Cloud({
         .eq("owner", user)
         .maybeSingle();
       if (error) throw error;
+      if (owner.current !== user) return;
       version(row?.revision ?? 0);
       if (row && action === "restore") restore(validate(row.payload));
       msg(
@@ -113,6 +130,19 @@ export function Cloud({
   }
   return (
     <fieldset disabled={busy}>
+      <legend>{t("Облако|Cloud")}</legend>
+      {user && (
+        <Sync
+          key={user}
+          {...{ db, user, data, t, apply, blocked, reportCloud }}
+          enabled={sync}
+          toggle={(v) => {
+            toggle(v);
+            version(null);
+            msg("");
+          }}
+        />
+      )}
       <b>{identity}</b>
       <p>
         {t(
@@ -121,11 +151,16 @@ export function Cloud({
       </p>
       {user ? (
         <div className="tools">
-          <button onClick={() => run("check")}>{t("Проверить|Check")}</button>
-          <button disabled={rev === null} onClick={() => run("backup")}>
+          <button disabled={sync} onClick={() => run("check")}>
+            {t("Проверить|Check")}
+          </button>
+          <button
+            disabled={blocked || sync || rev === null}
+            onClick={() => run("backup")}
+          >
             {t("В облако|Back up")}
           </button>
-          <button disabled={!rev} onClick={() => run("restore")}>
+          <button disabled={sync || !rev} onClick={() => run("restore")}>
             {t("Восстановить|Restore")}
           </button>
           <button onClick={() => run("logout")}>{t("Выйти|Sign out")}</button>

@@ -19,7 +19,7 @@ export function exportMotion(d: Drill) {
       fields.map((_, j) => (i === j ? "1" : "0")).join(";"),
     );
     show.setAttribute("calcMode", "discrete");
-    show.setAttribute("dur", n * 1.4 + "s");
+    show.setAttribute("dur", n * (d.tempo ?? 1.4) + "s");
     show.setAttribute("repeatCount", "indefinite");
     g.setAttribute("opacity", i ? "0" : "1");
     g.append(show);
@@ -39,7 +39,7 @@ export function exportMotion(d: Drill) {
           return v.x + " " + v.y;
         }).join(";"),
       );
-      move.setAttribute("dur", n * 1.4 + "s");
+      move.setAttribute("dur", n * (d.tempo ?? 1.4) + "s");
       move.setAttribute("repeatCount", "indefinite");
       node.appendChild(move);
     });

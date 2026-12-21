@@ -1,0 +1,170 @@
+import { useEffect, useState } from "react";
+import { Copy, Download, Share2 } from "lucide-react";
+import { type Drill, type Plan, total } from "./data";
+import { encode, mark, roomy } from "./share.ts";
+import { Field, Motion } from "./Field";
+import type { T } from "./Editor";
+export function ShareLink({
+  p,
+  catalogue,
+  en,
+  t,
+}: {
+  p: Plan;
+  catalogue: Drill[];
+  en: boolean;
+  t: T;
+}) {
+  const [link, setLink] = useState(""),
+    [error, fail] = useState(false),
+    [done, say] = useState("");
+  /* Built before the tap: phones open their share sheet only right after one. */
+  useEffect(() => {
+    let live = true;
+    encode(p, catalogue).then(
+      (code) =>
+        live &&
+        setLink(
+          location.origin +
+            location.pathname +
+            "?studio=1" +
+            (en ? "&lang=en" : "") +
+            mark +
+            code,
+        ),
+      () => live && fail(true),
+    );
+    return () => {
+      live = false;
+    };
+  }, [p, en]);
+  const title = p.title || t("Тренировка|Training session");
+  return (
+    <div className="shareBox">
+      <h3>{title}</h3>
+      <p>
+        {t(
+          "Получатель откроет план со схемами без регистрации и сможет забрать себе копию. Ваши дальнейшие правки в неё не попадут.|The recipient opens the plan with diagrams without signing up and can keep a copy. Your later edits will not reach it.",
+        )}
+      </p>
+      <p className="warn">
+        {t(
+          "В ссылке есть ваши заметки, и открыть её может любой, кому она попадёт. Не указывайте в них имена детей.|The link carries your notes and anyone who gets it can open it. Keep children's names out of them.",
+        )}
+      </p>
+      {error && (
+        <p role="alert" className="warn">
+          {t(
+            "Этот браузер не умеет собирать ссылку. Обновите его или отправьте конспект в PDF.|This browser cannot build the link. Update it or send the outline as PDF.",
+          )}
+        </p>
+      )}
+      {link.length > roomy && (
+        <p className="warn">
+          {t(
+            "Ссылка получилась длинной из-за ваших схем. Некоторые мессенджеры могут её обрезать.|Your own drawings make this link long. Some messengers may cut it.",
+          )}
+        </p>
+      )}
+      <div className="tools">
+        {"share" in navigator && (
+          <button
+            className="lime"
+            disabled={!link}
+            onClick={() =>
+              /* Closing the share sheet is not an error. */
+              navigator.share({ title, url: link }).catch(() => {})
+            }
+          >
+            <Share2 />
+            {t("Отправить|Send")}
+          </button>
+        )}
+        <button
+          disabled={!link}
+          onClick={() =>
+            navigator.clipboard.writeText(link).then(
+              () => say(t("Ссылка скопирована|Link copied")),
+              () =>
+                say(
+                  t(
+                    "Скопируйте ссылку из поля ниже|Copy the link from the field below",
+                  ),
+                ),
+            )
+          }
+        >
+          <Copy />
+          {t("Скопировать ссылку|Copy link")}
+        </button>
+      </div>
+      <p role="status">{done}</p>
+      <input
+        readOnly
+        aria-label={t("Ссылка на план|Plan link")}
+        value={link}
+        onFocus={(e) => e.target.select()}
+      />
+    </div>
+  );
+}
+export function Shared({ p, t, take }: { p: Plan; t: T; take: () => void }) {
+  const [moving, play] = useState(-1);
+  let from = 0;
+  const min = t("мин|min");
+  return (
+    <div className="shared">
+      <p>
+        {[
+          p.team,
+          "U" + p.age,
+          p.players + " " + t("игр.|players"),
+          total(p) + " " + min,
+          p.date && p.date.split("-").reverse().join("."),
+          p.kickoff,
+        ]
+          .filter(Boolean)
+          .join(" · ")}
+      </p>
+      {p.goal && <h3>{p.goal}</h3>}
+      {p.blocks.map((b, i) => {
+        const d = b.exercise,
+          at = from;
+        from += b.min;
+        return (
+          <article key={i}>
+            <small>
+              {at}–{from} {min}
+              {d && b.phase ? " · " + b.phase : ""}
+            </small>
+            <b>{d ? t(d.name) : b.phase || b.note || t("Пауза|Break")}</b>
+            {d &&
+              (moving === i ? (
+                <Motion d={d} />
+              ) : (
+                <Field d={d} frame={d.frames[d.cover ?? 0] ?? d.frames[0]} />
+              ))}
+            {d && d.frames.length > 1 && (
+              <button onClick={() => play(moving === i ? -1 : i)}>
+                {moving === i ? t("Стоп|Stop") : t("Анимация|Play")}
+              </button>
+            )}
+            {d && (
+              <>
+                <p>{t(d.rules)}</p>
+                {d.cue && <p className="ask">{t(d.cue)}</p>}
+              </>
+            )}
+            {b.note && (d || b.phase) && <p className="note">{b.note}</p>}
+          </article>
+        );
+      })}
+      <div className="actions">
+        <button className="lime" onClick={take}>
+          <Download />
+          {t("Забрать себе|Keep a copy")}
+        </button>
+      </div>
+    </div>
+  );
+}

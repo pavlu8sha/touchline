@@ -35,6 +35,8 @@ import {
   Copy,
   Check,
   Shuffle,
+  Share2,
+  Sparkles,
   SlidersHorizontal,
   ChevronDown,
   ChevronLeft,
@@ -64,6 +66,9 @@ import {
 import { library, paths, phases, template, weeks } from "./program";
 import { Field, Motion } from "./Field";
 import { Editor } from "./Editor";
+import { Compose } from "./Compose";
+import { Shared, ShareLink } from "./Share";
+import { decode, mark } from "./share.ts";
 import { Session, unlockSound } from "./Session";
 import {
   type Live,
@@ -113,6 +118,7 @@ const icons = [
 ];
 /** Everyday tabs first, then review and reference. */
 const order = [0, 1, 2, 3, 7, 4, 6, 5];
+const catalogue = [...library, ...methods, ...academy];
 const route = new URLSearchParams(location.search);
 function App() {
   const [data, set] = useState<Data>(initial ?? fresh()),
@@ -143,7 +149,7 @@ function App() {
   const popup = useRef<HTMLDialogElement>(null);
   const t = (s: string) => s.split("|")[+en] ?? s;
   const p = data.draft,
-    list = [...data.own, ...library, ...methods, ...academy],
+    list = [...data.own, ...catalogue],
     min = t("мин|min");
   const actual = total(p);
   useEffect(() => {
@@ -213,6 +219,42 @@ function App() {
     /* A reload in the middle of a session goes straight back to the clock. */
     if (live && live.since !== null) show("live");
   }, []);
+  /* Plans that arrive as a link, and the one being sent. */
+  const [shared, receive] = useState<Plan>(),
+    [sending, send] = useState<Plan>();
+  useEffect(() => {
+    const read = () => {
+      if (!location.hash.startsWith(mark)) return;
+      decode(location.hash.slice(mark.length), catalogue).then(
+        (q) => {
+          receive(q);
+          show("shared");
+        },
+        () => {
+          clearLink();
+          say(
+            t(
+              "Ссылка на план повреждена или обрезана. Попросите прислать её ещё раз.|This plan link is damaged or cut. Ask for it again.",
+            ),
+          );
+        },
+      );
+    };
+    read();
+    window.addEventListener("hashchange", read);
+    return () => window.removeEventListener("hashchange", read);
+  }, []);
+  /* The link stays in the address while its plan is open, so a reload on the
+     pitch shows it again. */
+  const wasShared = useRef(false);
+  useEffect(() => {
+    if (wasShared.current && modal !== "shared") clearLink();
+    wasShared.current = modal === "shared";
+  }, [modal]);
+  function share(q: Plan) {
+    send(q);
+    show("share");
+  }
   const [newer, announce] = useState(false);
   useEffect(() => {
     const show = () => announce(true);
@@ -557,6 +599,18 @@ function App() {
   function catalog() {
     return (
       <>
+        {!p.blocks.length && !query && (
+          <button className="quick" onClick={() => show("compose")}>
+            <Sparkles />
+            <span>
+              <b>{t("План за минуту|Plan in a minute")}</b>
+              {t(
+                "Возраст, состав, время и тема. Остальное подберём.|Age, squad, time and theme. We pick the rest.",
+              )}
+            </span>
+            <ChevronRight />
+          </button>
+        )}
         <div className="tools">
           <div className="switch">
             {[
@@ -706,6 +760,15 @@ function App() {
       <aside>
         <div className="flex">
           <h2>{t("План занятия|Session plan")}</h2>
+          {!!p.blocks.length && (
+            <button
+              className="shareButton"
+              aria-label={t("Поделиться|Share")}
+              onClick={() => share(p)}
+            >
+              <Share2 />
+            </button>
+          )}
           <button onClick={() => open(empty())}>
             <Plus />
             {t("Новый|New")}
@@ -826,6 +889,10 @@ function App() {
                 "Нажмите + на упражнении или откройте готовое занятие.|Tap + on a drill or open a template.",
               )}
             </p>
+            <button className="lime" onClick={() => show("compose")}>
+              <Sparkles />
+              {t("Собрать за минуту|Build in a minute")}
+            </button>
             <button onClick={() => open(template(1, 1, t))}>
               {t("Пример на 60 минут|60 min example")} →
             </button>
@@ -956,6 +1023,12 @@ function App() {
             t={t}
           />
         </details>
+        {!!p.blocks.length && (
+          <button onClick={() => show("compose")}>
+            <Sparkles />
+            {t("Собрать другой план за минуту|Build another plan in a minute")}
+          </button>
+        )}
         <button disabled={!p.blocks.length} onClick={() => show("adapt")}>
           <Shuffle />
           {t("Адаптировать под состав и время|Adapt to squad and time")}
@@ -1152,7 +1225,8 @@ function App() {
             <article className="row" key={q.id}>
               <small>
                 {done ? t("Проведено|Completed") : t("План|Plan")} ·{" "}
-                {q.date || t("Без даты|Undated")} · {q.team} · {total(q)} {min}
+                {q.date || t("Без даты|Undated")} · {q.team && q.team + " · "}
+                {total(q)} {min}
               </small>
               <h2>
                 <button
@@ -1238,6 +1312,12 @@ function App() {
                 >
                   <Printer />
                   {t("Конспект|Outline")}
+                </button>
+                <button
+                  aria-label={t("Поделиться|Share")}
+                  onClick={() => share(q)}
+                >
+                  <Share2 />
                 </button>
                 <button
                   aria-label="Delete"
@@ -1525,15 +1605,21 @@ function App() {
       : t(
           modal === "edit"
             ? "Тактическая доска|Tactical board"
-            : modal === "live"
-              ? live?.plan.title || t("Тренировка|Session")
-              : modal === "adapt"
-                ? "Адаптация занятия|Adapt session"
-                : modal === "log"
-                  ? "Проведённое занятие|Completed session"
-                  : isReport
-                    ? "Отчёт о занятии|Session report"
-                    : "План-конспект|Session outline",
+            : modal === "compose"
+              ? t("План за минуту|Plan in a minute")
+              : modal === "share"
+                ? t("Поделиться планом|Share plan")
+                : modal === "shared"
+                  ? shared?.title || t("Тренировка|Session")
+                  : modal === "live"
+                    ? live?.plan.title || t("Тренировка|Session")
+                    : modal === "adapt"
+                      ? "Адаптация занятия|Adapt session"
+                      : modal === "log"
+                        ? "Проведённое занятие|Completed session"
+                        : isReport
+                          ? "Отчёт о занятии|Session report"
+                          : "План-конспект|Session outline",
         );
   return (
     <>
@@ -1552,6 +1638,9 @@ function App() {
           </strong>
           <div className={menu ? "tabs open" : "tabs"}>
             {order.map((i) => {
+              /* The demo market is reachable only by those who used it. */
+              if (i === 6 && !data.market?.length && !route.has("market"))
+                return null;
               const Icon = icons[i];
               return (
                 <button
@@ -1855,6 +1944,33 @@ function App() {
             }}
           />
         )}
+        {modal === "compose" && (
+          <Compose
+            from={p}
+            list={[...data.own, ...library, ...academy]}
+            log={data.log}
+            t={t}
+            apply={async (q) => {
+              if (await open(q)) close();
+            }}
+          />
+        )}
+        {modal === "share" && sending && (
+          <ShareLink p={sending} catalogue={catalogue} en={en} t={t} />
+        )}
+        {modal === "shared" && shared && (
+          <Shared
+            p={shared}
+            t={t}
+            take={() => {
+              if (!commit({ plans: [{ ...shared, id: uid() }, ...data.plans] }))
+                return;
+              close();
+              navigate(1);
+              say(t("План в «Моих планах»|Saved to Plans"));
+            }}
+          />
+        )}
         {modal === "live" && live && (
           <Session
             live={live}
@@ -1957,6 +2073,14 @@ function App() {
       {modal === "print" && print && <div id="paper">{summary(print)}</div>}
     </>
   );
+}
+function clearLink() {
+  if (location.hash.startsWith(mark))
+    history.replaceState(
+      history.state,
+      "",
+      location.pathname + location.search,
+    );
 }
 function Numeric({
   n,

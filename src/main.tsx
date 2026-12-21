@@ -213,6 +213,12 @@ function App() {
     /* A reload in the middle of a session goes straight back to the clock. */
     if (live && live.since !== null) show("live");
   }, []);
+  const [newer, announce] = useState(false);
+  useEffect(() => {
+    const show = () => announce(true);
+    window.addEventListener("touchline-update", show);
+    return () => window.removeEventListener("touchline-update", show);
+  }, []);
   const [undo, offerUndo] = useState<{ back: Partial<Data>; at: string }>();
   function undoable(change: Partial<Data>, text: string) {
     const back = Object.fromEntries(
@@ -1662,6 +1668,14 @@ function App() {
           {t("Ещё|More")}
         </button>
       </div>
+      {newer && !toast && !modal && (
+        <div role="status" className="toast">
+          {t("Вышла новая версия|A new version is ready")}
+          <button onClick={() => location.reload()}>
+            {t("Обновить|Update")}
+          </button>
+        </div>
+      )}
       {toast && (
         <div role="status" className="toast">
           {toast}
@@ -1983,4 +1997,14 @@ if (
   location.protocol !== "file:" &&
   "serviceWorker" in navigator
 )
-  navigator.serviceWorker.register("./sw.js");
+  navigator.serviceWorker.register("./sw.js").then((reg) => {
+    const hadVersion = !!navigator.serviceWorker.controller;
+    if (hadVersion)
+      navigator.serviceWorker.addEventListener("controllerchange", () =>
+        window.dispatchEvent(new Event("touchline-update")),
+      );
+    /* Phones keep the page alive for days, so look again on return. */
+    document.addEventListener("visibilitychange", () => {
+      if (document.visibilityState === "visible") reg.update().catch(() => {});
+    });
+  });

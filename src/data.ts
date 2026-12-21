@@ -117,6 +117,7 @@ const schema = z.object({
 });
 export type Data = z.infer<typeof schema>;
 export type Plan = z.infer<typeof plan>;
+export const readPlan = (value: unknown): Plan => plan.parse(value);
 export type Drill = z.infer<typeof drill>;
 export type Piece = z.infer<typeof item>;
 export const uid = () => crypto.randomUUID();

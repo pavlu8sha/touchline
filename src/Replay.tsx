@@ -1,3 +1,4 @@
+import { Video } from "./Video";
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { Drill } from "./data";
 import type { T } from "./Editor";
@@ -167,6 +168,7 @@ export function Replay({ d, t }: { d: Drill; t: T }) {
           </select>
         </div>
       )}
+      <Video {...{ d, t, speed }} camera={{ angle, tilt, zoom, paths }} />{" "}
       <small>
         {t(
           !seconds

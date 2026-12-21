@@ -21,3 +21,15 @@ test("arrows animate a static diagram only when there is a matching actor", () =
   assert.deepEqual(dimensions("22 × 16"), [22, 16]);
   assert.deepEqual(dimensions("unknown"), [30, 16]);
 });
+test("rolling passes slow down without altering frame endpoints", () => {
+  const d = academy[0],
+    play = playback(d);
+  const ball = (t: number) => play.at(t).find((p) => p.type === "ball")!;
+  const distance = (a: number, b: number) =>
+    Math.hypot(ball(a).x - ball(b).x, ball(a).y - ball(b).y);
+  assert.ok(distance(0, 0.125) > distance(0.125, 0.25));
+  assert.deepEqual(
+    ball(0.25),
+    d.frames[1].find((p) => p.type === "ball"),
+  );
+});

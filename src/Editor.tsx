@@ -1,3 +1,4 @@
+import { Replay } from "./Replay";
 import { mirror, formation } from "./board";
 import { exportMotion } from "./export";
 import { useState, useRef } from "react";
@@ -64,7 +65,8 @@ export function Editor({
           balls: 1,
         },
   );
-  const [tool, choose] = useState(0),
+  const [preview3, set3] = useState(false),
+    [tool, choose] = useState(0),
     [index, go] = useState(0),
     [playing, play] = useState(false),
     [bend, curve] = useState(0),
@@ -398,6 +400,16 @@ export function Editor({
             )}
           </small>
         </details>
+        <button
+          type="button"
+          onClick={() => {
+            play(false);
+            set3(!preview3);
+          }}
+        >
+          {preview3 ? "2D" : "3D"}
+        </button>
+        {preview3 && <Replay d={d} t={t} />}
         <div
           className={grid ? "board snapGrid" : "board"}
           onPointerDown={down}

@@ -1,3 +1,4 @@
+import { Replay } from "./Replay";
 import { academy } from "./academy";
 import { Month, Workshop } from "./Workshop";
 import { methods, cycle, pathways } from "./cycle";
@@ -100,7 +101,8 @@ function App() {
     [level, rank] = useState(0),
     [fits, match] = useState(false),
     [duration, limit] = useState(0);
-  const [frameIndex, framePick] = useState(0);
+  const [spatial, setSpatial] = useState(false),
+    [frameIndex, framePick] = useState(0);
   const [record, log] = useState(empty),
     [times, minutes] = useState<number[]>([]),
     [date, day] = useState(today),
@@ -396,6 +398,7 @@ function App() {
             pick(d);
             play(false);
             framePick(0);
+            setSpatial(false);
             show("view");
           }}
         >
@@ -1404,12 +1407,31 @@ function App() {
         )}
         {modal === "view" && selected && (
           <>
-            {animate ? (
+            <div className="tools">
+              <button
+                className={!spatial ? "active" : ""}
+                onClick={() => setSpatial(false)}
+              >
+                2D
+              </button>
+              <button
+                className={spatial ? "active" : ""}
+                onClick={() => {
+                  play(false);
+                  setSpatial(true);
+                }}
+              >
+                3D
+              </button>
+            </div>
+            {spatial ? (
+              <Replay key={selected.id} d={selected} t={t} />
+            ) : animate ? (
               <Motion d={selected} />
             ) : (
               <Field d={selected} frame={selected.frames[frameIndex]} />
             )}
-            {selected.frames.length > 1 && (
+            {!spatial && selected.frames.length > 1 && (
               <div className="tools">
                 <button onClick={() => play(!animate)}>
                   <Play />

@@ -1068,3 +1068,74 @@ fieldset {
   max-width: 100%;
   color: #165a4a;
 }
+dialog:has(.cinema):not(.edit) {
+  width: 920px;
+}
+.cinema {
+  background: #102d34;
+  border-radius: 18px;
+  padding: 10px;
+  color: white;
+  min-width: 0;
+  margin: 8px 0;
+}
+.cinema canvas {
+  width: 100%;
+  height: auto;
+  aspect-ratio: 1.8;
+  display: block;
+  touch-action: none;
+  cursor: grab;
+}
+.cinema .tools {
+  gap: 5px;
+  margin: 0;
+}
+.cinema button,
+.cinema select {
+  background: #23474e;
+  color: white;
+  border: 0;
+  padding: 8px;
+}
+.cinema label {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  margin: 2px;
+}
+.cinema label input {
+  width: 100px;
+}
+.cinema small {
+  display: block;
+  color: #cee1df;
+  margin-top: 8px;
+}
+.transport {
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  gap: 8px;
+  margin-top: 8px;
+}
+.transport button {
+  background: #c2f857;
+  color: #102d34;
+}
+.cinema input {
+  padding: 0;
+  accent-color: #c2f857;
+  min-width: 0;
+  width: 100%;
+}
+@media (max-width: 550px) {
+  .cinema canvas {
+    aspect-ratio: 1.15;
+  }
+  .cinema button {
+    font-size: 12px;
+  }
+}
+.cinema label {
+  color: #e0ede9;
+}

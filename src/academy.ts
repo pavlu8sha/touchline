@@ -453,3 +453,47 @@ function make(
 export const academy = variants.flatMap((_, v) =>
   tasks.flatMap((group, k) => group.map((task, i) => make(task, k, i, v))),
 );
+
+// A timed give-and-go for the introductory exercise. The defender follows
+// the initial pass while the first attacker breaks behind on the outside.
+function giveAndGo(drill: Drill) {
+  const start = drill.frames[0];
+  const positions = [
+    [
+      [104, 108],
+      [130, 23],
+      [123, 61],
+      [118, 28],
+    ],
+    [
+      [156, 95],
+      [136, 25],
+      [143, 70],
+      [183, 39],
+    ],
+    [
+      [207, 62],
+      [156, 30],
+      [179, 71],
+      [222, 44],
+    ],
+    [
+      [241, 35],
+      [174, 37],
+      [206, 62],
+      [251, 34],
+    ],
+  ];
+  return [
+    start,
+    ...positions.map((step) => {
+      let i = 0;
+      return start.map((p) => {
+        if (!["red", "blue", "ball"].includes(p.type)) return p;
+        const [x, y] = step[i++];
+        return { ...p, x, y };
+      });
+    }),
+  ];
+}
+academy[0].frames = giveAndGo(academy[0]);

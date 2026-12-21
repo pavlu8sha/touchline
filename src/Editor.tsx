@@ -2,11 +2,20 @@ import { Video } from "./Video";
 import { Replay } from "./Replay";
 import { mirror, formation } from "./board";
 import { exportMotion } from "./export";
-import { useState, useRef } from "react";
+import { useState, useRef, useEffect } from "react";
 import { type Piece, type Drill, uid, types } from "./data";
 import { Field, Motion } from "./Field";
 import { topics, levels } from "../studio/catalog";
-import { Undo2, Plus, Play, Pause, Download } from "lucide-react";
+import {
+  Undo2,
+  Plus,
+  Play,
+  Pause,
+  Download,
+  Eraser,
+  Hand,
+  Trash2,
+} from "lucide-react";
 export type T = (s: string) => string;
 const names = [
   "Синие|Blue",
@@ -23,6 +32,66 @@ const names = [
   "Перенос|Move",
   "Ластик|Erase",
 ];
+/* Two rows of seven on a phone, so every tool stays visible. */
+const palette = [11, 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 12];
+const LINE = 8,
+  MOVE = 11,
+  ERASE = 12;
+function ToolIcon({ tool }: { tool: number }) {
+  if (tool === MOVE) return <Hand aria-hidden />;
+  if (tool === ERASE) return <Eraser aria-hidden />;
+  return (
+    <svg
+      aria-hidden
+      viewBox="-12 -12 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.8"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+    >
+      {tool < 2 && (
+        <circle r="9" fill={tool ? "#f46441" : "#143457"} stroke="white" />
+      )}
+      {tool === 2 && (
+        <>
+          <circle r="8" fill="white" />
+          <circle r="3.4" fill="currentColor" stroke="none" />
+        </>
+      )}
+      {tool === 3 && <path d="M0 -8L8 7H-8Z" fill="#ffb823" stroke="none" />}
+      {tool === 4 && <path d="M-10 7V-7H10V7M-10 0H10M-4 -7V7M4 -7V7" />}
+      {tool === 5 && (
+        <g fill="#ffb823" stroke="none">
+          <circle cy="-6" r="4.4" />
+          <rect x="-6" y="-1" width="12" height="11" rx="3" />
+        </g>
+      )}
+      {tool === 6 && <path d="M-10 -5H10V5H-10ZM-3.5 -5V5M3.5 -5V5" />}
+      {tool === 7 && (
+        <rect
+          x="-9"
+          y="-7"
+          width="18"
+          height="14"
+          rx="1"
+          fill="#fce05280"
+          strokeDasharray="4 3"
+        />
+      )}
+      {tool >= LINE && (
+        <path
+          d="M-9 7L7 -6"
+          strokeDasharray={["", "5 4", "1 4"][tool - LINE]}
+        />
+      )}
+      {tool >= LINE && <path d="M1 -7H8V0" />}
+    </svg>
+  );
+}
+type Sketch = { key: string; d: Drill };
+/* Survives closing the board by accident; cleared on save. */
+let sketch: Sketch | undefined;
 export function Editor({
   source,
   t,
@@ -32,7 +101,9 @@ export function Editor({
   t: T;
   save: (d: Drill, add: boolean) => void;
 }) {
-  const [d, set] = useState<Drill>(() =>
+  const key = source?.id ?? "";
+  const [restored, restore] = useState(() => sketch?.key === key);
+  const blank = (): Drill =>
     source
       ? {
           ...source,
@@ -64,8 +135,18 @@ export function Editor({
           cones: 0,
           goals: 0,
           balls: 1,
-        },
+        };
+  const [d, set] = useState<Drill>(() =>
+    sketch?.key === key ? sketch.d : blank(),
   );
+  const [first] = useState(d);
+  useEffect(() => {
+    if (d !== first)
+      sketch =
+        source || d.name || d.frames.some((f) => f.length)
+          ? { key, d }
+          : undefined;
+  }, [d, first, key, source]);
   const [preview3, set3] = useState(false),
     [tool, choose] = useState(0),
     [index, go] = useState(0),
@@ -74,9 +155,13 @@ export function Editor({
     [start, point] = useState<number[]>(),
     [error, warn] = useState("");
   const [grid, showGrid] = useState(false),
-    [shape, shapeSet] = useState("2-3-1");
+    [shape, shapeSet] = useState("2-3-1"),
+    [picked, pick] = useState(""),
+    [ghost, trail] = useState<number[]>();
   const undo = useRef<{ frames: Piece[][]; index: number }[]>([]),
-    drag = useRef<{ p: Piece; x: number; y: number } | undefined>(undefined),
+    drag = useRef<
+      { p: Piece; x: number; y: number; moved?: boolean } | undefined
+    >(undefined),
     frame = d.frames[index];
   const redo = useRef<typeof undo.current>([]);
   const remember = () => {
@@ -99,43 +184,82 @@ export function Editor({
   function down(e: React.PointerEvent) {
     if (!e.isPrimary || playing) return;
     const [x, y] = pos(e);
-    if (tool >= 11) {
+    /* Pieces can be grabbed with any piece tool, lines only with Move. */
+    const near = (reach: number, lines: boolean) => {
       const dist = (p: Piece) =>
         Math.min(
           Math.hypot(x - p.x, y - p.y),
           Math.hypot(x - (p.x2 ?? p.x), y - (p.y2 ?? p.y)),
         );
-      const p = [...frame].sort((a, b) => dist(a) - dist(b))[0];
-      if (!p || dist(p) > 14) return;
+      const p = frame
+        .filter((o) => lines || o.x2 === undefined)
+        .sort((a, b) => dist(a) - dist(b))[0];
+      return p && dist(p) <= reach ? p : undefined;
+    };
+    if (tool === ERASE) {
+      const p = near(14, true);
+      if (!p) return;
       remember();
-      if (tool === 12) update(frame.filter((a) => a !== p));
-      else {
-        e.currentTarget.setPointerCapture(e.pointerId);
-        drag.current = { p, x, y };
-      }
+      pick("");
+      update(frame.filter((o) => o !== p));
       return;
     }
-    if (tool >= 7 && !start) {
+    const line = tool >= 7 && tool < MOVE;
+    const held = line ? undefined : near(tool === MOVE ? 14 : 9, tool === MOVE);
+    if (held) {
+      e.currentTarget.setPointerCapture(e.pointerId);
+      drag.current = { p: held, x, y };
+      pick(held.id);
+      return;
+    }
+    pick("");
+    if (tool === MOVE) return;
+    if (line) {
+      if (start) return finish(x, y);
+      e.currentTarget.setPointerCapture(e.pointerId);
       point([x, y]);
       return;
     }
+    remember();
+    update([...frame, { type: types[tool], id: uid(), x, y }]);
+  }
+  function finish(x2: number, y2: number) {
     remember();
     update([
       ...frame,
       {
         type: types[tool],
         id: uid(),
-        ...(start
-          ? { x: start[0], y: start[1], x2: x, y2: y, bend }
-          : { x, y }),
+        x: start![0],
+        y: start![1],
+        x2,
+        y2,
+        bend,
       },
     ]);
     point(undefined);
+    trail(undefined);
+  }
+  function up(e: React.PointerEvent) {
+    drag.current = undefined;
+    /* A swipe draws the line at once; a tap waits for the second point. */
+    if (start && ghost && e.isPrimary) {
+      const [x, y] = pos(e);
+      if (Math.hypot(x - start[0], y - start[1]) > 12) finish(x, y);
+      else trail(undefined);
+    }
   }
   function move(e: React.PointerEvent) {
-    if (!drag.current || !e.isPrimary) return;
+    if (!e.isPrimary) return;
+    if (start && e.buttons) return trail(pos(e));
+    if (!drag.current) return;
     const { p, x, y } = drag.current,
       [a, b] = pos(e);
+    if (!drag.current.moved) {
+      if (Math.hypot(a - x, b - y) < 2) return;
+      remember();
+      drag.current.moved = true;
+    }
     const dx = Math.min(
         300 - Math.max(p.x, p.x2 ?? p.x),
         Math.max(-Math.min(p.x, p.x2 ?? p.x), a - x),
@@ -163,6 +287,20 @@ export function Editor({
       ),
     size = howMany("blue", "red");
   const [add, mode] = useState(false);
+  const held = frame.find((o) => o.id === picked);
+  const hint = playing
+    ? "Идёт анимация|Playing"
+    : tool === ERASE
+      ? "Коснитесь того, что нужно стереть|Tap what to erase"
+      : tool === MOVE
+        ? d.frames.length > 1
+          ? "Передвиньте игроков и мяч для этого кадра|Move players and ball for this frame"
+          : "Потяните фигуру или линию|Drag a piece or a line"
+        : start
+          ? "Теперь коснитесь конца|Now tap the end"
+          : tool >= 7
+            ? "Проведите пальцем по полю|Swipe across the pitch"
+            : "Коснитесь поля, фигуру можно тянуть|Tap the pitch, drag to move";
   function field(
     k: "name" | "goal" | "field" | "rules" | "cue" | "easy" | "hard",
     label: string,
@@ -172,13 +310,15 @@ export function Editor({
         {t(label)}
         {k === "rules" ? (
           <textarea
-            required
+            placeholder={t(
+              "Можно коротко: кто где стоит и что делает|Keep it short: who stands where and does what",
+            )}
             value={d[k]}
             onChange={(e) => change({ [k]: e.target.value })}
           />
         ) : (
           <input
-            required={["name", "goal", "field"].includes(k)}
+            required={["name", "field"].includes(k)}
             value={d[k]}
             onChange={(e) => change({ [k]: e.target.value })}
           />
@@ -200,16 +340,23 @@ export function Editor({
               f.length > 500,
           ) ||
           start ||
-          ![d.name, d.goal, d.rules, d.field].every((x) => x.trim())
+          ![d.name, d.field].every((x) => x.trim())
         )
           return warn(
             t(
-              "Проверьте текст, закончите линию и укажите 1–100 игроков|Check text, finish the line and place 1–100 players",
+              !size
+                ? "Поставьте на поле хотя бы одного игрока|Place at least one player on the pitch"
+                : start
+                  ? "Закончите линию на поле|Finish the line on the pitch"
+                  : "Проверьте название и поле: на каждом кадре нужны игроки, всего не больше 100|Check the name and field: every frame needs players, 100 at most",
             ),
           );
+        sketch = undefined;
         save(
           {
             ...d,
+            goal: d.goal.trim() || t(topics[d.topic]),
+            rules: d.rules.trim() || t("По схеме|As drawn"),
             cover: index,
             size,
             balls: Math.max(d.balls, howMany("ball")),
@@ -221,8 +368,30 @@ export function Editor({
       }}
     >
       <section>
-        <div className="flex">
+        {restored && (
+          <div className="hint">
+            <span>
+              {t("Вернули незаконченную схему|Unfinished drawing restored")}
+            </span>
+            <button
+              type="button"
+              onClick={() => {
+                undo.current = [];
+                redo.current = [];
+                go(0);
+                point(undefined);
+                pick("");
+                set(blank());
+                restore(false);
+              }}
+            >
+              {t("Начать заново|Start over")}
+            </button>
+          </div>
+        )}
+        <div className="boardTop">
           <select
+            aria-label={t("Поле|Pitch")}
             value={d.pitch}
             onChange={(e) =>
               change({ pitch: e.target.value as Drill["pitch"] })
@@ -242,31 +411,10 @@ export function Editor({
           </select>
           <button
             type="button"
-            title="SVG"
-            onClick={() => {
-              const svg = document.querySelector(".board svg");
-              if (!svg) return;
-              const a = document.createElement("a");
-              a.href =
-                "data:image/svg+xml;charset=utf-8," +
-                encodeURIComponent(
-                  svg.outerHTML.replace(
-                    "<svg ",
-                    '<svg xmlns="http://www.w3.org/2000/svg" ',
-                  ),
-                );
-              a.download = "touchline.svg";
-              a.click();
-            }}
-          >
-            <Download />
-            SVG
-          </button>
-          <button
-            type="button"
             aria-label="Undo"
             onClick={() => {
               if (start) return point(undefined);
+              pick("");
               const prev = undo.current.pop();
               if (prev) {
                 redo.current.push({ frames: d.frames, index });
@@ -295,25 +443,109 @@ export function Editor({
           >
             <Undo2 style={{ transform: "scaleX(-1)" }} />
           </button>
+          <button
+            type="button"
+            aria-pressed={preview3}
+            onClick={() => {
+              play(false);
+              set3(!preview3);
+            }}
+          >
+            {preview3 ? "2D" : "3D"}
+          </button>
         </div>
-        <div className="tools">
-          {names.map((name, i) => (
-            <button
-              type="button"
-              key={name}
-              className={i === tool ? "active" : ""}
-              onClick={() => {
-                point(undefined);
-                choose(i);
-                play(false);
-              }}
-            >
-              {t(name)}
-            </button>
-          ))}
+        {preview3 && <Replay d={d} t={t} />}
+        <div
+          hidden={preview3}
+          className={grid ? "board snapGrid" : "board"}
+          onPointerDown={down}
+          onPointerMove={move}
+          onPointerUp={up}
+          onPointerCancel={() => {
+            drag.current = undefined;
+            trail(undefined);
+          }}
+        >
+          {playing ? (
+            <Motion d={d} />
+          ) : (
+            <Field
+              d={d}
+              frame={
+                start && ghost
+                  ? [
+                      ...frame,
+                      {
+                        type: types[tool],
+                        id: "ghost",
+                        x: start[0],
+                        y: start[1],
+                        x2: ghost[0],
+                        y2: ghost[1],
+                        bend,
+                      },
+                    ]
+                  : frame
+              }
+            />
+          )}
+          {start && (
+            <i
+              style={{ left: start[0] / 3 + "%", top: start[1] / 1.5 + "%" }}
+            />
+          )}
+          {held && !playing && (
+            <i
+              className="ring"
+              style={{ left: held.x / 3 + "%", top: held.y / 1.5 + "%" }}
+            />
+          )}
         </div>
-        {tool >= 8 && tool <= 10 && (
-          <label>
+        {!preview3 && (
+          <>
+            <div className="hint">
+              <span>
+                <b>
+                  {size} {t("игр.|players")}
+                </b>{" "}
+                {t(hint)}
+              </span>
+              {held && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    remember();
+                    update(frame.filter((o) => o !== held));
+                    pick("");
+                  }}
+                >
+                  <Trash2 />
+                  {t("Удалить фигуру|Delete piece")}
+                </button>
+              )}
+            </div>
+            <div className="palette">
+              {palette.map((i) => (
+                <button
+                  type="button"
+                  key={i}
+                  aria-pressed={i === tool}
+                  onClick={() => {
+                    point(undefined);
+                    pick("");
+                    choose(i);
+                    play(false);
+                  }}
+                >
+                  <ToolIcon tool={i} />
+                  {t(names[i])}
+                </button>
+              ))}
+            </div>
+          </>
+        )}
+        {tool >= LINE && tool < MOVE && (
+          <label className="bend">
             {t("Изгиб|Curve")}{" "}
             <input
               type="range"
@@ -324,120 +556,7 @@ export function Editor({
             />
           </label>
         )}
-        <details className="workshop">
-          <summary>{t("Расстановка и сетка|Formations and grid")}</summary>
-          <div className="tools">
-            <button
-              type="button"
-              aria-pressed={grid}
-              onClick={() => showGrid(!grid)}
-            >
-              {t("Привязка к сетке|Snap to grid")} {grid ? "✓" : ""}
-            </button>
-            {[true, false].map((h) => (
-              <button
-                key={String(h)}
-                disabled={playing}
-                type="button"
-                onClick={() => {
-                  remember();
-                  point(undefined);
-                  change({ frames: d.frames.map((f) => mirror(f, h)) });
-                }}
-              >
-                {h ? "↔" : "↕"} {t("Все кадры|All frames")}
-              </button>
-            ))}
-            <select
-              aria-label="Formation"
-              value={shape}
-              onChange={(e) => shapeSet(e.target.value)}
-            >
-              {[
-                "1-2",
-                "2-2",
-                "2-3-1",
-                "3-2-3",
-                "4-3-3",
-                "4-4-2",
-                "3-5-2",
-                "4-2-3-1",
-              ].map((v) => (
-                <option key={v}>{v}</option>
-              ))}
-            </select>
-            {(["blue", "red"] as const).map((side) => (
-              <button
-                key={side}
-                type="button"
-                disabled={playing || d.frames.length > 1 || frame.length > 489}
-                onClick={() => {
-                  if (
-                    frame.some((v) => v.type === side) &&
-                    !confirm(
-                      t(
-                        "Заменить игроков этого цвета?|Replace players of this colour?",
-                      ),
-                    )
-                  )
-                    return;
-                  remember();
-                  point(undefined);
-                  update([
-                    ...frame.filter((v) => v.type !== side),
-                    ...formation(shape, side),
-                  ]);
-                }}
-              >
-                {side === "blue"
-                  ? t("Расставить синих|Place blue team")
-                  : t("Расставить красных|Place red team")}
-              </button>
-            ))}
-          </div>
-          <small>
-            {t(
-              "Расставьте команды до добавления второго кадра. Отражение действует на всю анимацию.|Set formations before adding a second frame. Mirroring affects the whole animation.",
-            )}
-          </small>
-        </details>
-        <button
-          type="button"
-          onClick={() => {
-            play(false);
-            set3(!preview3);
-          }}
-        >
-          {preview3 ? "2D" : "3D"}
-        </button>
-        {!preview3 && <Video d={d} t={t} />}
-        {preview3 && <Replay d={d} t={t} />}
-        <div
-          className={grid ? "board snapGrid" : "board"}
-          onPointerDown={down}
-          onPointerMove={move}
-          onLostPointerCapture={() => (drag.current = undefined)}
-        >
-          {playing ? <Motion d={d} /> : <Field d={d} frame={frame} />}
-          {start && (
-            <i
-              style={{ left: start[0] / 3 + "%", top: start[1] / 1.5 + "%" }}
-            />
-          )}
-        </div>
-        <p>
-          {size} {t("игр.|players")} ·{" "}
-          {t(
-            tool === 11
-              ? "Потяните за фигуру или конец линии|Drag a piece or line endpoint"
-              : start
-                ? "Укажите конец|Select end"
-                : tool >= 7 && tool <= 10
-                  ? "Укажите начало|Select start"
-                  : "Коснитесь поля|Tap the pitch",
-          )}
-        </p>
-        <div className="tools">
+        <div className="tools frameBar">
           {d.frames.map((_, i) => (
             <button
               type="button"
@@ -533,24 +652,126 @@ export function Editor({
             </div>
           </div>
         )}
-        {d.frames.length > 1 && (
-          <>
-            <button type="button" onClick={() => exportMotion(d)}>
-              <Download />
-              {t("Анимация SVG|Animated SVG")}
+        <details className="workshop">
+          <summary>{t("Расстановка и сетка|Formations and grid")}</summary>
+          <div className="tools">
+            <button
+              type="button"
+              aria-pressed={grid}
+              onClick={() => showGrid(!grid)}
+            >
+              {t("Привязка к сетке|Snap to grid")} {grid ? "✓" : ""}
             </button>
-            <div hidden className="frames">
-              {d.frames.map((f, i) => (
-                <Field key={i} d={d} frame={f} />
+            {[true, false].map((h) => (
+              <button
+                key={String(h)}
+                disabled={playing}
+                type="button"
+                onClick={() => {
+                  remember();
+                  point(undefined);
+                  change({ frames: d.frames.map((f) => mirror(f, h)) });
+                }}
+              >
+                {h ? "↔" : "↕"} {t("Все кадры|All frames")}
+              </button>
+            ))}
+            <select
+              aria-label="Formation"
+              value={shape}
+              onChange={(e) => shapeSet(e.target.value)}
+            >
+              {[
+                "1-2",
+                "2-2",
+                "2-3-1",
+                "3-2-3",
+                "4-3-3",
+                "4-4-2",
+                "3-5-2",
+                "4-2-3-1",
+              ].map((v) => (
+                <option key={v}>{v}</option>
               ))}
-            </div>
-          </>
+            </select>
+            {(["blue", "red"] as const).map((side) => (
+              <button
+                key={side}
+                type="button"
+                disabled={playing || d.frames.length > 1 || frame.length > 489}
+                onClick={() => {
+                  if (
+                    frame.some((v) => v.type === side) &&
+                    !confirm(
+                      t(
+                        "Заменить игроков этого цвета?|Replace players of this colour?",
+                      ),
+                    )
+                  )
+                    return;
+                  remember();
+                  point(undefined);
+                  update([
+                    ...frame.filter((v) => v.type !== side),
+                    ...formation(shape, side),
+                  ]);
+                }}
+              >
+                {side === "blue"
+                  ? t("Расставить синих|Place blue team")
+                  : t("Расставить красных|Place red team")}
+              </button>
+            ))}
+          </div>
+          <small>
+            {t(
+              "Расставьте команды до добавления второго кадра. Отражение действует на всю анимацию.|Set formations before adding a second frame. Mirroring affects the whole animation.",
+            )}
+          </small>
+        </details>
+        <details className="workshop">
+          <summary>
+            {t("Скачать схему и видео|Download diagram and video")}
+          </summary>
+          <div className="tools">
+            <button
+              type="button"
+              title="SVG"
+              onClick={() => {
+                const svg = document.querySelector(".board svg");
+                if (!svg) return;
+                const a = document.createElement("a");
+                a.href =
+                  "data:image/svg+xml;charset=utf-8," +
+                  encodeURIComponent(
+                    svg.outerHTML.replace(
+                      "<svg ",
+                      '<svg xmlns="http://www.w3.org/2000/svg" ',
+                    ),
+                  );
+                a.download = "touchline.svg";
+                a.click();
+              }}
+            >
+              <Download />
+              {t("Схема SVG|Diagram SVG")}
+            </button>
+            {d.frames.length > 1 && (
+              <button type="button" onClick={() => exportMotion(d)}>
+                <Download />
+                {t("Анимация SVG|Animated SVG")}
+              </button>
+            )}
+          </div>
+          {!preview3 && <Video d={d} t={t} />}
+        </details>
+        {d.frames.length > 1 && (
+          <div hidden className="frames">
+            {d.frames.map((f, i) => (
+              <Field key={i} d={d} frame={f} />
+            ))}
+          </div>
         )}
-        <p>
-          {t(
-            "Добавьте кадр и переместите игроков и мяч. Сохраняйте одинаковый состав между кадрами.|Add a frame and move players and ball. Keep the same squad between frames.",
-          )}
-        </p>
       </section>
       <section>
         {field("name", "Название|Name")}
@@ -608,7 +829,7 @@ export function Editor({
           {field("hard", "Сложнее|Harder")}
         </details>
         {error && <p role="alert">{error}</p>}
-        <div className="tools">
+        <div className="flex actions">
           <button onClick={() => mode(false)}>
             {t("В каталог|Save to library")}
           </button>

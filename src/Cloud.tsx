@@ -1,3 +1,4 @@
+import { Profile } from "./Profile";
 import { Sync } from "./Sync";
 import { createClient } from "@supabase/supabase-js";
 import { useState, useEffect, useRef } from "react";
@@ -58,10 +59,14 @@ export function Cloud({
     wait(true);
     msg("");
     try {
-      if (action === "login") {
+      if (action === "login" || action === "signup") {
         const { error } = await db.auth.signInWithOtp({
           email,
-          options: { emailRedirectTo: location.origin + location.pathname },
+          options: {
+            shouldCreateUser: action === "signup",
+            emailRedirectTo:
+              location.origin + location.pathname + "?studio=1&account=1",
+          },
         });
         if (error) throw error;
         msg(t("Откройте ссылку в почте.|Check your email."));
@@ -144,6 +149,20 @@ export function Cloud({
         />
       )}
       <b>{identity}</b>
+      {sync && (
+        <p>
+          {t(
+            "Для работы с контрольной копией сначала остановите синхронизацию.|Stop sync before using the recovery point.",
+          )}
+        </p>
+      )}
+      {user && (
+        <Profile
+          key={user}
+          {...{ user, db, data, t, restore }}
+          blocked={blocked || sync}
+        />
+      )}
       <p>
         {t(
           "Локальные данные остаются на устройстве после выхода. Используйте личный браузер.|Local data stays after logout. Use a personal browser.",
@@ -173,6 +192,9 @@ export function Cloud({
             value={email}
             onChange={(e) => set(e.target.value)}
           />
+          <button onClick={() => run("signup")}>
+            {t("Создать аккаунт по почте|Register by email")}
+          </button>
           <button onClick={() => run("login")}>
             {t("Получить ссылку для входа|Email sign-in link")}
           </button>

@@ -1,0 +1,82 @@
+.welcome {
+  background: #09272c;
+  color: #f7fbff;
+  min-height: 100vh;
+  padding: 26px max(5vw, 16px) 70px;
+}
+.welcome header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 23px;
+  letter-spacing: -0.04em;
+}
+.welcome header button {
+  background: none;
+  color: white;
+  border-color: #396368;
+}
+.intro,
+.tiers {
+  display: grid;
+  grid-template-columns: 4fr 6fr;
+  gap: 4vw;
+  align-items: center;
+  margin: 58px 0;
+}
+.intro > *,
+.tiers > * {
+  min-width: 0;
+}
+.welcome h1 {
+  font-size: clamp(46px, 6.1vw, 105px);
+  line-height: 1;
+  margin: 22px 0;
+}
+.welcome strong,
+.tiers b {
+  color: #c2f857;
+  letter-spacing: 0.09em;
+  font-size: 13px;
+}
+.welcome section p {
+  font-size: 18px;
+  color: #c3d8d9;
+  margin: 18px 0;
+}
+.welcome a {
+  display: inline-block;
+  text-decoration: none;
+  border-radius: 14px;
+  padding: 14px 19px;
+  background: #c2f857;
+  color: #102922;
+  font-weight: 800;
+}
+.intro h3 {
+  margin: 0 0 14px;
+}
+.tiers {
+  grid-template-columns: 1fr 1fr;
+  align-items: stretch;
+  gap: 22px;
+  margin: 22px 0;
+}
+.tiers section {
+  background: #12383c;
+  padding: 26px;
+  border-radius: 20px;
+}
+.tiers small {
+  color: #bed8d5;
+}
+@media (max-width: 880px) {
+  .intro,
+  .tiers {
+    grid-template-columns: 100%;
+  }
+  .intro {
+    gap: 34px;
+    margin: 36px 0;
+  }
+}

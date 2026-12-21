@@ -1,6 +1,7 @@
 import { Market } from "./Market";
 import { Store, Clapperboard } from "lucide-react";
 import { Analysis } from "./Analysis";
+import { Voice } from "./Voice";
 import { Video } from "./Video";
 import { Welcome } from "./Welcome";
 import { Replay } from "./Replay";
@@ -1475,6 +1476,7 @@ function App() {
             )}
             {!spatial && <Video d={selected} t={t} />}
             {detail(selected)}
+            <Voice d={selected} t={t} en={en} />
             {selected.id.startsWith("academy-v1-") && (
               <section className="workshop">
                 <b>{t("Изменить условие|Change constraint")}</b>

@@ -1247,3 +1247,24 @@ dialog:has(.cinema):not(.edit) {
     flex-wrap: wrap;
   }
 }
+.voice {
+  display: grid;
+  gap: 8px;
+  margin: 14px 0;
+  padding: 12px 14px;
+  border: 1px solid #e3e8e2;
+  border-radius: 14px;
+}
+.voice audio {
+  flex: 1;
+  min-width: 0;
+  max-width: 100%;
+  height: 38px;
+}
+.voice a {
+  display: inline-flex;
+  padding: 8px;
+}
+.voice > small:last-child {
+  opacity: 0.7;
+}

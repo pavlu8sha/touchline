@@ -33,6 +33,7 @@ with sync_playwright() as pw:
     assert p.locator(".block").count()==1
     p.set_viewport_size({"width":360,"height":800})
     click("English")
+    click("More")
     click("Market")
     assert p.evaluate("document.body.scrollWidth")<=360
     b.close()

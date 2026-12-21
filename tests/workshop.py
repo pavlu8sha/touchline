@@ -24,6 +24,8 @@ with sync_playwright() as pw:
     assert p.locator(".snapGrid").count()==1
     assert p.locator(".snapGrid circle[fill]").count()==14
     p.go_back()
+    p.wait_for_selector("dialog",state="hidden")
+    click("Ещё")
     click("Методика")
     click("В план")
     p.locator("summary").filter(has_text="Мои шаблоны").click()
@@ -43,9 +45,11 @@ with sync_playwright() as pw:
     assert plan["team"]=="U10" and plan["players"]==3 and len(plan["blocks"])==4
     p.reload()
     click("English")
+    p.locator(".planTab").click()
     p.locator("summary").filter(has_text="My templates").click()
     click("U10 · pilot · 4")
     assert not state()["draft"].get("kickoff")
+    click("More")
     click("Guides")
     p.get_by_label("Consecutive weeks").select_option("2")
     click("Schedule · 6")

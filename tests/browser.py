@@ -1,7 +1,7 @@
 """Run with a production build served on a dedicated localhost origin."""
 import os
 import shutil
-from playwright.sync_api import sync_playwright
+from playwright.sync_api import expect, sync_playwright
 
 with sync_playwright() as pw:
     b = pw.chromium.launch(executable_path=shutil.which("chromium"))
@@ -144,6 +144,33 @@ with sync_playwright() as pw:
     assert kept and kept[0]["time"] == 60 and kept[0]["players"] == 12
     assert "45 / 45" in p.inner_text("aside")
     assert "Short" in p.inner_text("aside")
+    # Phone: one screen at a time, reached from the bottom bar
+    p.set_viewport_size({"width": 390, "height": 844})
+    assert p.locator("main").is_visible() and not p.locator("aside").is_visible()
+    p.locator(".planTab").click()
+    assert p.locator("aside").is_visible() and not p.locator("main").is_visible()
+    first = p.locator(".stepper input").first
+    before = int(first.input_value())
+    click("More minutes")
+    expect(first).to_have_value(str(before + 1))
+    click("Fewer minutes")
+    expect(first).to_have_value(str(before))
+    capture("Touchline-phone-plan")
+    click("More")
+    assert p.locator(".tabs button:visible").count() == 5
+    click("Journal")
+    assert p.locator("main").is_visible() and not p.locator(".tabs").is_visible()
+    click("Drills")
+    p.locator(".view").first.click()
+    p.wait_for_selector("dialog.view[open]")
+    p.evaluate("Promise.all(document.querySelector('dialog').getAnimations().map(a => a.finished))")
+    box = p.locator("dialog.view > .pitch").bounding_box()
+    assert box["x"] >= 12 and box["x"] + box["width"] <= 378 and box["height"] > 150, box
+    add = p.get_by_role("button", name="Add to plan", exact=True)
+    assert add.bounding_box()["y"] + add.bounding_box()["height"] <= 844
+    p.go_back()
+    p.wait_for_selector("dialog", state="hidden")
+    p.set_viewport_size({"width": 1440, "height": 960})
     p.context.set_offline(True)
     p.reload()
     p.wait_for_selector(".card")

@@ -1,5 +1,5 @@
 import { Market } from "./Market";
-import { Store, Clapperboard } from "lucide-react";
+import { Store, Clapperboard, Menu, Minus } from "lucide-react";
 import { Analysis } from "./Analysis";
 import { Voice } from "./Voice";
 import { Video } from "./Video";
@@ -39,6 +39,7 @@ import {
 } from "lucide-react";
 import "@fontsource-variable/manrope/index.css";
 import "./style.css";
+import "./layout.css";
 import { SessionSheet, SheetTools } from "./SessionSheet";
 import { topics, levels } from "../studio/catalog";
 import {
@@ -97,6 +98,8 @@ const icons = [
   Store,
   Clapperboard,
 ];
+/** Everyday tabs first, then review and reference. */
+const order = [0, 1, 2, 3, 7, 4, 6, 5];
 const route = new URLSearchParams(location.search);
 function App() {
   const [data, set] = useState<Data>(initial ?? fresh()),
@@ -106,6 +109,9 @@ function App() {
     [modal, show] = useState(""),
     [selected, pick] = useState<Drill>(),
     [slot, edit] = useState(-1);
+  // Phones show one thing at a time: the page, the plan or the menu.
+  const [planning, setPlanning] = useState(false),
+    [menu, setMenu] = useState(false);
   const [query, search] = useState(""),
     [topic, filter] = useState(0),
     [mode, scope] = useState(0),
@@ -179,6 +185,7 @@ function App() {
     } catch {
       fail(true);
       set(next);
+      setPlanning(false);
       window.scrollTo(0, 0);
       return false;
     }
@@ -189,8 +196,15 @@ function App() {
   const navigate = (i: number) => {
     tab(i);
     search("");
+    setPlanning(false);
+    setMenu(false);
     window.scrollTo(0, 0);
   };
+  function showPlan() {
+    setPlanning(true);
+    setMenu(false);
+    window.scrollTo(0, 0);
+  }
   function open(q: Plan) {
     if (
       (p.blocks.length || p.title) &&
@@ -203,7 +217,8 @@ function App() {
       return false;
     if (!commit({ draft: q })) return false;
     navigate(0);
-    document.querySelector("aside")?.scrollIntoView({ block: "nearest" });
+    showPlan();
+    document.querySelector("aside")?.scrollTo(0, 0);
     return true;
   }
   function add(d: Drill, extra: Partial<Data> = {}, i = -1) {
@@ -270,28 +285,53 @@ function App() {
     return (
       <>
         <div className="tags">
-          {t(topics[d.topic])} · U{d.age}+ · {d.size} {t("игр.|players")} ·{" "}
-          {d.field} {t("м|m")}
+          <span>{t(topics[d.topic])}</span>
+          <span>U{d.age}+</span>
+          <span>
+            {d.size} {t("игр.|players")}
+          </span>
+          <span>
+            {d.min} {min}
+          </span>
+          <span>
+            {d.field} {t("м|m")}
+          </span>
         </div>
         <h3>{t(d.goal)}</h3>
         <p>{t(d.rules)}</p>
-        <b>{t("На площадку|Per grid")}</b>
-        <p>
-          {t("Мячи|Balls")} × {d.balls} · {t("Фишки|Cones")} × {d.cones} ·{" "}
-          {t("Манишки|Bibs")} × {d.bibs} · {t("Ворота|Goals")} × {d.goals}
-        </p>
-        {[d.cue, d.easy, d.hard].map(
-          (v, i) =>
-            v && (
-              <p key={i}>
-                <b>
-                  {t(["Вопрос|Question", "Проще|Easier", "Сложнее|Harder"][i])}
-                  　
-                </b>
-                {t(v)}
-              </p>
-            ),
-        )}
+        <div className="gear">
+          <b>{t("На площадку|Per grid")}</b>
+          {(
+            [
+              ["Мячи|Balls", d.balls],
+              ["Фишки|Cones", d.cones],
+              ["Манишки|Bibs", d.bibs],
+              ["Ворота|Goals", d.goals],
+            ] as const
+          ).map(
+            ([name, n]) =>
+              n > 0 && (
+                <span key={name}>
+                  {t(name)} × {n}
+                </span>
+              ),
+          )}
+        </div>
+        <dl className="points">
+          {[d.cue, d.easy, d.hard].map(
+            (v, i) =>
+              v && (
+                <div key={i}>
+                  <dt>
+                    {t(
+                      ["Вопрос|Question", "Проще|Easier", "Сложнее|Harder"][i],
+                    )}
+                  </dt>
+                  <dd>{t(v)}</dd>
+                </div>
+              ),
+          )}
+        </dl>
       </>
     );
   }
@@ -401,6 +441,7 @@ function App() {
   function card(d: Drill) {
     const liked = data.favorites.includes(d.id);
     const last = lastUsed(data.log, d.id, p.team);
+    const used = p.blocks.some((b) => b.exercise?.id === d.id);
     return (
       <article className="card" key={d.id}>
         <button
@@ -452,14 +493,18 @@ function App() {
             })
           }
         >
-          <Heart fill={liked ? "#ee6548" : "none"} />
+          <Heart
+            fill={liked ? "#ff6b4a" : "none"}
+            stroke={liked ? "#ff6b4a" : "currentColor"}
+          />
         </button>
         <button
-          className="plus"
+          className={used ? "plus used" : "plus"}
           aria-label={t("Добавить|Add")}
+          title={used ? t("Уже в плане|Already in plan") : undefined}
           onClick={() => add(d)}
         >
-          <Plus />
+          {used ? <Check /> : <Plus />}
         </button>
       </article>
     );
@@ -487,7 +532,7 @@ function App() {
           </div>
           {searchbar}
         </div>
-        <div className="tools">
+        <div className="tools chips">
           {topics.map((s, i) => (
             <button
               key={i}
@@ -571,7 +616,7 @@ function App() {
               </option>
             ))}
           </select>
-          <label>
+          <label className={fits ? "on" : ""}>
             <input
               type="checkbox"
               checked={fits}
@@ -580,13 +625,8 @@ function App() {
             {t("Под мой состав|Fits squad")}
           </label>
           <small>
-            {found.length} / {list.length}
+            {found.length} {t("упр.|drills")}
           </small>
-        </div>
-        <div className="displayBar">
-          <b>
-            {t("Подборка|Collection")} · {found.length}
-          </b>
           <button aria-pressed={compact} onClick={() => density(!compact)}>
             {t(compact ? "Крупные карточки|Large cards" : "Компактно|Compact")}
           </button>
@@ -602,7 +642,13 @@ function App() {
         )}
         {!found.length && (
           <div className="empty">
-            {t("Нет совпадений|No results")}{" "}
+            <Search />
+            <h3>{t("Нет совпадений|No results")}</h3>
+            <p>
+              {t(
+                "Снимите часть фильтров или нарисуйте своё упражнение.|Clear some filters or draw your own drill.",
+              )}
+            </p>
             <button onClick={reset}>{t("Все упражнения|All drills")}</button>
           </div>
         )}
@@ -691,7 +737,18 @@ function App() {
                 min}
           </small>
         </div>
-        <progress value={actual} max={p.time} />
+        <div
+          className={actual > p.time ? "load over" : "load"}
+          aria-hidden="true"
+        >
+          {p.blocks.map((b, i) => (
+            <i
+              key={i}
+              className={b.exercise ? "" : "rest"}
+              style={{ width: (100 * b.min) / Math.max(actual, p.time) + "%" }}
+            />
+          ))}
+        </div>
         {!p.blocks.length && (
           <div className="empty">
             <ClipboardList />
@@ -723,11 +780,23 @@ function App() {
           };
           return (
             <div className="block" key={i}>
-              <div className="flex">
-                <b>
-                  {i + 1}.{" "}
-                  {d ? t(d.name) : b.phase || t("Свой блок|Custom block")}
-                </b>
+              <div className="blockHead">
+                {d ? (
+                  <Field d={d} frame={d.frames[d.cover ?? 0]} />
+                ) : (
+                  <span className="pause">
+                    <Clock3 />
+                  </span>
+                )}
+                <div>
+                  <small>
+                    {from}–{start} {min}
+                  </small>
+                  <b>
+                    {i + 1}.{" "}
+                    {d ? t(d.name) : b.phase || t("Свой блок|Custom block")}
+                  </b>
+                </div>
                 <button
                   aria-label="Remove"
                   onClick={() =>
@@ -737,16 +806,28 @@ function App() {
                   <X />
                 </button>
               </div>
-              <div className="flex">
-                <small>
-                  {from}–{start}
-                </small>
-                <Numeric
-                  n={b.min}
-                  max={180}
-                  change={(min) => update({ min })}
-                />
-                {min}
+              <div className="blockTools">
+                <div className="stepper">
+                  <button
+                    aria-label={t("Меньше минут|Fewer minutes")}
+                    disabled={b.min <= 1}
+                    onClick={() => update({ min: b.min - 1 })}
+                  >
+                    <Minus />
+                  </button>
+                  <Numeric
+                    n={b.min}
+                    max={180}
+                    change={(min) => update({ min })}
+                  />
+                  <button
+                    aria-label={t("Больше минут|More minutes")}
+                    disabled={b.min >= 180}
+                    onClick={() => update({ min: b.min + 1 })}
+                  >
+                    <Plus />
+                  </button>
+                </div>
                 {d && (
                   <button
                     aria-label="Edit"
@@ -766,7 +847,9 @@ function App() {
                   <ArrowDown />
                 </button>
               </div>
-              {d && <small className="warn">{warning(d, p)}</small>}
+              {d && warning(d, p) && (
+                <small className="warn">{warning(d, p)}</small>
+              )}
               <input
                 aria-label={t("Этап занятия|Session phase")}
                 placeholder={t("Этап, например разминка|Phase, e.g. warm-up")}
@@ -801,22 +884,6 @@ function App() {
           <Shuffle />
           {t("Адаптировать под состав и время|Adapt to squad and time")}
         </button>
-        <div className="pair">
-          <button onClick={save} className="dark">
-            {t("Сохранить|Save")}
-          </button>
-          <button
-            disabled={!p.blocks.length}
-            onClick={() => {
-              report(false);
-              preview(p);
-              show("print");
-            }}
-          >
-            <Printer />
-            {t("Конспект|Outline")}
-          </button>
-        </div>
         <button
           className="lime"
           disabled={!p.blocks.length || !p.title.trim()}
@@ -832,9 +899,23 @@ function App() {
               : "Черновик · на этом устройстве|Draft · on this device",
           )}
         </small>
-        <Workshop
-          {...{ p, t, data, commit, draft, open, layout, setLayout }}
-        />{" "}
+        <Workshop {...{ p, t, data, commit, draft, open, layout, setLayout }} />
+        <div className="pair railActions">
+          <button onClick={save} className="dark">
+            {t("Сохранить|Save")}
+          </button>
+          <button
+            disabled={!p.blocks.length}
+            onClick={() => {
+              report(false);
+              preview(p);
+              show("print");
+            }}
+          >
+            <Printer />
+            {t("Конспект|Outline")}
+          </button>
+        </div>
       </aside>
     );
   }
@@ -909,18 +990,31 @@ function App() {
                       timeZone: "UTC",
                     })}
                     <b>{v.slice(-2)}</b>
-                    <small>
-                      {data.plans.filter((q) => q.date === v).length || "·"} /{" "}
-                      {data.log.filter((q) => q.date === v).length || "·"}
+                    <small className="dots">
+                      {data.plans
+                        .filter((q) => q.date === v)
+                        .slice(0, 3)
+                        .map((q) => (
+                          <i key={q.id} title={t("План|Planned")} />
+                        ))}
+                      {data.log
+                        .filter((q) => q.date === v)
+                        .slice(0, 3)
+                        .map((q) => (
+                          <i
+                            key={q.id}
+                            className="done"
+                            title={t("Проведено|Completed")}
+                          />
+                        ))}
                     </small>
                   </button>
                 );
               })}
             </div>
-            <small>
-              {t(
-                "Под датой — планы / проведено|Below each date — planned / completed",
-              )}
+            <small className="dots legend">
+              <i /> {t("план|planned")} <i className="done" />{" "}
+              {t("проведено|completed")}
             </small>
           </>
         ) : (
@@ -928,7 +1022,41 @@ function App() {
         )}
         {!records.length && (
           <div className="empty">
-            {t("Здесь пока нет записей|No entries yet")}
+            {history ? <NotebookPen /> : <ClipboardList />}
+            <h3>
+              {term
+                ? t("Ничего не найдено|Nothing found")
+                : history
+                  ? t("Журнал пока пуст|No sessions logged yet")
+                  : page === 2
+                    ? t("В этот день занятий нет|No sessions this day")
+                    : t("Планов пока нет|No plans yet")}
+            </h3>
+            {!term && (
+              <p>
+                {history
+                  ? t(
+                      "Проведите занятие и нажмите «Записать в журнал» в плане. Здесь появятся факт и ваши выводы.|Run a session, then tap Log session in the plan. Actual minutes and notes appear here.",
+                    )
+                  : page === 2
+                    ? t(
+                        "Нажмите «Запланировать» или добавьте готовый цикл в «Методике».|Tap Schedule or add a ready cycle from Guides.",
+                      )
+                    : t(
+                        "Соберите занятие из упражнений и сохраните его или возьмите готовое в «Методике».|Build a session from drills and save it, or start from Guides.",
+                      )}
+              </p>
+            )}
+            {!term && page === 1 && (
+              <div className="tools">
+                <button className="dark" onClick={() => navigate(0)}>
+                  {t("К упражнениям|Browse drills")}
+                </button>
+                <button onClick={() => navigate(4)}>
+                  {t("Готовые занятия|Ready sessions")}
+                </button>
+              </div>
+            )}
           </div>
         )}
         {records.map((q) => {
@@ -1280,6 +1408,21 @@ function App() {
       </>
     );
   }
+  const tabButton = (i: number, name: string) => {
+    const Icon = icons[i];
+    return (
+      <button
+        key={i}
+        className={
+          page === i && !planning && !menu ? "tabButton current" : "tabButton"
+        }
+        onClick={() => navigate(i)}
+      >
+        <Icon />
+        {t(name)}
+      </button>
+    );
+  };
   const title =
     modal === "view" && selected
       ? t(selected.name)
@@ -1296,7 +1439,7 @@ function App() {
         );
   return (
     <>
-      <div className="shell">
+      <div className={planning ? "shell planning" : "shell"}>
         <nav>
           <strong>
             <i>
@@ -1309,19 +1452,21 @@ function App() {
             </i>
             Touchline
           </strong>
-          {tabs.map((s, i) => {
-            const Icon = icons[i];
-            return (
-              <button
-                key={i}
-                className={page === i ? "current" : ""}
-                onClick={() => navigate(i)}
-              >
-                <Icon />
-                {t(s)}
-              </button>
-            );
-          })}
+          <div className={menu ? "tabs open" : "tabs"}>
+            {order.map((i) => {
+              const Icon = icons[i];
+              return (
+                <button
+                  key={i}
+                  className={page === i ? "current" : ""}
+                  onClick={() => navigate(i)}
+                >
+                  <Icon />
+                  {t(tabs[i])}
+                </button>
+              );
+            })}
+          </div>
           <button onClick={() => lang(!en)}>
             <Languages />
             {en ? "Русский" : "English"}
@@ -1330,10 +1475,12 @@ function App() {
         <main>
           <div className="flex head">
             <h1>{t(tabs[page])}</h1>
-            <button className="lime" onClick={() => draw()}>
-              <Plus />
-              {t("Нарисовать|Draw drill")}
-            </button>
+            {page === 0 && (
+              <button className="lime" onClick={() => draw()}>
+                <Plus />
+                {t("Нарисовать|Draw drill")}
+              </button>
+            )}
           </div>
           {page !== 5 && cloudStatus && (
             <button className="syncStatus" onClick={() => navigate(5)}>
@@ -1385,13 +1532,42 @@ function App() {
         </main>
         {(!fault || initial) && rail()}
       </div>
+      {menu && <div className="scrim" onClick={() => setMenu(false)} />}
       <div className="mobile">
-        <button onClick={() => window.scrollTo(0, 0)}>{t("Наверх|Top")}</button>
+        {(
+          [
+            [0, "Упражнения|Drills"],
+            [1, "Планы|Plans"],
+          ] as const
+        ).map(([i, name]) => tabButton(i, name))}
         <button
-          className="lime"
-          onClick={() => document.querySelector("aside")?.scrollIntoView()}
+          className={planning ? "planTab current" : "planTab"}
+          aria-label={
+            t("Открыть план|Open plan") +
+            " · " +
+            actual +
+            "/" +
+            p.time +
+            " " +
+            min
+          }
+          onClick={showPlan}
         >
-          {t("План|Plan")} · {actual}/{p.time} {min}
+          <b>{actual}</b>
+          <small>
+            / {p.time} {min}
+          </small>
+        </button>
+        {tabButton(2, "Календарь|Calendar")}
+        <button
+          className={
+            menu || (!planning && page > 2) ? "tabButton current" : "tabButton"
+          }
+          aria-expanded={menu}
+          onClick={() => setMenu(!menu)}
+        >
+          <Menu />
+          {t("Ещё|More")}
         </button>
       </div>
       {toast && (
@@ -1425,12 +1601,13 @@ function App() {
               reset();
               scope(1);
               navigate(0);
+              if (use) showPlan();
             }}
           />
         )}
         {modal === "view" && selected && (
           <>
-            <div className="tools">
+            <div className="switch">
               <button
                 className={!spatial ? "active" : ""}
                 onClick={() => setSpatial(false)}
@@ -1474,9 +1651,9 @@ function App() {
                 ))}
               </div>
             )}
-            {!spatial && <Video d={selected} t={t} />}
             {detail(selected)}
             <Voice d={selected} t={t} en={en} />
+            {!spatial && <Video d={selected} t={t} />}
             {selected.id.startsWith("academy-v1-") && (
               <section className="workshop">
                 <b>{t("Изменить условие|Change constraint")}</b>
@@ -1510,7 +1687,7 @@ function App() {
                   .join(", ")}
               </small>
             )}
-            <div className="tools">
+            <div className="pair actions">
               <button
                 onClick={() => {
                   pick(selected);

@@ -230,7 +230,12 @@ export function Month({
   return (
     <details className="workshop">
       <summary>
-        {t("Месяц|Month")} · {date.slice(0, 7)}
+        {t("Месяц|Month")} ·{" "}
+        {new Date(date + "T12:00Z").toLocaleDateString(t("ru|en"), {
+          month: "long",
+          year: "numeric",
+          timeZone: "UTC",
+        })}
       </summary>
       <div className="tools">
         <button onClick={() => day(offset(first, -1))}>←</button>

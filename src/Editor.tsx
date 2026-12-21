@@ -1,3 +1,4 @@
+import { mirror, formation } from "./board";
 import { exportMotion } from "./export";
 import { useState, useRef } from "react";
 import { type Piece, type Drill, uid, types } from "./data";
@@ -69,6 +70,8 @@ export function Editor({
     [bend, curve] = useState(0),
     [start, point] = useState<number[]>(),
     [error, warn] = useState("");
+  const [grid, showGrid] = useState(false),
+    [shape, shapeSet] = useState("2-3-1");
   const undo = useRef<{ frames: Piece[][]; index: number }[]>([]),
     drag = useRef<{ p: Piece; x: number; y: number } | undefined>(undefined),
     frame = d.frames[index];
@@ -81,15 +84,11 @@ export function Editor({
   }
   const pos = (e: React.PointerEvent) => {
     const r = e.currentTarget.getBoundingClientRect();
+    const snap = (n: number) =>
+      grid ? Math.round(n / 10) * 10 : Math.round(n);
     return [
-      Math.min(
-        294,
-        Math.max(6, Math.round((300 * (e.clientX - r.left)) / r.width)),
-      ),
-      Math.min(
-        144,
-        Math.max(6, Math.round((150 * (e.clientY - r.top)) / r.height)),
-      ),
+      Math.min(294, Math.max(6, snap((300 * (e.clientX - r.left)) / r.width))),
+      Math.min(144, Math.max(6, snap((150 * (e.clientY - r.top)) / r.height))),
     ];
   };
   function down(e: React.PointerEvent) {
@@ -302,8 +301,85 @@ export function Editor({
             />
           </label>
         )}
+        <details className="workshop">
+          <summary>{t("Расстановка и сетка|Formations and grid")}</summary>
+          <div className="tools">
+            <button
+              type="button"
+              aria-pressed={grid}
+              onClick={() => showGrid(!grid)}
+            >
+              {t("Привязка к сетке|Snap to grid")} {grid ? "✓" : ""}
+            </button>
+            {[true, false].map((h) => (
+              <button
+                key={String(h)}
+                disabled={playing}
+                type="button"
+                onClick={() => {
+                  remember();
+                  point(undefined);
+                  change({ frames: d.frames.map((f) => mirror(f, h)) });
+                }}
+              >
+                {h ? "↔" : "↕"} {t("Все кадры|All frames")}
+              </button>
+            ))}
+            <select
+              aria-label="Formation"
+              value={shape}
+              onChange={(e) => shapeSet(e.target.value)}
+            >
+              {[
+                "1-2",
+                "2-2",
+                "2-3-1",
+                "3-2-3",
+                "4-3-3",
+                "4-4-2",
+                "3-5-2",
+                "4-2-3-1",
+              ].map((v) => (
+                <option key={v}>{v}</option>
+              ))}
+            </select>
+            {(["blue", "red"] as const).map((side) => (
+              <button
+                key={side}
+                type="button"
+                disabled={playing || d.frames.length > 1 || frame.length > 489}
+                onClick={() => {
+                  if (
+                    frame.some((v) => v.type === side) &&
+                    !confirm(
+                      t(
+                        "Заменить игроков этого цвета?|Replace players of this colour?",
+                      ),
+                    )
+                  )
+                    return;
+                  remember();
+                  point(undefined);
+                  update([
+                    ...frame.filter((v) => v.type !== side),
+                    ...formation(shape, side),
+                  ]);
+                }}
+              >
+                {side === "blue"
+                  ? t("Расставить синих|Place blue team")
+                  : t("Расставить красных|Place red team")}
+              </button>
+            ))}
+          </div>
+          <small>
+            {t(
+              "Расставьте команды до добавления второго кадра. Отражение действует на всю анимацию.|Set formations before adding a second frame. Mirroring affects the whole animation.",
+            )}
+          </small>
+        </details>
         <div
-          className="board"
+          className={grid ? "board snapGrid" : "board"}
           onPointerDown={down}
           onPointerMove={move}
           onLostPointerCapture={() => (drag.current = undefined)}

@@ -67,6 +67,11 @@ export function ClubSheet({
   const status = t(done ? "Проведено|Completed" : "План|Plan");
   return (
     <div
+      style={
+        !slides && q.design
+          ? ({ "--navy": q.design.accent } as React.CSSProperties)
+          : undefined
+      }
       className={
         "sheet club " + (slides ? "deck" : "portrait") + (light ? " ink" : "")
       }
@@ -169,7 +174,14 @@ export function ClubSheet({
                     )}
                   </>
                 )}
-                {note && <p>{note}</p>}
+                {!slides && q.design?.focus && d && (
+                  <p>
+                    <b>{t("Акцент|Focus")} · </b>
+                    {t(d.goal)}
+                  </p>
+                )}
+                {!slides && q.design?.cue && d && <p>{t(d.cue)}</p>}
+                {(slides || q.design?.notes !== false) && note && <p>{note}</p>}
                 {!!extra && (
                   <b className="warn">
                     {t("Вне основной расстановки|Outside initial setup")} ·{" "}

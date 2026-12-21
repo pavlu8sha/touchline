@@ -1,3 +1,5 @@
+import { Month, Workshop } from "./Workshop";
+import { methods, cycle, pathways } from "./cycle";
 import { sample, sessions } from "./club";
 import { createRoot } from "react-dom/client";
 import { useState, useEffect, useRef } from "react";
@@ -46,7 +48,7 @@ import {
   type Drill,
   type Plan,
 } from "./data";
-import { library, paths, phases, template, weeks, weekPlans } from "./program";
+import { library, paths, phases, template, weeks } from "./program";
 import { Field, Motion } from "./Field";
 import { Editor } from "./Editor";
 import { Cloud } from "./Cloud";
@@ -108,7 +110,7 @@ function App() {
   const popup = useRef<HTMLDialogElement>(null);
   const t = (s: string) => s.split("|")[+en] ?? s;
   const p = data.draft,
-    list = [...data.own, ...library],
+    list = [...data.own, ...library, ...methods],
     min = t("мин|min");
   const actual = total(p);
   useEffect(() => {
@@ -184,10 +186,11 @@ function App() {
         ),
       )
     )
-      return;
-    commit({ draft: q });
+      return false;
+    if (!commit({ draft: q })) return false;
     navigate(0);
     document.querySelector("aside")?.scrollIntoView({ block: "nearest" });
+    return true;
   }
   function add(d: Drill, extra: Partial<Data> = {}, i = -1) {
     const blocks = p.blocks.slice();
@@ -330,17 +333,21 @@ function App() {
       />
     );
   }
+  const [path, setPath] = useState(-1);
   const found = list.filter(
     (d) =>
       (!mode ||
         (mode === 1
           ? data.own.some((o) => o.id === d.id)
-          : data.favorites.includes(d.id))) &&
+          : mode === 3
+            ? methods.some((m) => m.id === d.id) &&
+              (path < 0 || pathways[path].keys.includes(d.id.slice(7)))
+            : data.favorites.includes(d.id))) &&
       (!topic || d.topic === topic) &&
       (!fits || !warning(d, p)) &&
       (!level || d.level === level) &&
       (!duration || d.min <= duration) &&
-      [d.name, d.goal, d.rules, d.field, topics[d.topic]]
+      [d.name, d.goal, d.rules, d.cue, d.easy, d.hard, d.field, topics[d.topic]]
         .join(" ")
         .toLowerCase()
         .includes(query.trim().toLowerCase()),
@@ -359,6 +366,7 @@ function App() {
   function reset() {
     search("");
     scope(0);
+    setPath(-1);
     filter(0);
     rank(0);
     limit(0);
@@ -431,7 +439,12 @@ function App() {
       <>
         <div className="tools">
           <div className="switch">
-            {["Все|All", "Мои|Mine", "Избранное|Favorites"].map((s, i) => (
+            {[
+              "Все|All",
+              "Мои|Mine",
+              "Избранное|Favorites",
+              "Практикум|Practice lab",
+            ].map((s, i) => (
               <button
                 key={i}
                 className={mode === i ? "active" : ""}
@@ -454,6 +467,32 @@ function App() {
             </button>
           ))}
         </div>
+        {mode === 3 && (
+          <article className="row">
+            <div className="tools">
+              <button onClick={() => setPath(-1)}>
+                {t("Все темы|All themes")}
+              </button>
+              {pathways.map((v, i) => (
+                <button
+                  key={v.title}
+                  className={i === path ? "active" : ""}
+                  onClick={() => setPath(i)}
+                >
+                  {t(v.title)}
+                </button>
+              ))}
+            </div>
+            {path >= 0 && <p>{t(pathways[path].check)}</p>}
+          </article>
+        )}
+        {mode === 3 && (
+          <p>
+            {t(
+              "FC KickStart · v1 · Для личного использования. Откройте упражнение, чтобы увидеть вопрос игроку и варианты сложности.|FC KickStart · v1 · Personal use. Open a drill for coaching questions and progressions.",
+            )}
+          </p>
+        )}
         <div className="tools filters">
           <select
             aria-label="Level"
@@ -724,6 +763,9 @@ function App() {
               : "Черновик · на этом устройстве|Draft · on this device",
           )}
         </small>
+        <Workshop
+          {...{ p, t, data, commit, draft, open, layout, setLayout }}
+        />{" "}
       </aside>
     );
   }
@@ -762,6 +804,7 @@ function App() {
       <>
         {page === 2 ? (
           <>
+            <Month {...{ date, day, data, t }} />{" "}
             <div className="tools">
               <button aria-label="Previous" onClick={() => day(shift(-7))}>
                 <ChevronLeft />
@@ -932,7 +975,9 @@ function App() {
       </>
     );
   }
-  const [week, weekIndex] = useState([0, 4, 0]),
+  const [span, setSpan] = useState(1),
+    [squad, setSquad] = useState(""),
+    [week, weekIndex] = useState([0, 4, 0]),
     [startDate, startOn] = useState(today);
   function guides() {
     return (
@@ -983,6 +1028,24 @@ function App() {
             </div>
           ))}
         </article>
+        <div className="tools">
+          <label>
+            {t("Группа для цикла|Cycle team")}
+            <input
+              value={squad}
+              placeholder="U10"
+              onChange={(e) => setSquad(e.target.value)}
+            />
+          </label>
+          <label>
+            {t("Недель подряд|Consecutive weeks")}
+            <select value={span} onChange={(e) => setSpan(+e.target.value)}>
+              {Array.from({ length: 12 }, (_, i) => (
+                <option key={i}>{i + 1}</option>
+              ))}
+            </select>
+          </label>
+        </div>
         {paths.map(([age, title, ...steps], i) => (
           <article key={age} className="row">
             <b className="eyebrow">
@@ -1029,13 +1092,38 @@ function App() {
               className="dark"
               disabled={!startDate || startDate > "9999-12-26"}
               onClick={() => {
-                const plans = weekPlans(i, week[i], startDate, age, t);
+                let plans: Plan[];
+                try {
+                  plans = cycle(
+                    i,
+                    week[i],
+                    startDate,
+                    squad.trim() || age,
+                    span,
+                    t,
+                  );
+                } catch {
+                  return say(
+                    t(
+                      "Выберите недели в пределах цикла и проверьте дату|Check dates and keep within the 12-week cycle",
+                    ),
+                  );
+                }
+                const clash = plans.find((a) =>
+                  data.plans.some(
+                    (v) => v.team === a.team && v.date === a.date,
+                  ),
+                );
+                if (clash)
+                  return say(
+                    t(
+                      "У группы уже есть план на |Group already scheduled on ",
+                    ) + clash.date,
+                  );
                 if (
                   !confirm(
-                    t(
-                      "Добавить три отдельных плана для |Add three plans for ",
-                    ) +
-                      age +
+                    t("Добавить занятия для |Add sessions for ") +
+                      plans[0].team +
                       "? " +
                       plans.map((a) => a.date).join(", "),
                   )
@@ -1047,7 +1135,9 @@ function App() {
                 }
               }}
             >
-              {t("В календарь · 3 занятия|Schedule 3 sessions")}
+              {span === 1
+                ? t("В календарь · 3 занятия|Schedule 3 sessions")
+                : t("В календарь|Schedule") + " · " + span * 3}
             </button>
             <small>{t("Общие шаблоны этапа|General stage templates")}</small>
             <div className="tools">
@@ -1274,6 +1364,15 @@ function App() {
               </div>
             )}
             {detail(selected)}
+            {methods.some((m) => m.id === selected.id) && (
+              <small>
+                {t("Встречается в занятиях|Used in sessions")} ·{" "}
+                {sessions
+                  .filter((s) => s.ids.includes(selected.id.slice(7)))
+                  .map((s) => s.ref)
+                  .join(", ")}
+              </small>
+            )}
             <div className="tools">
               <button
                 onClick={() => {

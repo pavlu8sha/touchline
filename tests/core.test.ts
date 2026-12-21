@@ -118,3 +118,21 @@ test("36 weekly scenarios preserve age, timing, roles and year boundaries", () =
       }
     }
 });
+import { sessions, sample } from "../src/club.ts";
+test("club samples are editable snapshots with exact block totals", () => {
+  const expected = [57, 50, 50, 50, 55, 75];
+  assert.equal(sessions.length, 6);
+  for (const [i, n] of expected.entries()) {
+    const p = sample(i, (s) => s.split("|")[0]);
+    assert.equal(total(p), n);
+    assert.equal(p.time, n);
+    assert.equal(validate({ ...fresh(), draft: p }).draft.club, "FC KickStart");
+    for (const { exercise: d } of p.blocks) {
+      assert.ok(d);
+      assert.equal(
+        d.frames[0].filter((x) => x.type === "red" || x.type === "blue").length,
+        d.size,
+      );
+    }
+  }
+});

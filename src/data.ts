@@ -65,6 +65,9 @@ const stock = z.object({
   goals: count,
 });
 const plan = z.object({
+  club: z.string().optional(),
+  coach: z.string().optional(),
+  assistant: z.string().optional(),
   id: z.string(),
   title: z.string(),
   team: z.string(),

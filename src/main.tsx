@@ -1,3 +1,4 @@
+import { sample, sessions } from "./club";
 import { createRoot } from "react-dom/client";
 import { useState, useEffect, useRef } from "react";
 import {
@@ -537,6 +538,25 @@ function App() {
             onChange={(e) => draft({ date: e.target.value })}
           />
         </div>
+        <details>
+          <summary>{t("Клуб и тренеры|Club and staff")}</summary>
+          {(["club", "coach", "assistant"] as const).map((k, i) => (
+            <label key={k}>
+              {t(
+                [
+                  "Название клуба|Club name",
+                  "Главный тренер|Head coach",
+                  "Тренер|Coach",
+                ][i],
+              )}
+              <input
+                maxLength={70}
+                value={p[k] ?? ""}
+                onChange={(e) => draft({ [k]: e.target.value })}
+              />
+            </label>
+          ))}
+        </details>
         <div className="three">
           {(["age", "players", "time"] as const).map((k, i) => (
             <label key={k}>
@@ -922,6 +942,47 @@ function App() {
             "Примеры по мотивам курса KickStart. Выберите этап недели и адаптируйте план под площадку и группу. Перед началом проверьте ворота, покрытие и безопасные расстояния.|Examples inspired by the KickStart course. Adapt each session to your group. Check goals, surface and clearances before starting.",
           )}
         </p>
+        <article className="row">
+          <h2>{t("Готовые занятия · KickStart|KickStart sessions")}</h2>
+          <p>
+            {t(
+              "Адаптации шести конспектов. Проверьте состав, размеры поля и замены. Минуты U10 выбраны внутри указанных диапазонов.|Six adapted sessions. Check squad size, dimensions and rotations. U10 timings use values within the original ranges.",
+            )}
+          </p>
+          {sessions.map((s, i) => (
+            <div className="sessionPick" key={s.ref}>
+              <div>
+                <small>
+                  {i < 4 ? "U9–12 · " : ""}
+                  {s.ref} · {s.mins.reduce((a, b) => a + b, 0)} {min}
+                </small>
+                <h3>{t(s.title)}</h3>
+              </div>
+              <button
+                onClick={() => {
+                  setLayout(i < 4 ? 3 : 4);
+                  report(false);
+                  preview({
+                    ...sample(i, t),
+                    date: i < 4 ? "2026-12-" + s.ref.slice(0, 2) : "",
+                  });
+                  show("print");
+                }}
+              >
+                {t("Просмотр|Preview")}
+              </button>
+              <button
+                className="dark"
+                onClick={() => {
+                  open(sample(i, t));
+                  setLayout(i < 4 ? 3 : 4);
+                }}
+              >
+                {t("В план|Use")}
+              </button>
+            </div>
+          ))}
+        </article>
         {paths.map(([age, title, ...steps], i) => (
           <article key={age} className="row">
             <b className="eyebrow">
@@ -1332,6 +1393,8 @@ function App() {
         {modal === "print" && print && (
           <>
             <SheetTools
+              q={print}
+              done={isReport}
               light={paperField}
               toggle={() => switchField(!paperField)}
               view={layout}

@@ -1,17 +1,35 @@
+import { ClubSheet, ExportDeck } from "./ClubSheet";
 import { Field } from "./Field";
 import { total, type Plan } from "./data";
 import type { T } from "./Editor";
-import { Table2, PanelsTopLeft, Timer, Printer } from "lucide-react";
+import {
+  Table2,
+  PanelsTopLeft,
+  Timer,
+  Printer,
+  ClipboardList,
+  Presentation,
+} from "lucide-react";
 import "./sheet.css";
-const formats = ["Таблица|Table", "На поле|Pitchside", "Карточки|Cards"];
-const icons = [Table2, Timer, PanelsTopLeft];
+const formats = [
+  "Таблица|Table",
+  "На поле|Pitchside",
+  "Карточки|Cards",
+  "Клуб|Club",
+  "Слайды|Slides",
+];
+const icons = [Table2, Timer, PanelsTopLeft, ClipboardList, Presentation];
 export function SheetTools({
+  q,
+  done,
   view,
   change,
   t,
   light,
   toggle,
 }: {
+  q: Plan;
+  done: boolean;
   light: boolean;
   toggle: () => void;
   view: number;
@@ -31,6 +49,7 @@ export function SheetTools({
           );
         })}
       </div>
+      {view === 4 && <ExportDeck q={q} done={done} t={t} />}
       <label className="lightToggle">
         <input type="checkbox" checked={light} onChange={toggle} />
         {t("Светлое поле|Light pitch")}
@@ -62,6 +81,10 @@ export function SessionSheet({
   ) => string;
   done: boolean;
 }) {
+  if (view >= 3)
+    return (
+      <ClubSheet q={q} done={done} t={t} slides={view === 4} light={light} />
+    );
   const compact = view === 1,
     cards = view === 2;
   let clock = 0;

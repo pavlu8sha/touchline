@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { review } from "./review.ts";
 import { drills, difficulty } from "../studio/catalog.js";
 import { decode, readWorkspace } from "../studio/model.js";
 export const types = [
@@ -103,6 +104,7 @@ const listing = z.object({
 export type Listing = z.infer<typeof listing>;
 const schema = z.object({
   market: z.array(listing).optional(),
+  reviews: z.array(review).optional(),
   version: z.literal(2),
   own: z.array(drill),
   favorites: z.array(z.string()),
@@ -144,7 +146,13 @@ export const fresh = (): Data => ({
 });
 export function validate(value: unknown) {
   const data = schema.parse(value);
-  for (const group of [data.own, data.plans, data.log, data.market ?? []]) {
+  for (const group of [
+    data.own,
+    data.plans,
+    data.log,
+    data.market ?? [],
+    data.reviews ?? [],
+  ]) {
     if (new Set(group.map((x) => x.id)).size !== group.length)
       throw Error("duplicate");
   }

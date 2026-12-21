@@ -1,3 +1,4 @@
+import { Welcome } from "./Welcome";
 import { Replay } from "./Replay";
 import { academy } from "./academy";
 import { Month, Workshop } from "./Workshop";
@@ -87,11 +88,12 @@ const icons = [
   BookOpen,
   Database,
 ];
+const route = new URLSearchParams(location.search);
 function App() {
   const [data, set] = useState<Data>(initial ?? fresh()),
     [fault, fail] = useState(!initial),
-    [page, tab] = useState(0),
-    [en, lang] = useState(false),
+    [page, tab] = useState(route.has("account") ? 5 : 0),
+    [en, lang] = useState(route.get("lang") === "en"),
     [modal, show] = useState(""),
     [selected, pick] = useState<Drill>(),
     [slot, edit] = useState(-1);
@@ -1646,7 +1648,14 @@ function Numeric({
     />
   );
 }
-createRoot(document.getElementById("root")!).render(<App />);
+createRoot(document.getElementById("root")!).render(
+  route.has("welcome") ||
+    (!route.has("studio") && import.meta.env.VITE_PUBLIC_HOME === "true") ? (
+    <Welcome />
+  ) : (
+    <App />
+  ),
+);
 if (
   import.meta.env.PROD &&
   location.protocol !== "file:" &&

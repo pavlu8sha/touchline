@@ -7,12 +7,22 @@ from playwright.sync_api import sync_playwright
 user = {"id":"00000000-0000-4000-8000-000000000001","email":"demo@example.invalid"}
 session = {"user":user,"access_token":"fake","refresh_token":"fake","expires_at":int(time.time())+3600}
 db = {}
+records = {}
 def mock(route):
     req=route.request
     if req.method=="OPTIONS":
         return route.fulfill(status=204,headers={"access-control-allow-origin":"*","access-control-allow-methods":"POST, GET, PATCH","access-control-allow-headers":"*"})
     if "/auth/v1/user" in req.url:
         body=user
+    elif any(key in req.url for key in ("touchline_profiles","touchline_trials","touchline_checkpoints")):
+        table=req.url.split("?")[0].split("/")[-1]
+        if req.method=="GET":
+            body=[records[table]] if table in records else []
+        else:
+            body=req.post_data_json
+            if table=="touchline_trials":
+                body["expires_at"]="2099-01-01T00:00:00Z"
+            records[table]=body
     else:
         assert "touchline_backups" in req.url
         if req.method=="GET":
@@ -33,6 +43,12 @@ with sync_playwright() as pw:
     def click(s):
         p.get_by_role("button",name=s,exact=True).first.click()
     click("Мои данные")
+    p.get_by_label("Имя",exact=True).fill("Trial Coach")
+    click("Сохранить профиль")
+    click("Попробовать 14 дней без карты")
+    click("Записать контрольную копию")
+    p.get_by_text("Открыть контрольную копию",exact=True).wait_for()
+    assert records["touchline_profiles"]["display_name"]=="Trial Coach"
     click("Включить синхронизацию")
     p.get_by_text("Синхронизировано",exact=True).wait_for()
     click("Упражнения")
@@ -72,3 +88,26 @@ with sync_playwright() as pw:
     assert p.get_by_label("Title",exact=True).input_value()=="Other"
     b.close()
     print("PASS")
+
+# Registration must opt in to account creation. No email leaves this test.
+with sync_playwright() as pw:
+    b = pw.chromium.launch(executable_path=shutil.which("chromium"))
+    p = b.new_page()
+    p.set_default_timeout(8000)
+    calls = []
+    def auth(route):
+        if route.request.method == "OPTIONS":
+            return mock(route)
+        assert "/auth/v1/otp" in route.request.url
+        calls.append(route.request.post_data_json["create_user"])
+        route.fulfill(json={},headers={"access-control-allow-origin":"*"})
+    p.route("https://synthetic.invalid/**",auth)
+    p.goto("http://127.0.0.1:43228/?welcome=1")
+    p.get_by_text("Регистрация или вход").click()
+    p.get_by_placeholder("Email").fill("coach@example.invalid")
+    for label in ["Создать аккаунт по почте","Получить ссылку для входа"]:
+        p.get_by_text(label).click()
+        p.get_by_text("Откройте ссылку в почте.").wait_for()
+    assert calls==[True,False],calls
+    b.close()
+    print("Registration PASS")

@@ -531,6 +531,152 @@
     padding-inline: 6px;
   }
 
+  aside .shareButton {
+    margin-left: auto;
+    min-width: 44px;
+    justify-content: center;
+  }
+  .quick {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    width: 100%;
+    padding: 14px 16px;
+    border: 0;
+    border-radius: 18px;
+    text-align: left;
+    color: #d5e4de;
+    background: var(--ink);
+  }
+  .quick span {
+    flex: 1;
+    font-size: 13px;
+    font-weight: 500;
+    line-height: 1.4;
+  }
+  .quick b {
+    display: block;
+    font-size: 16px;
+    color: var(--lime);
+  }
+  .quick svg:first-child {
+    width: 24px;
+    height: 24px;
+    color: var(--lime);
+  }
+
+  /* Plan in a minute */
+  dialog.compose,
+  dialog.shared {
+    width: 640px;
+  }
+  dialog.share {
+    width: 480px;
+  }
+  .wish {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 8px;
+  }
+  .wish > div {
+    padding: 10px 6px 6px;
+    border-radius: 16px;
+    text-align: center;
+    background: #f1f6f4;
+  }
+  .wish > div > div {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+  }
+  .wish b {
+    white-space: nowrap;
+    font-size: 19px;
+  }
+  .wish button {
+    width: 36px;
+    min-height: 44px;
+    padding: 0;
+    justify-content: center;
+    border: 0;
+    font-size: 22px;
+    background: none;
+  }
+  .compose ol {
+    display: grid;
+    gap: 8px;
+    margin: 0 0 12px;
+    padding: 0;
+    list-style: none;
+  }
+  .compose li {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 8px;
+    border: 1px solid var(--edge);
+    border-radius: 14px;
+  }
+  .compose li > .pitch,
+  .compose li > .pause {
+    flex: none;
+    width: 88px;
+    height: 44px;
+    border-radius: 8px;
+  }
+  .compose li > div {
+    flex: 1;
+    min-width: 0;
+  }
+  .compose li small,
+  .compose li b {
+    display: block;
+    line-height: 1.35;
+  }
+  .compose li button {
+    flex: none;
+    width: 44px;
+    height: 44px;
+    padding: 0;
+    justify-content: center;
+    border: 0;
+    background: #f1f6f4;
+  }
+
+  /* Shared plan */
+  .shareBox input {
+    width: 100%;
+    color: var(--muted);
+  }
+  .shared article {
+    display: grid;
+    gap: 8px;
+    padding: 16px 0;
+    border-top: 1px solid var(--edge);
+  }
+  .shared article > b {
+    font-size: 19px;
+  }
+  .shared article > p {
+    margin: 0;
+    font-size: 16px;
+    line-height: 1.5;
+  }
+  .shared .ask {
+    padding: 10px 14px;
+    border-radius: 14px;
+    font-weight: 700;
+    background: #eefbd0;
+  }
+  .shared .note {
+    white-space: pre-wrap;
+    color: var(--muted);
+  }
+  .shared .actions button {
+    width: 100%;
+    justify-content: center;
+  }
+
   /* Running a session: readable at arm's length, in the sun */
   dialog.live {
     width: 620px;
@@ -1008,10 +1154,16 @@
     padding-inline: 6px;
     justify-content: center;
   }
-  .rowTools button:nth-last-child(-n + 3) {
-    grid-column: span 5;
+  .rowTools button:nth-last-child(-n + 4) {
+    grid-column: span 4;
   }
-  .rowTools button:last-child {
+  .rowTools button:not([aria-label]) {
+    white-space: nowrap;
+  }
+  .rowTools button:not([aria-label]) svg {
+    display: none;
+  }
+  .rowTools button:nth-last-child(-n + 2) {
     grid-column: span 2;
   }
   .dayTools {
@@ -1052,6 +1204,12 @@
 @media screen and (max-width: 370px) {
   .controls .lime svg {
     display: none;
+  }
+  .wish button {
+    width: 26px;
+  }
+  .wish b {
+    font-size: 17px;
   }
   .card .caption {
     padding: 12px 8px 14px;

@@ -5,7 +5,7 @@ with sync_playwright() as pw:
     p=b.new_page(viewport={"width":1440,"height":1000})
     p.add_locator_handler(p.locator("dialog.ask"), lambda box: box.locator("button").last.click())
     p.set_default_timeout(8000)
-    p.goto(os.getenv("TOUCHLINE_URL","http://127.0.0.1:43219"))
+    p.goto(os.getenv("TOUCHLINE_URL","http://127.0.0.1:43219")+"/?studio=1&market=1")
     def click(label):
         p.get_by_role("button",name=label,exact=True).first.click()
     click("Академия")

@@ -1,3 +1,4 @@
+import { ask } from "./ask";
 import { useState } from "react";
 import { type Data, type Plan } from "./data";
 import { outline, slot, snapshot, offset } from "./cycle";
@@ -17,7 +18,7 @@ export function Workshop({
   data: Data;
   commit: (v: Partial<Data>) => boolean;
   draft: (v: Partial<Plan>) => void;
-  open: (v: Plan) => boolean;
+  open: (v: Plan, sure?: boolean) => Promise<boolean>;
   layout: number;
   setLayout: (n: number) => void;
 }) {
@@ -40,15 +41,22 @@ export function Workshop({
         {templates.map((a, i) => (
           <div className="tools" key={a.plan.id}>
             <button
-              onClick={() => {
-                if (open(snapshot(a.plan))) setLayout(a.view);
+              onClick={async () => {
+                if (await open(snapshot(a.plan))) setLayout(a.view);
               }}
             >
               {a.name} · {a.plan.blocks.length}
             </button>
             <button
-              onClick={() => {
-                if (confirm(t("Удалить шаблон?|Delete template?")))
+              onClick={async () => {
+                if (
+                  await ask(
+                    t,
+                    "Удалить шаблон?|Delete template?",
+                    "Удалить|Delete",
+                    true,
+                  )
+                )
                   commit({ templates: templates.filter((_, j) => j !== i) });
               }}
             >
@@ -153,22 +161,23 @@ export function Workshop({
               const s = slot.parse(JSON.parse(await f.text()));
               if (!input.isConnected) return;
               if (
-                confirm(
-                  [
-                    s.team,
-                    s.date,
-                    s.time,
-                    s.players + " " + t("игр.|players"),
-                  ].join(" · ") + "?",
+                await ask(
+                  t,
+                  [s.team, s.date, s.time, s.players + " " + t("игр.|players")]
+                    .join(" · ")
+                    .replaceAll("|", "/") + "?",
                 )
               )
-                open({
-                  ...snapshot(p),
-                  team: s.team,
-                  date: s.date,
-                  players: s.players,
-                  kickoff: s.time,
-                });
+                await open(
+                  {
+                    ...snapshot(p),
+                    team: s.team,
+                    date: s.date,
+                    players: s.players,
+                    kickoff: s.time,
+                  },
+                  true,
+                );
             } catch {
               warn(
                 t(

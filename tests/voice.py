@@ -21,7 +21,7 @@ with sync_playwright() as pw:
     p = ctx.new_page()
     errors = []
     p.on("pageerror", lambda e: errors.append(str(e)))
-    p.on("dialog", lambda d: d.accept())
+    p.add_locator_handler(p.locator("dialog.ask"), lambda box: box.locator("button").last.click())
     p.set_default_timeout(8000)
     p.goto(os.getenv("TOUCHLINE_URL", "http://127.0.0.1:43219"))
     def click(label):

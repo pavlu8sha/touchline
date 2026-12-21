@@ -1,3 +1,4 @@
+import { ask } from "./ask";
 import { useState, useEffect, useRef } from "react";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { validate, type Data } from "./data";
@@ -157,12 +158,14 @@ export function Profile({
           {active && (
             <button
               disabled={blocked}
-              onClick={() => {
+              onClick={async () => {
                 if (
                   !copy ||
-                  confirm(
-                    t("Заменить контрольную копию?|Replace recovery point?"),
-                  )
+                  (await ask(
+                    t,
+                    "Заменить контрольную копию?|Replace recovery point?",
+                    "Заменить|Replace",
+                  ))
                 )
                   void run("save");
               }}

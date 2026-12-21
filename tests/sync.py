@@ -37,7 +37,7 @@ with sync_playwright() as pw:
     p=b.new_page()
     p.route("https://synthetic.invalid/**",mock)
     p.add_init_script("localStorage.setItem('sb-synthetic-auth-token',"+json.dumps(json.dumps(session))+")")
-    p.on("dialog",lambda d:d.accept())
+    p.add_locator_handler(p.locator("dialog.ask"), lambda box: box.locator("button").last.click())
     p.set_default_timeout(5000)
     p.goto("http://127.0.0.1:43228")
     def click(s):
@@ -77,7 +77,6 @@ with sync_playwright() as pw:
     p=b.new_page()
     p.route("https://synthetic.invalid/**",mock)
     p.add_init_script("localStorage.setItem('sb-synthetic-auth-token',"+json.dumps(json.dumps(session))+")")
-    p.on("dialog",lambda d:d.accept())
     p.set_default_timeout(6000)
     p.goto("http://127.0.0.1:43228")
     click("Мои данные")
@@ -85,6 +84,8 @@ with sync_playwright() as pw:
     click("Восстановить")
     with p.expect_download():
         click("Заменить библиотеку")
+        p.locator("dialog.ask .lime").click(no_wait_after=True)
+    p.wait_for_function("document.querySelector('[aria-label=Title]').value === 'Other'")
     assert p.get_by_label("Title",exact=True).input_value()=="Other"
     b.close()
     print("PASS")

@@ -1,3 +1,4 @@
+import { ask } from "./ask";
 import { useEffect, useRef, useState } from "react";
 import { Clapperboard, Copy, Play, Plus, Square, Trash2 } from "lucide-react";
 import { today, uid, type Data, type Plan } from "./data";
@@ -388,8 +389,13 @@ export function Analysis({
         </button>
         <button
           aria-label={t("Удалить разбор|Delete review")}
-          onClick={() =>
-            confirm(t("Удалить разбор и метки?|Delete review and marks?")) &&
+          onClick={async () =>
+            (await ask(
+              t,
+              "Удалить разбор и метки?|Delete review and marks?",
+              "Удалить|Delete",
+              true,
+            )) &&
             save(list.filter((x) => x.id !== r.id)) &&
             setOpen("")
           }

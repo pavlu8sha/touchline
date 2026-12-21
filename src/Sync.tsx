@@ -1,3 +1,4 @@
+import { ask } from "./ask";
 import { useEffect, useRef, useState } from "react";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { validate, type Data } from "./data";
@@ -119,14 +120,14 @@ export function Sync({
       </p>
       <div className="tools">
         <button
-          onClick={() => {
+          onClick={async () => {
             if (
               !enabled &&
-              !confirm(
-                t(
-                  "Синхронизировать все планы, журнал и черновик с этим аккаунтом?|Sync all plans, history and drafts with this account?",
-                ),
-              )
+              !(await ask(
+                t,
+                "Синхронизировать все планы, журнал и черновик с этим аккаунтом?|Sync all plans, history and drafts with this account?",
+                "Синхронизировать|Sync",
+              ))
             )
               return;
             base.current = null;

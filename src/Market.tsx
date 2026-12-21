@@ -1,3 +1,4 @@
+import { ask } from "./ask";
 import { useState } from "react";
 import { uid, total, type Data, type Plan } from "./data";
 import { purchase, saleCopy, split } from "./market";
@@ -11,7 +12,7 @@ export function Market({
 }: {
   data: Data;
   t: T;
-  open: (p: Plan) => boolean;
+  open: (p: Plan) => Promise<boolean>;
   commit: (p: Partial<Data>) => boolean;
 }) {
   const [author, by] = useState(""),
@@ -267,13 +268,12 @@ export function Market({
             ) : (
               <button
                 className="dark"
-                onClick={() => {
+                onClick={async () => {
                   if (
-                    confirm(
-                      t(
-                        "Пробная покупка без оплаты?|Simulate purchase without payment?",
-                      ),
-                    ) &&
+                    (await ask(
+                      t,
+                      "Пробная покупка без оплаты?|Simulate purchase without payment?",
+                    )) &&
                     commit({ market: purchase(items, a.id) })
                   )
                     view(2);

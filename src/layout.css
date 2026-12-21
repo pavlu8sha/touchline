@@ -506,6 +506,55 @@
   .scrim {
     display: none;
   }
+  .toast {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+  }
+  .toast button {
+    pointer-events: auto;
+    flex: none;
+    margin: -8px -6px -8px 0;
+    padding: 8px 10px;
+    color: var(--lime);
+    background: none;
+    border: 0;
+    font-weight: 750;
+  }
+  dialog.ask {
+    width: min(380px, calc(100vw - 32px));
+    margin: auto;
+    padding: 24px;
+    border-radius: 22px;
+  }
+  dialog.ask p {
+    margin: 0 0 20px;
+    font-size: 17px;
+    font-weight: 650;
+    line-height: 1.4;
+  }
+  dialog.ask div {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+  }
+  dialog.ask button {
+    min-height: 48px;
+    justify-content: center;
+    font-weight: 750;
+  }
+  .danger {
+    color: white;
+    background: #c4432a;
+    border-color: #c4432a;
+  }
+  .settings {
+    display: none;
+  }
+  .params {
+    display: grid;
+    gap: 13px;
+  }
 }
 
 @media screen and (max-width: 960px) {
@@ -777,6 +826,70 @@
   .toast {
     top: calc(66px + env(safe-area-inset-top));
     bottom: auto;
+  }
+  .toast {
+    top: auto;
+    bottom: calc(82px + env(safe-area-inset-bottom));
+  }
+  .planning .toast,
+  .planning ~ .toast {
+    bottom: calc(150px + env(safe-area-inset-bottom));
+  }
+  .settings {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    width: 100%;
+    min-height: 46px;
+    text-align: left;
+    font-weight: 650;
+    background: #f1f6f4;
+    border-color: transparent;
+  }
+  .settings span {
+    flex: 1;
+    min-width: 0;
+  }
+  .settings svg {
+    transition: transform 0.15s;
+  }
+  .settings[aria-expanded="true"] svg:last-child {
+    transform: rotate(180deg);
+  }
+  .params:not(.open) {
+    display: none;
+  }
+  .rowTools {
+    display: grid;
+    grid-template-columns: repeat(12, minmax(0, 1fr));
+  }
+  .rowTools button {
+    grid-column: span 6;
+    min-height: 44px;
+    padding-inline: 6px;
+    justify-content: center;
+  }
+  .rowTools button:nth-last-child(-n + 3) {
+    grid-column: span 5;
+  }
+  .rowTools button:last-child {
+    grid-column: span 2;
+  }
+  .dayTools {
+    display: grid;
+    grid-template-columns: 44px minmax(0, 1fr) 44px auto;
+  }
+  .tools.dayTools input[type="date"] {
+    max-width: none;
+    width: 100%;
+    min-width: 0;
+  }
+  .dayTools button {
+    min-height: 46px;
+    justify-content: center;
+  }
+  .dayTools .lime {
+    grid-column: 1 / -1;
   }
   .points {
     grid-template-columns: 1fr;

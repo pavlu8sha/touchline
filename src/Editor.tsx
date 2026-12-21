@@ -1,3 +1,4 @@
+import { ask } from "./ask";
 import { Video } from "./Video";
 import { Replay } from "./Replay";
 import { mirror, formation } from "./board";
@@ -624,10 +625,15 @@ export function Editor({
                   type="button"
                   key={step}
                   disabled={index + step < 0 || index + step >= d.frames.length}
-                  onClick={() => {
+                  onClick={async () => {
                     if (
                       !step &&
-                      !confirm(t("Удалить текущий кадр?|Delete current frame?"))
+                      !(await ask(
+                        t,
+                        "Удалить текущий кадр?|Delete current frame?",
+                        "Удалить|Delete",
+                        true,
+                      ))
                     )
                       return;
                     remember();
@@ -699,14 +705,14 @@ export function Editor({
                 key={side}
                 type="button"
                 disabled={playing || d.frames.length > 1 || frame.length > 489}
-                onClick={() => {
+                onClick={async () => {
                   if (
                     frame.some((v) => v.type === side) &&
-                    !confirm(
-                      t(
-                        "Заменить игроков этого цвета?|Replace players of this colour?",
-                      ),
-                    )
+                    !(await ask(
+                      t,
+                      "Заменить игроков этого цвета?|Replace players of this colour?",
+                      "Заменить|Replace",
+                    ))
                   )
                     return;
                   remember();

@@ -8,7 +8,7 @@ with sync_playwright() as pw:
     p = b.new_page(viewport={"width": 1440, "height": 960})
     errors = []
     p.on("pageerror", lambda error: errors.append(str(error)))
-    p.on("dialog", lambda d: d.accept())
+    p.add_locator_handler(p.locator("dialog.ask"), lambda box: box.locator("button").last.click())
     p.set_default_timeout(4000)
     p.goto(os.getenv("TOUCHLINE_URL", "http://127.0.0.1:43219"))
     p.evaluate("navigator.serviceWorker.ready")
@@ -90,7 +90,7 @@ with sync_playwright() as pw:
     click("Заменить библиотеку")
     click("Методика")
     click("В календарь · 3 занятия")
-    assert p.locator("main article").count() == 1
+    expect(p.locator("main article")).to_have_count(1)
     click("Методика")
     click("Под давлением · 60 мин")
     click("Конспект")

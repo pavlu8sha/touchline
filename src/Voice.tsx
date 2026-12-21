@@ -1,3 +1,4 @@
+import { ask } from "./ask";
 import { useEffect, useRef, useState } from "react";
 import { Mic, Square, Trash2, Volume2, Download } from "lucide-react";
 import type { Drill } from "./data";
@@ -167,9 +168,13 @@ export function Voice({ d, t, en }: { d: Drill; t: T; en: boolean }) {
           </a>
           <button
             aria-label={t("Удалить запись|Delete recording")}
-            onClick={() =>
-              confirm(t("Удалить свою озвучку?|Delete your voice-over?")) &&
-              clips.remove(d.id).then(() => setClip(undefined))
+            onClick={async () =>
+              (await ask(
+                t,
+                "Удалить свою озвучку?|Delete your voice-over?",
+                "Удалить|Delete",
+                true,
+              )) && clips.remove(d.id).then(() => setClip(undefined))
             }
           >
             <Trash2 />

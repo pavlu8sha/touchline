@@ -23,7 +23,7 @@ with sync_playwright() as pw:
     p = b.new_page(viewport={"width": 1440, "height": 1000})
     errors = []
     p.on("pageerror", lambda e: errors.append(str(e)))
-    p.on("dialog", lambda d: d.accept())
+    p.add_locator_handler(p.locator("dialog.ask"), lambda box: box.locator("button").last.click())
     p.set_default_timeout(8000)
     p.route("https://www.youtube.com/iframe_api", lambda r: r.fulfill(body=stub, content_type="text/javascript"))
     p.goto(os.getenv("TOUCHLINE_URL", "http://127.0.0.1:43219"))

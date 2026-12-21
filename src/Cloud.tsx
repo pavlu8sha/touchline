@@ -1,3 +1,4 @@
+import { ask } from "./ask";
 import { Profile } from "./Profile";
 import { Sync } from "./Sync";
 import { createClient } from "@supabase/supabase-js";
@@ -84,13 +85,14 @@ export function Cloud({
         if (rev === null) throw Error();
         if (
           rev > 0 &&
-          !confirm(
-            t(
-              "Заменить облачную копию данными этого браузера?|Replace cloud backup with this browser’s library?",
-            ),
-          )
+          !(await ask(
+            t,
+            "Заменить облачную копию данными этого браузера?|Replace cloud backup with this browser’s library?",
+            "Заменить|Replace",
+          ))
         )
           return;
+        if (owner.current !== user) throw Error();
         const table = db.from("touchline_backups");
         const { error } = await (
           rev

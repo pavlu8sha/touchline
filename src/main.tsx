@@ -1,3 +1,4 @@
+import { ask } from "./ask";
 import { Market } from "./Market";
 import { Store, Clapperboard, Menu, Minus } from "lucide-react";
 import { Analysis } from "./Analysis";
@@ -34,6 +35,8 @@ import {
   Copy,
   Check,
   Shuffle,
+  SlidersHorizontal,
+  ChevronDown,
   ChevronLeft,
   ChevronRight,
 } from "lucide-react";
@@ -138,7 +141,7 @@ function App() {
   }, [en]);
   useEffect(() => {
     if (!toast) return;
-    const id = setTimeout(() => say(""), 3400);
+    const id = setTimeout(() => say(""), 5000);
     return () => clearTimeout(id);
   }, [toast]);
   useEffect(() => {
@@ -190,6 +193,16 @@ function App() {
       return false;
     }
   }
+  /* One step back, offered only until something else changes. */
+  const [undo, offerUndo] = useState<{ back: Partial<Data>; at: string }>();
+  function undoable(change: Partial<Data>, text: string) {
+    const back = Object.fromEntries(
+      Object.keys(change).map((k) => [k, data[k as keyof Data]]),
+    ) as Partial<Data>;
+    if (!commit(change)) return;
+    offerUndo({ back, at: previous! });
+    say(text);
+  }
   function draft(q: Partial<Plan>) {
     commit({ draft: { ...p, ...q } });
   }
@@ -205,14 +218,18 @@ function App() {
     setMenu(false);
     window.scrollTo(0, 0);
   }
-  function open(q: Plan) {
+  /* A saved draft can be replaced without a question. */
+  const saved = data.plans.some((q) => JSON.stringify(q) === JSON.stringify(p));
+  async function open(q: Plan, sure = false) {
     if (
+      !sure &&
       (p.blocks.length || p.title) &&
-      !confirm(
-        t(
-          "Заменить черновик? Сохранённые планы останутся.|Replace draft? Saved plans will remain.",
-        ),
-      )
+      !saved &&
+      !(await ask(
+        t,
+        "Черновик не сохранён. Заменить его?|The draft is not saved. Replace it?",
+        "Заменить|Replace",
+      ))
     )
       return false;
     if (!commit({ draft: q })) return false;
@@ -230,8 +247,10 @@ function App() {
     };
     if (i < 0) blocks.push(b);
     else blocks[i] = b;
-    if (commit({ ...extra, draft: { ...p, blocks } }))
-      say(t("В плане|In plan") + " · " + t(d.name));
+    undoable(
+      { ...extra, draft: { ...p, blocks } },
+      t("В плане|In plan") + " · " + t(d.name),
+    );
   }
   function draw(d?: Drill, i = -1) {
     pick(d);
@@ -265,14 +284,14 @@ function App() {
     a.click();
     setTimeout(() => URL.revokeObjectURL(url), 1500);
   }
-  function restore() {
+  async function restore() {
     if (!pending || fault) return;
     if (
-      !confirm(
-        t(
-          "Заменить локальные данные? Перед заменой будет скачана текущая копия.|Replace local data? Current data will be downloaded first.",
-        ),
-      )
+      !(await ask(
+        t,
+        "Заменить локальные данные? Перед заменой будет скачана текущая копия.|Replace local data? Current data will be downloaded first.",
+        "Заменить|Replace",
+      ))
     )
       return;
     download(data);
@@ -374,6 +393,7 @@ function App() {
   const [layout, setLayout] = useState(0),
     [paperField, switchField] = useState(false);
   const [isReport, report] = useState(false);
+  const [settings, setSettings] = useState(false);
   function summary(q: Plan) {
     return (
       <SessionSheet
@@ -672,56 +692,79 @@ function App() {
           value={p.title}
           onChange={(e) => draft({ title: e.target.value })}
         />
-        <input
-          aria-label="Objective"
-          placeholder={t("Чему учимся сегодня?|What are we learning?")}
-          value={p.goal}
-          onChange={(e) => draft({ goal: e.target.value })}
-        />
-        <div className="pair">
+        <button
+          type="button"
+          className="settings"
+          aria-expanded={settings || !p.blocks.length}
+          onClick={() => setSettings(!settings)}
+        >
+          <SlidersHorizontal />
+          <span>
+            {[
+              p.team || "U" + p.age,
+              p.players + " " + t("игр.|players"),
+              p.time + " " + min,
+              p.date && p.date.split("-").reverse().slice(0, 2).join("."),
+            ]
+              .filter(Boolean)
+              .join(" · ")}
+          </span>
+          <ChevronDown />
+        </button>
+        <div
+          className={settings || !p.blocks.length ? "params open" : "params"}
+        >
           <input
-            aria-label="Team"
-            placeholder={t("Группа|Team")}
-            value={p.team}
-            onChange={(e) => draft({ team: e.target.value })}
+            aria-label="Objective"
+            placeholder={t("Чему учимся сегодня?|What are we learning?")}
+            value={p.goal}
+            onChange={(e) => draft({ goal: e.target.value })}
           />
-          <input
-            type="date"
-            aria-label="Date"
-            value={p.date}
-            onChange={(e) => draft({ date: e.target.value })}
-          />
-        </div>
-        <details>
-          <summary>{t("Клуб и тренеры|Club and staff")}</summary>
-          {(["club", "coach", "assistant"] as const).map((k, i) => (
-            <label key={k}>
-              {t(
-                [
-                  "Название клуба|Club name",
-                  "Главный тренер|Head coach",
-                  "Тренер|Coach",
-                ][i],
-              )}
-              <input
-                maxLength={70}
-                value={p[k] ?? ""}
-                onChange={(e) => draft({ [k]: e.target.value })}
-              />
-            </label>
-          ))}
-        </details>
-        <div className="three">
-          {(["age", "players", "time"] as const).map((k, i) => (
-            <label key={k}>
-              {t(["Возраст|Age", "Игроков|Players", "Минут|Minutes"][i])}
-              <Numeric
-                n={p[k]}
-                max={[100, 100, 360][i]}
-                change={(n) => draft({ [k]: n })}
-              />
-            </label>
-          ))}
+          <div className="pair">
+            <input
+              aria-label="Team"
+              placeholder={t("Группа|Team")}
+              value={p.team}
+              onChange={(e) => draft({ team: e.target.value })}
+            />
+            <input
+              type="date"
+              aria-label="Date"
+              value={p.date}
+              onChange={(e) => draft({ date: e.target.value })}
+            />
+          </div>
+          <details>
+            <summary>{t("Клуб и тренеры|Club and staff")}</summary>
+            {(["club", "coach", "assistant"] as const).map((k, i) => (
+              <label key={k}>
+                {t(
+                  [
+                    "Название клуба|Club name",
+                    "Главный тренер|Head coach",
+                    "Тренер|Coach",
+                  ][i],
+                )}
+                <input
+                  maxLength={70}
+                  value={p[k] ?? ""}
+                  onChange={(e) => draft({ [k]: e.target.value })}
+                />
+              </label>
+            ))}
+          </details>
+          <div className="three">
+            {(["age", "players", "time"] as const).map((k, i) => (
+              <label key={k}>
+                {t(["Возраст|Age", "Игроков|Players", "Минут|Minutes"][i])}
+                <Numeric
+                  n={p[k]}
+                  max={[100, 100, 360][i]}
+                  change={(n) => draft({ [k]: n })}
+                />
+              </label>
+            ))}
+          </div>
         </div>
         <div className="flex">
           <b>
@@ -800,7 +843,15 @@ function App() {
                 <button
                   aria-label="Remove"
                   onClick={() =>
-                    draft({ blocks: p.blocks.filter((_, j) => j !== i) })
+                    undoable(
+                      {
+                        draft: {
+                          ...p,
+                          blocks: p.blocks.filter((_, j) => j !== i),
+                        },
+                      },
+                      t("Блок убран|Block removed"),
+                    )
                   }
                 >
                   <X />
@@ -955,7 +1006,7 @@ function App() {
         {page === 2 ? (
           <>
             <Month {...{ date, day, data, t }} />{" "}
-            <div className="tools">
+            <div className="tools dayTools">
               <button aria-label="Previous" onClick={() => day(shift(-7))}>
                 <ChevronLeft />
               </button>
@@ -1116,8 +1167,8 @@ function App() {
                   </p>
                 ))}
               </details>
-              <p>{q.review}</p>
-              <div className="tools">
+              {q.review && <p>{q.review}</p>}
+              <div className="tools rowTools">
                 {!done && (
                   <>
                     <button className="dark" onClick={() => open(q)}>
@@ -1154,8 +1205,15 @@ function App() {
                 </button>
                 <button
                   aria-label="Delete"
-                  onClick={() => {
-                    if (confirm(t("Удалить эту запись?|Delete entry?")))
+                  onClick={async () => {
+                    if (
+                      await ask(
+                        t,
+                        "Удалить эту запись?|Delete entry?",
+                        "Удалить|Delete",
+                        true,
+                      )
+                    )
                       commit(
                         done
                           ? { log: data.log.filter((v) => v !== q) }
@@ -1288,7 +1346,7 @@ function App() {
             <button
               className="dark"
               disabled={!startDate || startDate > "9999-12-26"}
-              onClick={() => {
+              onClick={async () => {
                 let plans: Plan[];
                 try {
                   plans = cycle(
@@ -1318,12 +1376,14 @@ function App() {
                     ) + clash.date,
                   );
                 if (
-                  !confirm(
+                  !(await ask(
+                    t,
                     t("Добавить занятия для |Add sessions for ") +
-                      plans[0].team +
+                      plans[0].team.replaceAll("|", "/") +
                       "? " +
                       plans.map((a) => a.date).join(", "),
-                  )
+                    "Добавить|Add",
+                  ))
                 )
                   return;
                 if (commit({ plans: [...plans, ...data.plans] })) {
@@ -1573,6 +1633,17 @@ function App() {
       {toast && (
         <div role="status" className="toast">
           {toast}
+          {undo && undo.at === previous && (
+            <button
+              onClick={() => {
+                commit(undo.back);
+                offerUndo(undefined);
+                say("");
+              }}
+            >
+              {t("Отменить|Undo")}
+            </button>
+          )}
         </div>
       )}
       <dialog

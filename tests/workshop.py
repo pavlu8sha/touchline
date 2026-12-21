@@ -7,7 +7,7 @@ with sync_playwright() as pw:
     b = pw.chromium.launch(executable_path=shutil.which('chromium'))
     p = b.new_page(viewport={"width":375,"height":800})
     p.set_default_timeout(6000)
-    p.on('dialog', lambda d:d.accept())
+    p.add_locator_handler(p.locator("dialog.ask"), lambda box: box.locator("button").last.click())
     p.goto(os.getenv('TOUCHLINE_URL','http://127.0.0.1:43219'))
     def click(label):
         p.get_by_text(label,exact=True).first.click()
@@ -48,11 +48,14 @@ with sync_playwright() as pw:
     p.locator(".planTab").click()
     p.locator("summary").filter(has_text="My templates").click()
     click("U10 · pilot · 4")
+    p.locator("aside h2").click()
     assert not state()["draft"].get("kickoff")
     click("More")
     click("Guides")
     p.get_by_label("Consecutive weeks").select_option("2")
     click("Schedule · 6")
+    p.locator(".week").wait_for()
+    p.locator("h1").click()
     assert len(state()["plans"])==6
     assert len(set(q["date"] for q in state()["plans"]))==6
     p.locator("summary").filter(has_text="Month").click()

@@ -56,6 +56,14 @@ const block = z.object({
   phase: z.string().optional(),
 });
 const day = z.union([z.literal(""), z.iso.date()]);
+export const stockItems = ["balls", "cones", "bibs", "goals"] as const;
+const count = z.int().min(0).max(999).optional();
+const stock = z.object({
+  balls: count,
+  cones: count,
+  bibs: count,
+  goals: count,
+});
 const plan = z.object({
   id: z.string(),
   title: z.string(),
@@ -67,6 +75,7 @@ const plan = z.object({
   goal: z.string(),
   blocks: z.array(block),
   review: z.string(),
+  stock: stock.optional(),
 });
 const schema = z.object({
   version: z.literal(2),
@@ -234,4 +243,81 @@ export function inventory(p: Plan) {
     }
   }
   return counts;
+}
+
+export type Stock = z.infer<typeof stock>;
+export function rescale(mins: number[], target: number) {
+  const sum = mins.reduce((a, b) => a + b, 0);
+  if (!sum || !mins.length) return mins.slice();
+  const raw = mins.map((m) => (m * target) / sum);
+  const out = raw.map((r) => Math.max(1, Math.floor(r)));
+  let diff = target - out.reduce((a, b) => a + b, 0);
+  const order = raw
+    .map((r, i) => [r - Math.floor(r), i])
+    .sort((a, b) => b[0] - a[0] || a[1] - b[1])
+    .map(([, i]) => i);
+  for (let k = 0; diff > 0; k++, diff--) out[order[k % order.length]]++;
+  while (diff < 0) {
+    const i = out.indexOf(Math.max(...out));
+    if (out[i] <= 1) break;
+    out[i]--;
+    diff++;
+  }
+  return out;
+}
+export function adapt(
+  p: Plan,
+  change: { players: number; time: number; stock?: Stock },
+  suffix = "",
+): Plan {
+  const mins = rescale(
+    p.blocks.map((b) => b.min),
+    change.time,
+  );
+  return plan.parse({
+    ...structuredClone(p),
+    ...change,
+    id: uid(),
+    title: (p.title + suffix).trim(),
+    blocks: p.blocks.map((b, i) => ({ ...structuredClone(b), min: mins[i] })),
+  });
+}
+export const issues = (d: Drill, p: Plan) => ({
+  spare: p.players % d.size,
+  age: d.age > p.age,
+});
+export function alternatives(d: Drill, p: Plan, list: Drill[], limit = 3) {
+  return list
+    .filter((a) => a.id !== d.id && a.topic === d.topic)
+    .filter((a) => {
+      const x = issues(a, p);
+      return !x.spare && !x.age;
+    })
+    .sort(
+      (a, b) =>
+        Math.abs(a.level - d.level) - Math.abs(b.level - d.level) ||
+        Math.abs(a.min - d.min) - Math.abs(b.min - d.min),
+    )
+    .slice(0, limit);
+}
+export function shortage(p: Plan) {
+  const need = inventory(p);
+  return stockItems.flatMap((item) => {
+    const have = p.stock?.[item];
+    return have !== undefined && need[item] > have
+      ? [{ item, need: need[item], have }]
+      : [];
+  });
+}
+const norm = (s: string) => s.trim().toLowerCase();
+export function lastUsed(log: Plan[], id: string, team: string) {
+  let any = "",
+    mine = "";
+  for (const e of log) {
+    if (!e.blocks.some((b) => b.exercise?.id === id)) continue;
+    if (e.date > any) any = e.date;
+    if (team.trim() && norm(e.team) === norm(team) && e.date > mine)
+      mine = e.date;
+  }
+  return { team: mine, any };
 }

@@ -118,6 +118,32 @@ with sync_playwright() as pw:
         assert "60 min" in p.inner_text("dialog")
     p.go_back()
     p.wait_for_selector("dialog", state="hidden")
+    original = p.evaluate("JSON.parse(localStorage['touchline.v2']).draft")
+    click("Adapt to squad and time")
+    p.wait_for_selector("dialog.adapt[open]")
+    p.get_by_label("Players", exact=True).last.fill("8")
+    p.get_by_label("Minutes", exact=True).last.fill("45")
+    p.locator("dialog .stock input").first.fill("2")
+    assert "45 / 45" in p.inner_text("dialog")
+    assert "Short" in p.inner_text("dialog")
+    replacement = p.locator("dialog select")
+    if replacement.count():
+        replacement.first.select_option(index=replacement.first.locator("option").count()-1)
+    capture("Touchline-adapt")
+    p.set_viewport_size({"width": 375, "height": 810})
+    assert p.evaluate("document.querySelector('dialog').scrollWidth <= document.querySelector('dialog').clientWidth")
+    p.set_viewport_size({"width": 1440, "height": 960})
+    click("Create copy")
+    p.wait_for_selector("dialog", state="hidden")
+    state = p.evaluate("JSON.parse(localStorage['touchline.v2'])")
+    copy = state["draft"]
+    assert copy["id"] != original["id"] and copy["players"] == 8 and copy["time"] == 45
+    assert sum(b["min"] for b in copy["blocks"]) == 45
+    assert copy["stock"] == {"balls": 2}
+    kept = [q for q in state["plans"] if q["id"] == original["id"]]
+    assert kept and kept[0]["time"] == 60 and kept[0]["players"] == 12
+    assert "45 / 45" in p.inner_text("aside")
+    assert "Short" in p.inner_text("aside")
     p.context.set_offline(True)
     p.reload()
     p.wait_for_selector(".card")

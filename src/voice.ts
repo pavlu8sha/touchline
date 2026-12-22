@@ -1,4 +1,5 @@
 import type { Drill } from "./data";
+import { blobs } from "./blobs.ts";
 type T = (s: string) => string;
 /** Text read aloud for a drill, in the interface language. */
 export function script(d: Drill, t: T) {
@@ -36,27 +37,5 @@ export function pickVoice<A extends V>(voices: A[], lang: "ru" | "en") {
 }
 export const maxRecording = 180;
 
-const db = () =>
-  new Promise<IDBDatabase>((resolve, reject) => {
-    const req = indexedDB.open("touchline.voice", 1);
-    req.onupgradeneeded = () => req.result.createObjectStore("clips");
-    req.onsuccess = () => resolve(req.result);
-    req.onerror = () => reject(req.error);
-  });
-async function tx<R>(
-  mode: IDBTransactionMode,
-  run: (s: IDBObjectStore) => IDBRequest<R>,
-) {
-  const base = await db();
-  return new Promise<R>((resolve, reject) => {
-    const req = run(base.transaction("clips", mode).objectStore("clips"));
-    req.onsuccess = () => resolve(req.result);
-    req.onerror = () => reject(req.error);
-  }).finally(() => base.close());
-}
 /** Own recordings live in IndexedDB on this device, keyed by drill id. */
-export const clips = {
-  get: (id: string) => tx<Blob | undefined>("readonly", (s) => s.get(id)),
-  put: (id: string, blob: Blob) => tx("readwrite", (s) => s.put(blob, id)),
-  remove: (id: string) => tx("readwrite", (s) => s.delete(id)),
-};
+export const clips = blobs("touchline.voice", "clips");

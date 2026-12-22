@@ -1,5 +1,6 @@
 import { ask } from "./ask";
 import type { RecordIndex } from "./method";
+import { fieldwork } from "./fieldwork";
 import { MethodPlanner } from "./MethodPlanner";
 import { Market } from "./Market";
 import { Store, Clapperboard, Menu, Minus } from "lucide-react";
@@ -124,7 +125,7 @@ const icons = [
 ];
 /** Everyday tabs first, then review and reference. */
 const order = [0, 1, 2, 3, 8, 7, 4, 6, 5];
-const catalogue = [...library, ...methods, ...academy];
+const catalogue = [...library, ...methods, ...academy, ...fieldwork];
 const route = new URLSearchParams(location.search);
 function App() {
   const [data, set] = useState<Data>(initial ?? fresh()),
@@ -501,7 +502,9 @@ function App() {
             : mode === 4
               ? d.id.startsWith("academy-v1-") &&
                 (variant === -1 || d.id.endsWith("-" + variant))
-              : data.favorites.includes(d.id))) &&
+              : mode === 5
+                ? fieldwork.some((x) => x.id === d.id)
+                : data.favorites.includes(d.id))) &&
       (!topic || d.topic === topic) &&
       (!fits || !warning(d, p)) &&
       (!level || d.level === level) &&
@@ -532,22 +535,20 @@ function App() {
     limit(0);
     match(false);
   }
+  function inspect(d: Drill) {
+    pick(d);
+    play(false);
+    framePick(0);
+    setSpatial(false);
+    show("view");
+  }
   function card(d: Drill) {
     const liked = data.favorites.includes(d.id);
     const last = lastUsed(data.log, d.id, p.team);
     const used = p.blocks.some((b) => b.exercise?.id === d.id);
     return (
       <article className="card" key={d.id}>
-        <button
-          className="view"
-          onClick={() => {
-            pick(d);
-            play(false);
-            framePick(0);
-            setSpatial(false);
-            show("view");
-          }}
-        >
+        <button className="view" onClick={() => inspect(d)}>
           <Field d={d} />
           <div className="caption">
             <div className="eyebrow">
@@ -626,6 +627,7 @@ function App() {
               "Избранное|Favorites",
               "Практикум|Practice lab",
               "Академия|Academy",
+              "Из конспектов|From sessions",
             ].map((s, i) => (
               <button
                 key={i}
@@ -672,6 +674,13 @@ function App() {
           <p>
             {t(
               "FC KickStart · v1 · Для личного использования. Откройте упражнение, чтобы увидеть вопрос игроку и варианты сложности.|FC KickStart · v1 · Personal use. Open a drill for coaching questions and progressions.",
+            )}
+          </p>
+        )}
+        {mode === 5 && (
+          <p>
+            {t(
+              "Адаптации по мотивам занятий. Откройте карточку для показа в 2D или 3D. «Мой вариант» создаст редактируемую копию.|Adapted session examples. Open a card to watch in 2D or 3D. Adapt creates an editable copy.",
             )}
           </p>
         )}
@@ -1392,6 +1401,7 @@ function App() {
     return (
       <>
         <MethodPlanner
+          inspect={inspect}
           teams={teams}
           records={personalIndex}
           load={loadIndex}
@@ -1907,6 +1917,11 @@ function App() {
                   </button>
                 ))}
               </div>
+            )}
+            {selected.id.startsWith("fieldwork-") && (
+              <small>
+                {t("Адаптация · пример эпизода|Adaptation · example sequence")}
+              </small>
             )}
             {detail(selected)}
             <Voice d={selected} t={t} en={en} />

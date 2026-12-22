@@ -47,6 +47,7 @@ export const indexSchema = z.object({
     .array(
       z.object({
         file: z.string().max(300),
+        examples: z.array(z.string().max(60)).max(20).optional(),
         part: z.int().positive(),
         kind: z.string().max(60),
         age: z.int().min(0).max(18),

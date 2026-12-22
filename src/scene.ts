@@ -1,3 +1,4 @@
+import { woodland } from "./surfaces";
 import { rondo } from "./rondo";
 import { athlete } from "./athlete";
 import { framing, type Shot } from "./camera";
@@ -293,12 +294,39 @@ export function scene(canvas: HTMLCanvasElement, d: Drill, output = false) {
       boards.add(board);
     }
   }
+  // A front-sided net lets the pitch-side camera see through the near fence.
+  const fence = keep(paint(256,256,c=>{
+    c.fillStyle="#32454c";
+    c.fillRect(0,0,5,256);
+    c.fillRect(0,0,256,4);
+    c.fillStyle="#36474577";
+    for(let i=0;i<256;i+=8){
+      c.fillRect(i,0,1,256);
+      c.fillRect(0,i,256,1);
+    }
+  }));
+  const sections = new T.Group();
+  for(const board of boards.children){
+    const net=keep(fence.clone());
+    net.wrapS=T.RepeatWrapping;
+    net.repeat.x=Math.ceil(board.scale.x/3);
+    const wire=keep(new T.MeshBasicMaterial({map:net,transparent:true,depthWrite:false}));
+    const section=new T.Mesh(panel,wire);
+    section.position.copy(board.position);
+    section.rotation.copy(board.rotation);
+    section.scale.set(board.scale.x,3,1);
+    section.translateZ(-.15);
+    section.position.y=1.5;
+    sections.add(section);
+  }
+  boards.add(sections);
   world.add(boards);
-  const crown = keep(new T.IcosahedronGeometry(1, 1)),
+  const foliage=keep(paint(512,512,woodland));
+  const crown = keep(new T.PlaneGeometry(1,1)),
     trees = new T.InstancedMesh(
       crown,
-      keep(new T.MeshLambertMaterial({ color: 0xffffff, flatShading: true })),
-      370,
+      keep(new T.MeshBasicMaterial({map:foliage, alphaTest:.37,side:T.DoubleSide})),
+      180,
     );
   for (let i = 0; i < trees.count; i++) {
     const a = (i / trees.count) * 2 * Math.PI,
@@ -307,9 +335,9 @@ export function scene(canvas: HTMLCanvasElement, d: Drill, output = false) {
     trees.setColorAt(
       i,
       new T.Color().setHSL(
-        0.29 + 0.07 * odd,
-        0.29 + 0.11 * odd,
-        0.055 + (0.043 * ((i * 13) % 7)) / 7,
+        0.2 + 0.13 * odd,
+        0.14 + 0.1 * odd,
+        0.51 + .36*odd,
       ),
     );
     trees.setMatrixAt(
@@ -317,11 +345,11 @@ export function scene(canvas: HTMLCanvasElement, d: Drill, output = false) {
       new T.Matrix4().compose(
         new T.Vector3(
           Math.cos(a) * edge * (1.12 + odd * 0.18),
-          tall * 0.7,
+          tall * .98,
           Math.sin(a) * edge * (1.12 + odd * 0.18),
         ),
-        new T.Quaternion(),
-        new T.Vector3(tall * 0.48, tall, tall * 0.48),
+        new T.Quaternion().setFromAxisAngle(new T.Vector3(0,1,0), -a-Math.PI/2),
+        new T.Vector3(tall*(1.5+odd*.6), tall*2, 1),
       ),
     );
   }

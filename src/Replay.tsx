@@ -159,11 +159,18 @@ export function Replay({
     const all = view.current?.players ?? players;
     if (!all.length) return;
     const eyes = all[(all.indexOf(look.eyes ?? "") + 1) % all.length];
-    aim({ ...look, follow: false, angle: 0, eyes });
+    aim({ ...look, shot: undefined, follow: false, angle: 0, eyes });
   };
   const spot = (l: Partial<Look>) =>
-    aim({ ...look, zoom: 1, follow: false, eyes: undefined, ...l });
-  const free = !look.follow && !look.eyes;
+    aim({
+      ...look,
+      zoom: 1,
+      shot: undefined,
+      follow: false,
+      eyes: undefined,
+      ...l,
+    });
+  const free = !look.shot && !look.follow && !look.eyes;
   const views: [string, boolean, () => void][] = [
     [
       "Трибуна|Stand",
@@ -184,6 +191,30 @@ export function Replay({
       "За мячом|Follow ball",
       !!look.follow,
       () => spot({ follow: true, zoom: 2.3, tilt: 20, angle: -25 }),
+    ],
+    [
+      "У поля|Pitchside",
+      look.shot === "rail",
+      () =>
+        spot({
+          shot: "rail",
+          angle: -23,
+          tilt: 14,
+          badges: false,
+          paths: false,
+        }),
+    ],
+    [
+      "Трансляция|Broadcast",
+      look.shot === "broadcast",
+      () =>
+        spot({
+          shot: "broadcast",
+          angle: 8,
+          tilt: 23,
+          badges: false,
+          paths: false,
+        }),
     ],
     ["Глазами игрока|Player’s eyes", !!look.eyes, nextEyes],
   ];
@@ -237,7 +268,14 @@ export function Replay({
               e.clientY - box.top,
             );
             if (look.eyes) spot({ angle: 0, tilt: 38 });
-            else if (who) aim({ ...look, follow: false, angle: 0, eyes: who });
+            else if (who)
+              aim({
+                ...look,
+                shot: undefined,
+                follow: false,
+                angle: 0,
+                eyes: who,
+              });
             else if (seconds) run(!running);
           }}
           onPointerCancel={(e) => {

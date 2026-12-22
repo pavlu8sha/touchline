@@ -14,7 +14,7 @@ export const mark = "#plan=";
 export const roomy = 3800;
 const longest = 200_000,
   biggest = 2_000_000;
-const actions = ["run", "pass", "shot", "carry"] as const;
+const actions = ["run", "pass", "shot", "carry", "loft"] as const;
 type Tuple = (number | null)[];
 type Packed = Omit<Drill, "id" | "frames"> & { frames: Tuple[][] };
 type Exercise = 0 | [id: string, min: number, cover?: number] | Packed;

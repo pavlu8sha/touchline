@@ -1,7 +1,7 @@
 import { useState } from "react";
 import type { Drill, Piece } from "./data";
 import type { T } from "./Editor";
-import { playback, trajectory } from "./spatial";
+import { dimensions, playback, trajectory, possession } from "./spatial";
 import { Field } from "./Field";
 
 export function Studio({
@@ -46,11 +46,16 @@ export function Studio({
     ) +
     " " +
     (after.filter((a) => a.type === q.type).indexOf(q) + 1);
+  const link =
+    origin?.type === "ball" ? possession(d, i - 1, origin) : undefined;
+  const runner = after.find(
+    (q) => q.id === link?.first?.id && q.type === link?.first?.type,
+  );
   const m: NonNullable<Piece["motion"]> = p?.motion ?? {
     start: 0,
     end: 100,
     curve: 0,
-    action: p?.type === "ball" ? "pass" : "run",
+    action: p?.type === "ball" ? (link?.linked ? "carry" : "pass") : "run",
   };
   const edit = (patch: Partial<typeof m>) =>
     apply(i, { ...p, motion: { ...m, ...patch } });
@@ -96,7 +101,8 @@ export function Studio({
                 <svg viewBox="0 0 300 150" aria-hidden="true">
                   <polyline
                     points={Array.from({ length: 101 }, (_, j) => {
-                      const v = trajectory(origin, p, j / 100);
+                      const v =
+                        link?.at(j / 100) ?? trajectory(origin, p, j / 100);
                       return v.x + "," + v.y;
                     }).join(" ")}
                     fill="none"
@@ -155,6 +161,21 @@ export function Studio({
               </div>
               {p.type === "ball" ? (
                 <div className="tools">
+                  {link?.linked && link.last && (
+                    <b>
+                      {t("С мячом|In possession")} · {name(link.last)}
+                    </b>
+                  )}
+                  {m.action === "loft" && (
+                    <b>
+                      {t("Высота|Height")} ·{" "}
+                      {(
+                        (9.81 / 8) *
+                        ((tempo * (m.end - m.start)) / 100) ** 2
+                      ).toFixed(2)}{" "}
+                      {t("м|m")}
+                    </b>
+                  )}
                   <select
                     aria-label="Ball action"
                     value={m.action}
@@ -163,9 +184,55 @@ export function Studio({
                     }
                   >
                     <option value="pass">{t("Передача|Pass")}</option>
+                    <option value="loft">
+                      {t("Верховая передача|Lofted pass")}
+                    </option>
                     <option value="shot">{t("Удар|Shot")}</option>
                     <option value="carry">{t("Ведение|Dribble")}</option>
                   </select>
+                  {runner && link?.first && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        const first = link.first!;
+                        const dx = runner.x - first.x,
+                          dy = runner.y - first.y;
+                        const mag = Math.hypot(dx, dy);
+                        const [w, h] = dimensions(d.field);
+                        const metres = Math.hypot(
+                          (dx * w) / 280,
+                          (dy * h) / 132,
+                        );
+                        const k = metres > 0.01 ? 0.48 / metres : 0;
+                        apply(i, {
+                          ...p,
+                          x: Math.min(
+                            300,
+                            Math.max(
+                              0,
+                              runner.x + (mag ? dx * k : origin.x - first.x),
+                            ),
+                          ),
+                          y: Math.min(
+                            150,
+                            Math.max(
+                              0,
+                              runner.y + (mag ? dy * k : origin.y - first.y),
+                            ),
+                          ),
+                          motion: {
+                            action: "carry",
+                            start: 0,
+                            end: 100,
+                            curve: 0,
+                          },
+                        });
+                        seek(50);
+                      }}
+                    >
+                      {t("Вести с игроком|Carry with player")} · {name(runner)}
+                    </button>
+                  )}
                   <select
                     aria-label="Aim"
                     value=""
@@ -177,7 +244,14 @@ export function Studio({
                       const k =
                         target.type === "goal"
                           ? 0
-                          : Math.min(0.5, 9 / (Math.hypot(dx, dy) || 1));
+                          : Math.min(
+                              0.5,
+                              0.48 /
+                                (Math.hypot(
+                                  (dx * dimensions(d.field)[0]) / 280,
+                                  (dy * dimensions(d.field)[1]) / 132,
+                                ) || 1),
+                            );
                       apply(i, {
                         ...p,
                         motion: { ...m, end: 100 },
@@ -207,22 +281,30 @@ export function Studio({
                   "Прицел фиксирует точку один раз.|Aiming sets the endpoint once.",
                 )}
               </small>
-              {(["start", "end", "curve"] as const).map((key, j) => (
-                <label key={key}>
-                  {t(["Старт|Start", "Финиш|Finish", "Изгиб|Curve"][j])} ·{" "}
-                  {j === 2
-                    ? m[key]
-                    : ((tempo * m[key]) / 100).toFixed(2) + " " + t("с|s")}
-                  <input
-                    type="range"
-                    aria-label={key}
-                    min={[0, m.start + 1, -45][j]}
-                    max={[m.end - 1, 100, 45][j]}
-                    value={m[key]}
-                    onChange={(e) => edit({ [key]: +e.target.value })}
-                  />
-                </label>
-              ))}
+              {link?.linked ? (
+                <small>
+                  {t(
+                    "Мяч повторяет время и изгиб дорожки игрока.|The ball follows the player’s timing and curve.",
+                  )}
+                </small>
+              ) : (
+                (["start", "end", "curve"] as const).map((key, j) => (
+                  <label key={key}>
+                    {t(["Старт|Start", "Финиш|Finish", "Изгиб|Curve"][j])} ·{" "}
+                    {j === 2
+                      ? m[key]
+                      : ((tempo * m[key]) / 100).toFixed(2) + " " + t("с|s")}
+                    <input
+                      type="range"
+                      aria-label={key}
+                      min={[0, m.start + 1, -45][j]}
+                      max={[m.end - 1, 100, 45][j]}
+                      value={m[key]}
+                      onChange={(e) => edit({ [key]: +e.target.value })}
+                    />
+                  </label>
+                ))
+              )}
               <button
                 type="button"
                 onClick={() => apply(i, { ...p, motion: undefined })}

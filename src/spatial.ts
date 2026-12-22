@@ -16,13 +16,15 @@ export function trajectory(a: Piece, b: Piece, u: number) {
     ? Math.min(1, Math.max(0, (100 * u - m.start) / (m.end - m.start)))
     : u;
   const f =
-    a.type === "ball"
-      ? m?.action === "shot"
-        ? t + 0.09 * t * (1 - t)
-        : m?.action === "carry"
-          ? t + 0.035 * Math.sin(6 * Math.PI * t)
-          : roll(t)
-      : t;
+    m?.action === "loft"
+      ? t
+      : a.type === "ball"
+        ? m?.action === "shot"
+          ? t + 0.09 * t * (1 - t)
+          : m?.action === "carry"
+            ? t + 0.035 * Math.sin(6 * Math.PI * t)
+            : roll(t)
+        : t;
   if (f <= 0) return { x: a.x, y: a.y };
   if (f >= 1) return { x: b.x, y: b.y };
   const dx = b.x - a.x,
@@ -33,7 +35,105 @@ export function trajectory(a: Piece, b: Piece, u: number) {
     y: Math.min(150, Math.max(0, a.y + dy * f + dx * bend)),
   };
 }
+// Pair endpoints once. A defender crossing the path cannot steal a scripted ball.
+export function possession(d: Drill, index: number, ball: Piece) {
+  const [w, h] = dimensions(d.field),
+    sx = w / 280,
+    sy = h / 132;
+  const a = d.frames[index],
+    b = d.frames[index + 1];
+  const nearest = (f: Piece[], p: Piece) => {
+    let best: Piece | undefined,
+      min = 1.15;
+    for (const q of f) {
+      if (q.type !== "blue" && q.type !== "red") continue;
+      const gap = Math.hypot((p.x - q.x) * sx, (p.y - q.y) * sy);
+      if (gap < min) {
+        best = q;
+        min = gap;
+      }
+    }
+    return best;
+  };
+  const end = b?.find((q) => q.type === "ball" && q.id === ball.id);
+  if (!end) return;
+  const first = nearest(a, ball),
+    last = nearest(b, end);
+  const action = end.motion?.action;
+  const linked =
+    first &&
+    last &&
+    first.id === last.id &&
+    first.type === last.type &&
+    (!action || action === "carry");
+  return {
+    first,
+    last,
+    linked: !!linked,
+    at(u: number): { x: number; y: number; altitude?: number } {
+      const plain = trajectory(ball, end, u);
+      if (action === "loft" && end.motion) {
+        const { start, end: finish } = end.motion;
+        const f = (u * 100 - start) / (finish - start);
+        if (f > 0 && f < 1) {
+          const duration = ((d.tempo ?? 1.4) * (finish - start)) / 100;
+          return {
+            ...plain,
+            altitude: 4.905 * duration * duration * f * (1 - f),
+          };
+        }
+      }
+      if (!linked || !first || !last || u <= 0 || u >= 1) return plain;
+      const runner = trajectory(first, last, u);
+      const dx = (last.x - first.x) * sx,
+        dy = (last.y - first.y) * sy,
+        length = Math.hypot(dx, dy);
+      if (length < 0.15) return plain;
+      const s = last.motion;
+      const t = s
+        ? Math.max(0, Math.min(1, (100 * u - s.start) / (s.end - s.start)))
+        : u;
+      const pulse =
+        0.19 * Math.sin(Math.PI * t * Math.ceil(length / 1.45)) ** 2;
+      const front = trajectory(first, last, Math.min(1, u + 0.005));
+      const vx = (front.x - runner.x) * sx,
+        vy = (front.y - runner.y) * sy;
+      const speed = Math.hypot(vx, vy);
+      const lead = speed > 0 ? pulse / speed : 0;
+      return {
+        x: Math.max(
+          0,
+          Math.min(
+            300,
+            runner.x +
+              (ball.x - first.x) * (1 - t) +
+              (end.x - last.x) * t +
+              (vx * lead) / sx,
+          ),
+        ),
+        y: Math.max(
+          0,
+          Math.min(
+            150,
+            runner.y +
+              (ball.y - first.y) * (1 - t) +
+              (end.y - last.y) * t +
+              (vy * lead) / sy,
+          ),
+        ),
+      };
+    },
+  };
+}
 export function playback(d: Drill) {
+  const controls = d.frames.map(
+    (frame, i) =>
+      new Map(
+        frame
+          .filter((p) => p.type === "ball")
+          .map((p) => [p.id, possession(d, i, p)]),
+      ),
+  );
   const frame = d.frames[0];
   const arrows = frame.filter(
     (p) =>
@@ -64,7 +164,7 @@ export function playback(d: Drill) {
     ...Array.from(routes.values(), (r) => r.length),
   );
   const seconds = steps * (d.tempo ?? 1.4);
-  function at(progress: number) {
+  function at(progress: number): Piece[] {
     const t = Math.min(1, Math.max(progress, 0)) * steps;
     if (d.frames.length > 1) {
       const i = Math.min(Math.floor(t), steps - 1);
@@ -73,6 +173,8 @@ export function playback(d: Drill) {
       return interpolate(d.frames[i], next, u).map((p) => {
         const start = d.frames[i].find((o) => o.id === p.id);
         if (!start) return p;
+        const control = controls[i].get(p.id);
+        if (control) return { ...p, ...control.at(u) };
         const target = next.find((o) => o.id === p.id);
         if (!target || (!target.motion && p.type !== "ball")) return p;
         return { ...p, ...trajectory(start, target, u) };

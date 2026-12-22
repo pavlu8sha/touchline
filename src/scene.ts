@@ -238,6 +238,8 @@ export function scene(canvas: HTMLCanvasElement, d: Drill, output = false) {
         keep(
           bake([
             [taper, kit, [0, 0.33, 0], [0.205, 0.46, 0.125]],
+            [ball3, kit, [0, 0.4, 0.018], [0.202, 0.182, 0.119]],
+            [tube, WHITE, [0, 0.596, 0.003], [0.087, 0.023, 0.081]],
             [ball3, kit, [0, 0.55, 0], [0.215, 0.085, 0.118]],
             [flare, shorts, [0, 0.04, 0], [0.185, 0.2, 0.135]],
             [tube, skin, [0, 0.64, 0.005], [0.052, 0.12, 0.052]],
@@ -275,6 +277,8 @@ export function scene(canvas: HTMLCanvasElement, d: Drill, output = false) {
       shin = keep(
         bake([
           [taper, sock, [0, -0.19, -0.004], [0.066, 0.34, 0.069]],
+          [ball3, sock, [0, -0.135, -0.018], [0.064, 0.125, 0.073]],
+          [tube, WHITE, [0, -0.067, 0], [0.069, 0.024, 0.072]],
           [ball3, 0x161b22, [0, -0.395, 0.05], [0.056, 0.047, 0.125]],
         ]),
       ),
@@ -288,6 +292,7 @@ export function scene(canvas: HTMLCanvasElement, d: Drill, output = false) {
       fore = keep(
         bake([
           [taper, skin, [0, -0.11, 0], [0.045, 0.23, 0.046]],
+          [ball3, skin, [0, -0.075, 0], [0.049, 0.096, 0.053]],
           [ball3, skin, [0, -0.255, 0], [0.042, 0.056, 0.04]],
         ]),
       );
@@ -349,7 +354,7 @@ export function scene(canvas: HTMLCanvasElement, d: Drill, output = false) {
     side: number;
   };
   function bend(
-    { effort: e, stride, kick }: Pose,
+    { effort: e, stride, kick, receive, foot, power }: Pose,
     guard: boolean,
     body: T.Group,
     limbs: Limb[],
@@ -362,13 +367,19 @@ export function scene(canvas: HTMLCanvasElement, d: Drill, output = false) {
       kick > -0.24 && kick < 0.5
         ? Math.min(1, (kick + 0.24) / 0.12, (0.5 - kick) / 0.25)
         : 0;
-    const swing = kick < 0 ? 0.75 : 0.75 - 1.75 * Math.min(1, kick / 0.14);
+    const control = Math.max(0, 1 - Math.abs(receive) / 0.27) * (1 - strike);
+    const swing =
+      kick < 0
+        ? 0.7 * power - (0.7 * power + 0.49) * Math.max(0, 1 + kick / 0.15)
+        : -0.49 - power * 0.64 * Math.min(1, kick / 0.15);
     body.rotation.set(
       0.05 + 0.17 * e + 0.2 * low - 0.12 * strike,
-      0.13 * e * Math.sin(stride) - 0.25 * strike * Math.sign(swing),
-      0,
+      0.13 * e * Math.sin(stride) +
+        foot * (0.24 * strike * swing - 0.18 * control),
+      foot * (0.13 * strike + 0.08 * control),
     );
-    const drop = 0.05 * low + 0.035 * e * Math.abs(Math.sin(stride));
+    const drop =
+      0.05 * low + 0.035 * control + 0.035 * e * Math.abs(Math.sin(stride));
     body.position.y = hips - drop;
     for (const { side, leg, knee, arm, elbow } of limbs) {
       const phase = stride + (side > 0 ? Math.PI : 0);
@@ -376,16 +387,32 @@ export function scene(canvas: HTMLCanvasElement, d: Drill, output = false) {
       let hip = -0.12 * e + 0.78 * e * Math.sin(phase) - 0.36 * low,
         bent =
           0.06 + 0.66 * low + e * (0.22 + 1.2 * Math.max(0, -Math.cos(phase)));
-      if (side > 0 && strike) {
-        hip += (swing - hip) * strike;
-        bent += ((kick < 0 ? 1.15 : 0.12) - bent) * strike;
+      if (side === foot && control) {
+        hip += (-0.59 + Math.max(0, receive) * 1.6 - hip) * control;
+        bent += (0.32 - bent) * control;
       }
-      leg.rotation.set(hip, 0, side * 0.09 * low);
+      if (side !== foot) {
+        const plant = Math.max(strike, control);
+        hip += (-0.22 - hip) * plant;
+        bent += (0.41 - bent) * plant;
+      }
+      if (side === foot && strike) {
+        hip += (swing - hip) * strike;
+        bent +=
+          (0.14 + Math.min(1, Math.max(0, -kick / 0.14)) * power - bent) *
+          strike;
+      }
+      leg.rotation.set(
+        hip,
+        side === foot ? side * 0.52 * control : 0,
+        side * (0.09 * low + 0.08 * strike),
+      );
       knee.rotation.x = bent;
       arm.rotation.set(
         -0.8 * e * Math.sin(phase) - 0.25 * low,
         0,
-        side * (0.12 + 0.3 * (guard ? low : 0) + 0.55 * strike),
+        side *
+          (0.12 + 0.3 * (guard ? low : 0) + 0.55 * strike + 0.26 * control),
       );
       elbow.rotation.x = -0.25 - 0.45 * low - 1.1 * e;
     }
@@ -411,7 +438,7 @@ export function scene(canvas: HTMLCanvasElement, d: Drill, output = false) {
     return g;
   }
   function football(p: Piece): Actor {
-    const radius = 0.15 * size,
+    const radius = 0.116 * size,
       g = new T.Mesh((hide ??= skinned()), leather),
       line = moves.trail(keyOf(p)),
       axis = new T.Vector3(),
@@ -433,7 +460,7 @@ export function scene(canvas: HTMLCanvasElement, d: Drill, output = false) {
     return {
       g,
       show(p, progress) {
-        g.position.set(x(p.x), radius, z(p.y));
+        g.position.set(x(p.x), radius + (p.altitude ?? 0), z(p.y));
         const at = Math.min(1, Math.max(0, progress)) * (spins.length - 1),
           i = Math.min(spins.length - 1, Math.floor(at));
         g.quaternion.copy(spins[i]);
@@ -747,7 +774,16 @@ export function scene(canvas: HTMLCanvasElement, d: Drill, output = false) {
       );
       target.set(
         place.x + Math.sin(turn) * 10,
-        place.y - (ball ? Math.min(13, (14 * size) / Math.max(0.1, gap)) : 2.2),
+        place.y -
+          (ball
+            ? Math.max(
+                -13,
+                Math.min(
+                  13,
+                  (14 * size - 10 * (ball.altitude ?? 0)) / Math.max(0.1, gap),
+                ),
+              )
+            : 2.2),
         place.z + Math.cos(turn) * 10,
       );
     } else {

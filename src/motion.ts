@@ -1,5 +1,5 @@
 import type { Drill, Piece } from "./data.ts";
-import { dimensions, playback } from "./spatial.ts";
+import { dimensions, playback, possession } from "./spatial.ts";
 /* Everything the 3D scene needs to know about movement, worked out once per
    drill. Reading it at any moment gives the same pose, so scrubbing, replay
    and video export all match. Metres and seconds. */
@@ -14,8 +14,11 @@ export type Pose = {
   stride: number;
   /** Seconds from the closest kick, Infinity when there is none. */
   kick: number;
+  receive: number;
+  foot: number;
+  power: number;
 };
-type Track = Omit<Pose, "kick">[];
+type Track = Omit<Pose, "kick" | "receive" | "foot" | "power">[];
 const RATE = 30;
 const isPlayer = (p: Piece) => p.type === "blue" || p.type === "red";
 export const keyOf = (p: Piece) => p.type + p.id;
@@ -101,30 +104,91 @@ export function choreography(d: Drill) {
       p.turn = turn;
     });
   }
+  type Contact = { time: number; foot: number; power: number; turn: number };
+  const releases = new Map<string, Contact[]>(),
+    catches = new Map<string, Contact[]>();
+  const tempo = d.tempo ?? 1.4;
+  for (let i = 0; i < d.frames.length - 1; i++) {
+    for (const ball of d.frames[i]) {
+      if (ball.type !== "ball") continue;
+      const link = possession(d, i, ball);
+      if (!link || link.linked) continue;
+      const end = d.frames[i + 1].find((q) => q.id === ball.id)!;
+      const dx = x(end.x) - x(ball.x),
+        dz = z(end.y) - z(ball.y);
+      if (Math.hypot(dx, dz) < 0.65) continue;
+      const add = (
+        player: Piece | undefined,
+        point: Piece,
+        release: boolean,
+      ) => {
+        const map = release ? releases : catches;
+        const start = end.motion?.start ?? 0,
+          finish = end.motion?.end ?? 100;
+        const time = tempo * (i + (release ? start : finish) / 100);
+        // A delayed release or early arrival may have a different player in reach.
+        if ((release && start > 0) || (!release && finish < 100)) {
+          let gap = 1.15;
+          player = undefined;
+          for (const q of play.at(time / play.seconds)) {
+            if (!isPlayer(q)) continue;
+            const distance = Math.hypot(
+              x(point.x) - x(q.x),
+              z(point.y) - z(q.y),
+            );
+            if (distance < gap) {
+              player = q;
+              gap = distance;
+            }
+          }
+        }
+        if (!player) return;
+        const key = keyOf(player);
+        const turn = release ? Math.atan2(dx, dz) : Math.atan2(-dx, -dz);
+        const lateral =
+          (x(point.x) - x(player.x)) * Math.cos(turn) -
+          (z(point.y) - z(player.y)) * Math.sin(turn);
+        const power =
+          end.motion?.action === "shot"
+            ? 1
+            : end.motion?.action === "loft"
+              ? 0.88
+              : 0.68;
+        map.set(key, [
+          ...(map.get(key) ?? []),
+          { time, turn, foot: lateral < -0.02 ? -1 : 1, power },
+        ]);
+      };
+      add(link.first, ball, true);
+      add(link.last, end, false);
+    }
+  }
+  // Static diagrams have inferred paths rather than authored contact times.
   /* A kick is the moment a ball at somebody's feet runs away from them. */
   const kicks = new Map<string, number[]>();
   const ahead = Math.max(1, Math.round(0.3 / dt));
-  for (const line of balls.values()) {
-    let quiet = 0;
-    for (let i = 0; i + ahead <= count; i++) {
-      if (i < quiet) continue;
-      let who = "",
-        gap = reach;
-      for (const [key, track] of players) {
-        const m = Math.hypot(line[i].x - track[i].x, line[i].z - track[i].z);
-        if (m < gap) [who, gap] = [key, m];
+  if (d.frames.length === 1)
+    for (const line of balls.values()) {
+      let quiet = 0;
+      for (let i = 0; i + ahead <= count; i++) {
+        if (i < quiet) continue;
+        let who = "",
+          gap = reach;
+        for (const [key, track] of players) {
+          const m = Math.hypot(line[i].x - track[i].x, line[i].z - track[i].z);
+          if (m < gap) [who, gap] = [key, m];
+        }
+        if (!who) continue;
+        const later = players.get(who)![i + ahead],
+          away = Math.hypot(
+            line[i + ahead].x - later.x,
+            line[i + ahead].z - later.z,
+          );
+        if (away - gap < 0.75 * size) continue;
+        kicks.set(who, [...(kicks.get(who) ?? []), i * dt]);
+        quiet = i + ahead * 2;
       }
-      if (!who) continue;
-      const later = players.get(who)![i + ahead],
-        away = Math.hypot(
-          line[i + ahead].x - later.x,
-          line[i + ahead].z - later.z,
-        );
-      if (away - gap < 0.75 * size) continue;
-      kicks.set(who, [...(kicks.get(who) ?? []), i * dt]);
-      quiet = i + ahead * 2;
     }
-  }
   /* The ball that travels most leads the follow camera. */
   const length = (l: { x: number; z: number }[]) =>
     l.reduce(
@@ -167,10 +231,29 @@ export function choreography(d: Drill) {
       let kick = Infinity;
       for (const t of kicks.get(key) ?? [])
         if (Math.abs(now - t) < Math.abs(kick)) kick = now - t;
+      const closest = (map: Map<string, Contact[]>) =>
+        map
+          .get(key)
+          ?.reduce((best, v) =>
+            Math.abs(now - v.time) < Math.abs(now - best.time) ? v : best,
+          );
+      const hit = closest(releases),
+        receive = closest(catches);
+      if (hit) kick = now - hit.time;
+      const arrival = receive ? now - receive.time : Infinity;
+      const contact = Math.abs(kick) <= Math.abs(arrival) ? hit : receive;
+      let turn = a.turn + wrap(b.turn - a.turn) * u;
+      if (contact) {
+        const weight = Math.max(0, 1 - Math.abs(now - contact.time) / 0.38);
+        turn += wrap(contact.turn - turn) * weight * weight * (3 - 2 * weight);
+      }
       return {
         x: mix(a.x, b.x, u),
         z: mix(a.z, b.z, u),
-        turn: a.turn + wrap(b.turn - a.turn) * u,
+        turn,
+        receive: arrival,
+        foot: contact?.foot ?? 1,
+        power: hit?.power ?? 0.7,
         effort: mix(a.effort, b.effort, u),
         stride: mix(a.stride, b.stride, u),
         kick,

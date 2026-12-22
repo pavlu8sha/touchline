@@ -1,4 +1,6 @@
 import { ask } from "./ask";
+import type { RecordIndex } from "./method";
+import { MethodPlanner } from "./MethodPlanner";
 import { Market } from "./Market";
 import { Store, Clapperboard, Menu, Minus } from "lucide-react";
 import { Analysis } from "./Analysis";
@@ -339,6 +341,7 @@ function App() {
   function logForm(q: Plan) {
     log({
       ...q,
+      method: q.method ? { ...q.method, outcome: undefined } : undefined,
       date: q.date && q.date <= today() ? q.date : today(),
       team: q.team || "U" + q.age,
     });
@@ -1384,9 +1387,19 @@ function App() {
     [squad, setSquad] = useState(""),
     [week, weekIndex] = useState([0, 4, 0]),
     [startDate, startOn] = useState(today);
+  const [personalIndex, loadIndex] = useState<RecordIndex>([]);
   function guides() {
     return (
       <>
+        <MethodPlanner
+          teams={teams}
+          records={personalIndex}
+          load={loadIndex}
+          t={t}
+          draft={p}
+          log={data.log}
+          open={open}
+        />
         <p>
           {t(
             "Примеры по мотивам курса KickStart. Выберите этап недели и адаптируйте план под площадку и группу. Перед началом проверьте ворота, покрытие и безопасные расстояния.|Examples inspired by the KickStart course. Adapt each session to your group. Check goals, surface and clearances before starting.",
@@ -2126,6 +2139,37 @@ function App() {
                 />
               </label>
             ))}
+            {record.method && (
+              <label>
+                {t(
+                  "Целевое действие появилось в свободной игре?|Was the target action seen in free play?",
+                )}
+                <select
+                  aria-label="Transfer"
+                  value={record.method.outcome ?? ""}
+                  onChange={(e) =>
+                    log({
+                      ...record,
+                      method: {
+                        ...record.method!,
+                        outcome:
+                          e.target.value === "ready"
+                            ? "ready"
+                            : e.target.value === "repeat"
+                              ? "repeat"
+                              : undefined,
+                      },
+                    })
+                  }
+                >
+                  <option value="">{t("Не проверяли|Not checked")}</option>
+                  <option value="repeat">{t("Нужно повторить|Repeat")}</option>
+                  <option value="ready">
+                    {t("Да, усложнить|Yes, progress")}
+                  </option>
+                </select>
+              </label>
+            )}
             <label>
               {t(
                 "Что получилось и что повторить?|What worked and what to repeat?",

@@ -1268,3 +1268,54 @@ dialog:has(.cinema):not(.edit) {
 .voice > small:last-child {
   opacity: 0.7;
 }
+.planner {
+  background: white;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.planner > summary {
+  font-size: 18px;
+  font-weight: 800;
+  cursor: pointer;
+}
+.planner details,
+.sourceRow,
+.proposal {
+  border-top: 1px solid var(--edge);
+  padding: 14px 0;
+}
+.planner input,
+.planner select,
+.planner label {
+  max-width: 100%;
+  min-width: 0;
+  width: 100%;
+}
+.planner label,
+.proposal,
+.sourceRow {
+  display: grid;
+  gap: 8px;
+}
+.drillPreview {
+  display: grid;
+  grid-template-columns: 36% minmax(0, 1fr);
+  align-items: center;
+  gap: 14px;
+}
+.drillPreview .pitch {
+  border-radius: 10px;
+}
+@media (max-width: 600px) {
+  .planner .pair,
+  .drillPreview {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+.planner .dedupe {
+  display: flex;
+  align-items: center;
+}
+.planner .dedupe input {
+  width: auto;
+}

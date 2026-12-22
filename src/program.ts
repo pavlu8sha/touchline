@@ -1,4 +1,5 @@
 import { base, empty, type Drill, type Plan } from "./data.ts";
+import { kids } from "./kids.ts";
 export const paths = [
   [
     "U5–U7",
@@ -89,7 +90,7 @@ export const extensions: Drill[] = [
     hard: "Три секунды|Three seconds",
   },
 ];
-export const library = [...base, ...extensions];
+export const library = [...base, ...extensions, ...kids];
 export function template(
   group: number,
   stage: number,

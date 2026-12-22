@@ -41,7 +41,18 @@ const item = z.object({
   bend: z.number().min(-80).max(80).optional(),
 });
 const frame = z.array(item).max(500);
+const behaviour = z.object({
+  attack: z.enum(["combine", "wide", "direct"]),
+  defence: z.enum(["press", "cover", "mark"]),
+});
 const drill = z.object({
+  tactics: z
+    .object({
+      blue: behaviour,
+      red: behaviour,
+      seconds: z.union([z.literal(6), z.literal(10), z.literal(14)]),
+    })
+    .optional(),
   duel: z
     .object({
       pressure: z.int().min(0).max(5),

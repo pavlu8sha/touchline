@@ -1,3 +1,4 @@
+import { RondoLab } from "./RondoLab";
 import { DuelLab } from "./DuelLab";
 import { kids } from "./kids";
 import { ask } from "./ask";
@@ -640,6 +641,7 @@ function App() {
     );
   }
   function catalog() {
+    if (mode === 8) return <RondoLab t={t} back={reset} />;
     if (mode === 7)
       return (
         <DuelLab
@@ -680,6 +682,7 @@ function App() {
               "Малыши U5–U7|U5–U7",
               "Из конспектов|From sessions",
               "Дуэль у ворот|Goal duel",
+              "Рондо 3×1|Rondo 3v1",
             ].map((s, i) => (
               <button
                 key={i}

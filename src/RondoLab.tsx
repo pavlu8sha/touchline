@@ -26,22 +26,6 @@ export function RondoLab({ t, back }: { t: T; back: () => void }) {
         <strong>{t(rondo.name)}</strong>
       </div>
       <p>{t(rondo.cue)}</p>
-      <div className="tools">
-        {[true, false].map((v) => (
-          <button
-            key={String(v)}
-            aria-pressed={rig === v}
-            className={rig === v ? "lime" : ""}
-            onClick={() => choose(v)}
-          >
-            {t(
-              v
-                ? "Скелетная модель|Skeletal model"
-                : "Прежняя модель|Classic model",
-            )}
-          </button>
-        ))}
-      </div>
       {rig && status !== "ready" ? (
         <p role="status">
           {status === "loading" ? (
@@ -61,6 +45,7 @@ export function RondoLab({ t, back }: { t: T; back: () => void }) {
         </p>
       ) : (
         <>
+          <Replay d={rig ? rondo : classic} t={t} cue={cue} />
           <div className="tools">
             {[0.5, 1.5, 2.5, 3.5, 4.5].map((seconds, i) => (
               <button type="button" key={i} onClick={() => seek({ seconds })}>
@@ -85,7 +70,6 @@ export function RondoLab({ t, back }: { t: T; back: () => void }) {
               {t("Разворот|Turn")}
             </button>
           </div>
-          <Replay d={rig ? rondo : classic} t={t} cue={cue} />
           {rig && (
             <p>
               <small>
@@ -97,6 +81,22 @@ export function RondoLab({ t, back }: { t: T; back: () => void }) {
           )}
         </>
       )}
+      <div className="tools">
+        {[true, false].map((v) => (
+          <button
+            key={String(v)}
+            aria-pressed={rig === v}
+            className={rig === v ? "lime" : ""}
+            onClick={() => choose(v)}
+          >
+            {t(
+              v
+                ? "Скелетная модель|Skeletal model"
+                : "Прежняя модель|Classic model",
+            )}
+          </button>
+        ))}
+      </div>
       <small>
         {t(
           "Для сравнения поставьте видео на паузу и переключите модель. Пятый пас возвращает мяч первому игроку.|Pause and switch models to compare. The fifth pass returns the ball to the first player.",

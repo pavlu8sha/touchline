@@ -131,6 +131,19 @@ const icons = [
 ];
 /** Everyday tabs first, then review and reference. */
 const order = [0, 1, 2, 3, 8, 7, 4, 6, 5];
+/** Live 3D scenes: the screen each one opens, its name and what it shows. */
+const labs: [number, string, string][] = [
+  [
+    8,
+    "Рондо 3×1|Rondo 3v1",
+    "3D: передачи и приём|3D: passing and first touch",
+  ],
+  [
+    7,
+    "Дуэль у ворот|Goal duel",
+    "3D: удар, вратарь, защита|3D: shot, keeper, defender",
+  ],
+];
 const catalogue = [...library, ...methods, ...academy, ...fieldwork];
 const route = new URLSearchParams(location.search);
 function App() {
@@ -641,6 +654,10 @@ function App() {
     );
   }
   function catalog() {
+    const wanted = query.trim().toLowerCase();
+    const shown = labs.filter(([, ...words]) =>
+      words.join(" ").toLowerCase().includes(wanted),
+    );
     if (mode === 8) return <RondoLab t={t} back={reset} />;
     if (mode === 7)
       return (
@@ -671,6 +688,24 @@ function App() {
             <ChevronRight />
           </button>
         )}
+        {!mode && !folder && shown.length > 0 && (
+          <div className="labs">
+            {shown.map(([target, name, about]) => (
+              <button
+                key={target}
+                aria-label={t(name)}
+                title={t(about)}
+                onClick={() => scope(target)}
+              >
+                <Play />
+                <span>
+                  <b>{t(name)}</b>
+                  {t(about)}
+                </span>
+              </button>
+            ))}
+          </div>
+        )}
         <div className="tools">
           <div className="switch">
             {[
@@ -681,8 +716,6 @@ function App() {
               "Академия|Academy",
               "Малыши U5–U7|U5–U7",
               "Из конспектов|From sessions",
-              "Дуэль у ворот|Goal duel",
-              "Рондо 3×1|Rondo 3v1",
             ].map((s, i) => (
               <button
                 key={i}

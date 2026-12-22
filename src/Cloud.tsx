@@ -51,7 +51,7 @@ export function Cloud({
     return (
       <p>
         {t(
-          "Локальный режим. Облачная копия требует отдельного проекта Supabase.|Local mode. Cloud backup requires a separate Supabase project.",
+          "Всё хранится только на этом устройстве. Чтобы не потерять планы, время от времени скачивайте копию.|Everything is stored on this device only. Download a copy now and then so you do not lose your plans.",
         )}
       </p>
     );

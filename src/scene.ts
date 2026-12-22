@@ -194,6 +194,8 @@ export function scene(canvas: HTMLCanvasElement, d: Drill, output = false) {
     tilt: number,
     zoom: number,
     paths: boolean,
+    eye?: string,
+    follow = false,
   ) {
     const points = play.at(progress),
       motion = pose(progress, points);
@@ -271,6 +273,34 @@ export function scene(canvas: HTMLCanvasElement, d: Drill, output = false) {
       distance * Math.cos(a) * Math.cos(b),
     );
     camera.lookAt(0, 0.45, 0);
+    const player =
+      eye &&
+      points.find(
+        (p) => p.id === eye && (p.type === "blue" || p.type === "red"),
+      );
+    const actor = player && actors.get(player.type + player.id);
+    if (player && actor) {
+      actor.g.visible = false;
+      const balls = follow ? points.filter((q) => q.type === "ball") : [];
+      const target = balls.length === 1 ? balls[0] : undefined;
+      const dx = target ? x(target.x) - x(player.x) : 0,
+        dz = target ? z(target.y) - z(player.y) : 0;
+      const range = Math.hypot(dx, dz);
+      const heading =
+        (range > 0.05 ? Math.atan2(dx, dz) : actor.g.rotation.y) +
+        (yaw * Math.PI) / 180;
+      const pitch = target
+        ? Math.min(50, (Math.atan2(1.35, range) * 180) / Math.PI)
+        : 12;
+      camera.position.set(x(player.x), 1.6, z(player.y));
+      camera.lookAt(
+        camera.position.x + Math.sin(heading) * 5,
+        1.6 + Math.tan((Math.max(-85, tilt - 45 - pitch) * Math.PI) / 180) * 5,
+        camera.position.z + Math.cos(heading) * 5,
+      );
+    }
+    camera.fov = player ? Math.min(110, 82 / zoom) : 39;
+    camera.updateProjectionMatrix();
     renderer.render(world, camera);
   }
   function resize() {

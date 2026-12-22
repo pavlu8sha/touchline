@@ -1319,3 +1319,83 @@ dialog:has(.cinema):not(.edit) {
 .planner .dedupe input {
   width: auto;
 }
+.director {
+  background: #f3f6f4;
+  border: 1px solid #d9e3dd;
+  border-radius: 16px;
+  padding: 12px;
+  margin: 10px 0;
+  min-width: 0;
+}
+.director summary {
+  font-weight: 700;
+  cursor: pointer;
+}
+.director .cuts {
+  display: flex;
+  overflow: auto;
+  gap: 5px;
+  margin: 12px 0;
+}
+.director .cuts button {
+  flex: none;
+  display: grid;
+  gap: 2px;
+}
+.director button[aria-pressed="true"] {
+  background: #133337;
+  color: white;
+}
+.director .trace {
+  position: relative;
+}
+.director .trace svg {
+  width: 100%;
+  display: block;
+  border-radius: 10px;
+}
+.director .trace svg + svg {
+  position: absolute;
+  inset: 0;
+  height: 100%;
+  pointer-events: none;
+}
+.director label {
+  display: grid;
+  gap: 4px;
+  margin: 10px 0;
+}
+.director input {
+  width: 100%;
+  accent-color: #217453;
+}
+.director .lanes {
+  max-height: 168px;
+  overflow: auto;
+  margin: 8px 0;
+}
+.director .lanes button {
+  width: 100%;
+  display: grid;
+  grid-template-columns: 92px 1fr;
+  text-align: left;
+  margin-bottom: 3px;
+}
+.director .lanes span {
+  position: relative;
+  height: 12px;
+  background: #aab9b644;
+  border-radius: 5px;
+}
+.director .lanes i {
+  position: absolute;
+  height: 100%;
+  border-radius: 5px;
+}
+.director .lanes em {
+  position: absolute;
+  width: 2px;
+  background: #fff;
+  box-shadow: 0 0 2px black;
+  inset-block: -4px;
+}

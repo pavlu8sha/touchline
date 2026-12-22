@@ -10,6 +10,29 @@ export function dimensions(field: string) {
 export function roll(t: number) {
   return t + 0.26 * t * (1 - t);
 }
+export function trajectory(a: Piece, b: Piece, u: number) {
+  const m = b.motion;
+  const t = m
+    ? Math.min(1, Math.max(0, (100 * u - m.start) / (m.end - m.start)))
+    : u;
+  const f =
+    a.type === "ball"
+      ? m?.action === "shot"
+        ? t + 0.09 * t * (1 - t)
+        : m?.action === "carry"
+          ? t + 0.035 * Math.sin(6 * Math.PI * t)
+          : roll(t)
+      : t;
+  if (f <= 0) return { x: a.x, y: a.y };
+  if (f >= 1) return { x: b.x, y: b.y };
+  const dx = b.x - a.x,
+    dy = b.y - a.y;
+  const bend = ((m?.curve ?? 0) * 4 * f * (1 - f)) / (Math.hypot(dx, dy) || 1);
+  return {
+    x: Math.min(300, Math.max(0, a.x + dx * f - dy * bend)),
+    y: Math.min(150, Math.max(0, a.y + dy * f + dx * bend)),
+  };
+}
 export function playback(d: Drill) {
   const frame = d.frames[0];
   const arrows = frame.filter(
@@ -49,15 +72,10 @@ export function playback(d: Drill) {
       const next = d.frames[i + 1];
       return interpolate(d.frames[i], next, u).map((p) => {
         const start = d.frames[i].find((o) => o.id === p.id);
-        if (!start || p.type !== "ball") return p;
+        if (!start) return p;
         const target = next.find((o) => o.id === p.id);
-        if (!target) return p;
-        const f = roll(u);
-        return {
-          ...p,
-          x: start.x + (target.x - start.x) * f,
-          y: start.y + (target.y - start.y) * f,
-        };
+        if (!target || (!target.motion && p.type !== "ball")) return p;
+        return { ...p, ...trajectory(start, target, u) };
       });
     }
     return frame.map((p) => {

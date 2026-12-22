@@ -17,6 +17,14 @@ export function Replay({ d, t }: { d: Drill; t: T }) {
     [running, run] = useState(false),
     [speed, rate] = useState(1);
   const { seconds, illustration } = useMemo(() => playback(d), [d]);
+  const [follow, track] = useState(true);
+  const [eye, watch] = useState("");
+  const players = d.frames[0].filter(
+    (p) =>
+      (p.type === "blue" || p.type === "red") &&
+      d.frames.every((f) => f.some((q) => q.id === p.id && q.type === p.type)),
+  );
+  const active = players.some((p) => p.id === eye) ? eye : "";
   const start = useRef([0, 0, 0, 0]);
   useEffect(() => {
     const el = canvas.current!;
@@ -42,10 +50,10 @@ export function Replay({ d, t }: { d: Drill; t: T }) {
   }, [d]);
   const refresh = useRef(() => {});
   refresh.current = () =>
-    view.current?.draw(progress, angle, tilt, zoom, paths);
+    view.current?.draw(progress, angle, tilt, zoom, paths, active, follow);
   useEffect(() => {
     refresh.current();
-  }, [progress, angle, tilt, zoom, paths, d]);
+  }, [progress, angle, tilt, zoom, paths, active, follow, d]);
   useEffect(() => {
     if (!running || !seconds || failed) return;
     let id = 0,
@@ -71,6 +79,47 @@ export function Replay({ d, t }: { d: Drill; t: T }) {
     );
   return (
     <section className="cinema">
+      <label>
+        {t("Камера|Camera")}
+        <select
+          aria-label="Camera"
+          value={active}
+          onChange={(e) => {
+            watch(e.target.value);
+            rotate(0);
+            elevate(45);
+            scale(1);
+          }}
+        >
+          <option value="">{t("Общий вид|Overview")}</option>
+          {players.map((p) => (
+            <option key={p.id} value={p.id}>
+              {t(p.type === "blue" ? "Синий|Blue" : "Красный|Red")} №
+              {d.frames[0].filter((q) => q.type === p.type).indexOf(p) + 1}
+            </option>
+          ))}
+        </select>
+      </label>
+      {active && (
+        <small>
+          {t(
+            "Вид от первого лица. Ведите по полю, чтобы осмотреться.|Player view. Drag to look around.",
+          )}
+        </small>
+      )}
+      {active &&
+        d.frames.some(
+          (f) => f.filter((p) => p.type === "ball").length === 1,
+        ) && (
+          <label>
+            <input
+              type="checkbox"
+              checked={follow}
+              onChange={(e) => track(e.target.checked)}
+            />
+            {t("Следить за мячом|Track ball")}
+          </label>
+        )}
       <canvas
         ref={canvas}
         aria-label="3D"
@@ -95,6 +144,7 @@ export function Replay({ d, t }: { d: Drill; t: T }) {
             type="button"
             key={i}
             onClick={() => {
+              watch("");
               rotate(a);
               elevate(b);
               scale(1);
@@ -172,6 +222,7 @@ export function Replay({ d, t }: { d: Drill; t: T }) {
         <div className="tools">
           {d.frames.map((_, i) => (
             <button
+              type="button"
               key={i}
               aria-label={t("Кадр|Frame") + " " + (i + 1)}
               className={
@@ -189,7 +240,10 @@ export function Replay({ d, t }: { d: Drill; t: T }) {
           ))}
         </div>
       )}
-      <Video {...{ d, t, speed }} camera={{ angle, tilt, zoom, paths }} />{" "}
+      <Video
+        {...{ d, t, speed }}
+        camera={{ angle, tilt, zoom, paths, eye: active, follow }}
+      />{" "}
       <small>
         {t(
           !seconds

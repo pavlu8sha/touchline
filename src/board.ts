@@ -2,6 +2,7 @@ import { type Piece, uid } from "./data.ts";
 export function mirror(frame: Piece[], horizontal: boolean): Piece[] {
   return frame.map((p) => ({
     ...p,
+    ...(p.motion ? { motion: { ...p.motion, curve: -p.motion.curve } } : {}),
     x: horizontal ? 300 - p.x : p.x,
     y: horizontal ? p.y : 150 - p.y,
     x2: p.x2 === undefined ? undefined : horizontal ? 300 - p.x2 : p.x2,

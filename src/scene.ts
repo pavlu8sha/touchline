@@ -1,3 +1,4 @@
+import { trainingBase, turfMaps } from "./trainingBase";
 import { woodland } from "./surfaces";
 import { rondo } from "./rondo";
 import { athlete, rig } from "./athlete";
@@ -68,8 +69,9 @@ function turf(d: Drill) {
           0,
           1 - Math.hypot((Math.min(x, 2048 - x) - 85) / 140, (y - 512) / 125),
         );
-        pixels.data[i] += grain * 0.87 + wear * 46;
-        pixels.data[i + 1] += grain + wear * 9;
+        const patch = Math.sin(x*.017+Math.sin(y*.03))*Math.cos(y*.027+x*.008);
+        pixels.data[i] += patch*6 + grain * 0.87 + wear * 46;
+        pixels.data[i + 1] += patch*4 + grain + wear * 9;
         pixels.data[i + 2] += grain * 0.53 - wear * 12;
       }
     }
@@ -156,10 +158,10 @@ export function scene(canvas: HTMLCanvasElement, d: Drill, output = false) {
   );
   const fog = new T.Fog(SKY, 10, 100);
   world.fog = fog;
-  world.add(new T.HemisphereLight(0xe6f0ff, 0xc3b09a, 1.45));
-  const sun = new T.DirectionalLight(0xffe7c4, 2.65),
+  world.add(new T.HemisphereLight(0xddeeff, 0xb8b791, 1.64));
+  const sun = new T.DirectionalLight(0xffedcf, 2.85),
     cover = Math.hypot(wide, deep) / 2 + 2;
-  sun.position.set(-1.9 * cover, cover * 1.65, 0.85 * cover);
+  sun.position.set(-1.9 * cover, cover * 1.48, 0.85 * cover);
   sun.castShadow = true;
   sun.shadow.mapSize.set(2048, 2048);
   sun.shadow.bias = -0.0006;
@@ -173,7 +175,7 @@ export function scene(canvas: HTMLCanvasElement, d: Drill, output = false) {
     far: cover * 5,
   });
   world.add(sun);
-  const rim = new T.DirectionalLight(0xd1ecff, 0.72);
+  const rim = new T.DirectionalLight(0xd1ecff, 0.47);
   rim.position.set(2, 1, -3);
   world.add(rim);
 
@@ -248,9 +250,12 @@ export function scene(canvas: HTMLCanvasElement, d: Drill, output = false) {
   world.add(meadow);
   const grass = keep(turf(d));
   grass.anisotropy = renderer.capabilities.getMaxAnisotropy();
+  const maps=turfMaps(wide,deep);
+  keep(maps.normalMap);
+  keep(maps.roughnessMap);
   const pitch = new T.Mesh(
     flat,
-    keep(new T.MeshLambertMaterial({ map: grass })),
+    keep(new T.MeshStandardMaterial({map:grass,...maps,normalScale:new T.Vector2(.48,.48)})),
   );
   pitch.scale.set(wide, 1, deep);
   pitch.receiveShadow = true;
@@ -321,6 +326,8 @@ export function scene(canvas: HTMLCanvasElement, d: Drill, output = false) {
     sections.add(section);
   }
   boards.add(sections);
+  const base=keep(trainingBase(wide,deep));
+  boards.add(base.root);
   world.add(boards);
   const foliage=keep(paint(512,512,woodland));
   const crown = keep(new T.PlaneGeometry(1,1)),
@@ -1216,6 +1223,7 @@ export function scene(canvas: HTMLCanvasElement, d: Drill, output = false) {
     }
     boards.visible = !!look.shot;
     const gliding = shoot(progress, look, dt);
+    base.update(camera.position);
     for (const l of labels) {
       l.visible = look.badges !== false && !look.eyes;
       /* Big enough from the stand, modest in a close-up. */

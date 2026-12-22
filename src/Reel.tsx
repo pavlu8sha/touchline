@@ -18,6 +18,8 @@ import { distance, fit, ready } from "./calibration";
 import { clock, sorted, type Mark } from "./review";
 import { Drawing } from "./Sketch";
 import { width as unit } from "./sketch";
+import { paintTracks } from "./Tracking";
+import type { Track } from "./track";
 import { captioned, kindName, length, segments } from "./tally";
 
 const W = 1280,
@@ -30,11 +32,13 @@ const W = 1280,
 export function Reel({
   file,
   marks,
+  tracks = [],
   name,
   t,
 }: {
   file?: File;
   marks: Mark[];
+  tracks?: Track[];
   name: string;
   t: T;
 }) {
@@ -174,6 +178,7 @@ export function Reel({
             for (let n = 0; n < hold * fps; n++) await push();
           }
           if (frame) c.drawImage(frame.canvas, 0, 0);
+          paintTracks(c, tracks, at, high);
           caption(at);
           await push();
         }

@@ -1704,3 +1704,48 @@ dialog:has(.cinema):not(.edit) {
   box-shadow: 0 0 2px black;
   inset-block: -4px;
 }
+.trackBar p {
+  margin: 0;
+  font-weight: 700;
+}
+.trackBar .now {
+  min-width: 48px;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+.trackBar label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+}
+.trackList {
+  display: grid;
+  gap: 8px;
+}
+.trackList article {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+  margin: 0;
+  padding: 10px 12px;
+}
+.trackList article > span {
+  flex: 1 1 240px;
+  overflow-wrap: anywhere;
+}
+.trackList article select {
+  width: auto;
+  max-width: 200px;
+}
+.trackList .at i {
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  border: 2px solid #102922;
+}
+.lookTools input {
+  flex: 1;
+  min-width: 140px;
+}

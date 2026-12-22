@@ -8,6 +8,9 @@ export function mirror(frame: Piece[], horizontal: boolean): Piece[] {
     x2: p.x2 === undefined ? undefined : horizontal ? 300 - p.x2 : p.x2,
     y2: p.y2 === undefined ? undefined : horizontal ? p.y2 : 150 - p.y2,
     bend: p.bend === undefined ? undefined : -p.bend,
+    ...(p.look === undefined
+      ? {}
+      : { look: ((horizontal ? 180 : 360) - p.look + 360) % 360 }),
   }));
 }
 export function formation(lines: string, side: "blue" | "red"): Piece[] {

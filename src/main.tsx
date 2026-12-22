@@ -1,3 +1,4 @@
+import { kids } from "./kids";
 import { ask } from "./ask";
 import type { RecordIndex } from "./method";
 import { fieldwork } from "./fieldwork";
@@ -496,15 +497,17 @@ function App() {
       (!mode ||
         (mode === 1
           ? data.own.some((o) => o.id === d.id)
-          : mode === 3
-            ? methods.some((m) => m.id === d.id) &&
-              (path < 0 || pathways[path].keys.includes(d.id.slice(7)))
-            : mode === 4
-              ? d.id.startsWith("academy-v1-") &&
-                (variant === -1 || d.id.endsWith("-" + variant))
-              : mode === 5
-                ? fieldwork.some((x) => x.id === d.id)
-                : data.favorites.includes(d.id))) &&
+          : mode === 5
+            ? kids.some((m) => m.id === d.id)
+            : mode === 3
+              ? methods.some((m) => m.id === d.id) &&
+                (path < 0 || pathways[path].keys.includes(d.id.slice(7)))
+              : mode === 4
+                ? d.id.startsWith("academy-v1-") &&
+                  (variant === -1 || d.id.endsWith("-" + variant))
+                : mode === 6
+                  ? fieldwork.some((x) => x.id === d.id)
+                  : data.favorites.includes(d.id))) &&
       (!topic || d.topic === topic) &&
       (!fits || !warning(d, p)) &&
       (!level || d.level === level) &&
@@ -627,6 +630,7 @@ function App() {
               "Избранное|Favorites",
               "Практикум|Practice lab",
               "Академия|Academy",
+              "Малыши U5–U7|U5–U7",
               "Из конспектов|From sessions",
             ].map((s, i) => (
               <button
@@ -677,7 +681,7 @@ function App() {
             )}
           </p>
         )}
-        {mode === 5 && (
+        {mode === 6 && (
           <p>
             {t(
               "Адаптации по мотивам занятий. Откройте карточку для показа в 2D или 3D. «Мой вариант» создаст редактируемую копию.|Adapted session examples. Open a card to watch in 2D or 3D. Adapt creates an editable copy.",

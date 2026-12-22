@@ -3,6 +3,7 @@ import { ChevronLeft, ChevronRight, Pause, Play } from "lucide-react";
 import type { T } from "./Editor";
 import { ask } from "./ask";
 import { Field, Motion } from "./Field";
+import { Replay } from "./Replay";
 import {
   type Live,
   clock,
@@ -51,7 +52,8 @@ export function Session({
   discard: () => void;
   t: T;
 }) {
-  const [now, tick] = useState(Date.now);
+  const [now, tick] = useState(Date.now),
+    [spatial, deepen] = useState(false);
   const running = live.since !== null;
   useEffect(() => {
     tick(Date.now());
@@ -134,8 +136,26 @@ export function Session({
             ? t("Пауза|Paused")
             : ""}
       </p>
+      {d && (
+        <div className="switch">
+          <button
+            className={spatial ? "" : "active"}
+            onClick={() => deepen(false)}
+          >
+            2D
+          </button>
+          <button
+            className={spatial ? "active" : ""}
+            onClick={() => deepen(true)}
+          >
+            3D
+          </button>
+        </div>
+      )}
       {d &&
-        (d.frames.length > 1 && running ? (
+        (spatial ? (
+          <Replay key={live.index} d={d} t={t} lean />
+        ) : d.frames.length > 1 && running ? (
           <Motion d={d} />
         ) : (
           <Field d={d} frame={d.frames[d.cover ?? 0]} />

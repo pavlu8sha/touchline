@@ -5,6 +5,7 @@ import {
   issues,
   lastUsed,
   rescale,
+  suits,
 } from "./data.ts";
 /* "Plan in a minute": picks drills for a group, a time and a theme. */
 export type Wish = {
@@ -16,7 +17,7 @@ export type Wish = {
 };
 type Role = "warm" | "main" | "game";
 type Slot = { role?: Role; phase: string; note: string; share: number };
-const slots = (time: number): Slot[] => {
+const slots = (time: number, age: number): Slot[] => {
   const warm: Slot = {
       role: "warm",
       phase: "Разминка|Warm-up",
@@ -45,7 +46,20 @@ const slots = (time: number): Slot[] => {
       note: "Что сегодня получилось? Один вывод от игроков.|What worked today? One takeaway from players.",
       share: 2,
     };
+  const next = { ...main, phase: "Новое задание|Next game" };
   if (time < 30) return [warm, main, game];
+  /* Small children: shorter games and more breaks. */
+  if (age < 8 && time >= 40)
+    return [
+      { ...warm, share: 7 },
+      { ...main, share: 9 },
+      rest,
+      { ...next, share: 9 },
+      ...(time >= 55 ? [rest, { ...next, share: 9 }] : []),
+      rest,
+      { ...game, share: 12 },
+      end,
+    ];
   if (time < 55) return [warm, main, rest, game, end];
   return [
     warm,
@@ -82,7 +96,7 @@ export function options(
   log: Plan[],
   used = new Set<string>(),
 ): Drill[] {
-  const young = list.filter((d) => d.age <= w.age && !used.has(family(d)));
+  const young = list.filter((d) => suits(d, w.age) && !used.has(family(d)));
   let fits = young.filter((d) =>
     role === "main"
       ? d.topic === w.topic
@@ -112,7 +126,7 @@ export function compose(
   names: string[],
   random: () => number = Math.random,
 ): Draft {
-  const parts = slots(w.time);
+  const parts = slots(w.time, w.age);
   const mins = rescale(
     parts.map((s) => s.share),
     w.time,

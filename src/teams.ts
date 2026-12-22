@@ -5,6 +5,7 @@ import {
   type Plan,
   type Team,
   issues,
+  suits,
   today,
   uid,
 } from "./data.ts";
@@ -95,7 +96,7 @@ export function better(d: Drill, p: Plan, list: Drill[], limit = 2) {
     .filter(
       (a) =>
         a.topic === d.topic &&
-        a.age <= p.age &&
+        suits(a, p.age) &&
         a.size <= p.players &&
         p.players % a.size < now &&
         !used.has(family(a)),

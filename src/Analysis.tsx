@@ -19,6 +19,7 @@ import {
   sorted,
   still,
   tags,
+  type Mark,
   youtube,
   type Review,
 } from "./review";
@@ -28,6 +29,10 @@ import { reached } from "./sketch";
 import { useSketch, type Media } from "./Sketch";
 import { distance, toDrill } from "./calibration";
 import { useMatching } from "./Calibration";
+import { addLabel, key, kindName, kinds, kindsFor, momentText } from "./tally";
+import { Tally } from "./Tally";
+import { Reel } from "./Reel";
+import { findTeam } from "./teams";
 
 type Player = {
   time: () => number;
@@ -36,6 +41,7 @@ type Player = {
   pause: () => void;
   /* The picture itself. YouTube gives none and forbids drawing over its player. */
   media?: Media;
+  file?: File;
 };
 /** Still frames stay in this browser, keyed by review id. */
 const pictures = blobs("touchline.frames", "frames");
@@ -224,6 +230,7 @@ function FileView({
   children?: ReactNode;
 }) {
   const [url, setUrl] = useState(""),
+    [file, setFile] = useState<File>(),
     [other, warn] = useState(false),
     ref = useRef<HTMLVideoElement>(null);
   useEffect(() => () => URL.revokeObjectURL(url), [url]);
@@ -233,6 +240,7 @@ function FileView({
     const loaded = () =>
       ready({
         media: v.videoWidth ? v : undefined,
+        file,
         time: () => v.currentTime,
         seek: (s) => (v.currentTime = s),
         play: () => void v.play().catch(() => {}),
@@ -276,6 +284,7 @@ function FileView({
             const f = e.target.files?.[0];
             if (!f) return;
             warn(f.name !== name || f.size !== size);
+            setFile(f);
             setUrl(URL.createObjectURL(f));
           }}
         />
@@ -309,9 +318,13 @@ export function Analysis({
     [link, setLink] = useState(""),
     [title, setTitle] = useState(""),
     [error, setError] = useState(""),
-    [tag, setTag] = useState(0),
+    [kind, setKind] = useState("t:0"),
+    [squad, setSquad] = useState(""),
+    [quick, setQuick] = useState(false),
+    [adding, add] = useState<{ name: string; tag: number }>(),
     [note, setNote] = useState(""),
-    [only, setOnly] = useState(-1),
+    [only, setOnly] = useState(""),
+    [who, setWho] = useState(""),
     [running, run] = useState(false),
     [player, setPlayer] = useState<Player | null>(null),
     [manual, setManual] = useState(""),
@@ -322,15 +335,29 @@ export function Analysis({
   const r = list.find((x) => x.id === openId);
   function setOpen(id: string) {
     choose(id);
-    setOnly(-1);
+    setOnly("");
+    setWho("");
+    setSquad("");
+    add(undefined);
     setManual("");
     setNote("");
     setDrawing("");
     setShown("");
   }
-  const marks = r
-    ? sorted(r.marks).filter((m) => only < 0 || m.tag === only)
-    : [];
+  const labels = data.labels ?? [],
+    types = kinds(labels),
+    type = types.find((k) => key(k) === kind) ?? types[0],
+    used = kindsFor(labels, r?.marks ?? []),
+    team = findTeam(data.teams ?? [], r?.team ?? ""),
+    named = (id: string) =>
+      team?.players.find((x) => x.id === id)?.name ??
+      t("Игрок не из этой группы|Player not in this team");
+  /** What the coach is looking at: one type, one player or everything. */
+  function chosen(m: Mark) {
+    return (!only || key(m) === only) && (!who || m.player === who);
+  }
+  const everything = !only && !who;
+  const marks = r ? sorted(r.marks).filter(chosen) : [];
   function save(next: Review[]) {
     return commit({ reviews: next });
   }
@@ -394,7 +421,8 @@ export function Analysis({
     const item = {
       id: uid(),
       at: Math.round(player.time() * 10) / 10,
-      tag,
+      ...type,
+      player: squad || undefined,
       note: note.trim(),
       /* One picture, so the pitch stays where it was. */
       pitch: still(r) ? r.marks.find((m) => m.pitch)?.pitch : undefined,
@@ -402,11 +430,12 @@ export function Analysis({
     player.seek(item.at);
     update({ marks: [...r.marks, item] });
     setNote("");
-    setOnly(-1);
+    setOnly("");
+    setWho("");
     setDrawing(item.id);
     setShown(item.id);
   }
-  function mark() {
+  function mark(as = type) {
     if (!r) return;
     const at = player ? player.time() : seconds(manual);
     if (at === null || at === undefined || !Number.isFinite(at)) {
@@ -417,7 +446,13 @@ export function Analysis({
     update({
       marks: [
         ...r.marks,
-        { id: uid(), at: Math.round(at * 10) / 10, tag, note: note.trim() },
+        {
+          id: uid(),
+          at: Math.round(at * 10) / 10,
+          ...as,
+          player: squad || undefined,
+          note: note.trim(),
+        },
       ],
     });
     setNote("");
@@ -537,7 +572,7 @@ export function Analysis({
   });
   const layer = current && player?.media ? board.layer : null;
   useEffect(() => {
-    const key = (e: KeyboardEvent) => {
+    const press = (e: KeyboardEvent) => {
       const el = e.target as HTMLElement;
       if (
         e.key.toLowerCase() === "m" &&
@@ -551,10 +586,26 @@ export function Analysis({
         e.preventDefault();
         if (still(r)) sketch();
         else mark();
+      } else if (
+        /^[1-9]$/.test(e.key) &&
+        !e.ctrlKey &&
+        !e.metaKey &&
+        !e.altKey &&
+        !["INPUT", "TEXTAREA", "SELECT"].includes(el.tagName) &&
+        !el.closest("dialog") &&
+        r &&
+        !still(r) &&
+        player &&
+        !drawing &&
+        types[+e.key - 1]
+      ) {
+        e.preventDefault();
+        setKind(key(types[+e.key - 1]));
+        mark(types[+e.key - 1]);
       }
     };
-    window.addEventListener("keydown", key);
-    return () => window.removeEventListener("keydown", key);
+    window.addEventListener("keydown", press);
+    return () => window.removeEventListener("keydown", press);
   });
   useEffect(() => {
     if (r) return;
@@ -705,8 +756,14 @@ export function Analysis({
           aria-label={t("Группа|Team")}
           placeholder={t("Группа|Team")}
           value={r.team}
+          list="reviewTeams"
           onChange={(e) => update({ team: e.target.value })}
         />
+        <datalist id="reviewTeams">
+          {(data.teams ?? []).map((g) => (
+            <option key={g.id} value={g.name} />
+          ))}
+        </datalist>
       </div>
       {r.source.kind === "youtube" ? (
         <YouTubeView
@@ -731,21 +788,170 @@ export function Analysis({
           )}
         </small>
       )}
+      {!still(r) && !drawing && (
+        <div className="tools kickoff">
+          {(["first", "second"] as const).map((half, i) => {
+            const at = r.kickoff?.[half],
+              label = i ? t("2-й тайм|2nd half") : t("1-й тайм|1st half");
+            return (
+              <button
+                key={half}
+                type="button"
+                className={at === undefined ? "" : "set"}
+                disabled={!player && at === undefined}
+                title={
+                  at === undefined
+                    ? t("Отметить начало здесь|Mark the start here")
+                    : t("Сбросить начало|Clear the start")
+                }
+                onClick={() => {
+                  const kickoff = {
+                    ...r.kickoff,
+                    [half]:
+                      at === undefined ? Math.round(player!.time()) : undefined,
+                  };
+                  update({
+                    kickoff:
+                      kickoff.first === undefined &&
+                      kickoff.second === undefined
+                        ? undefined
+                        : kickoff,
+                  });
+                }}
+              >
+                {at === undefined
+                  ? t("Начался|Start") + " " + label
+                  : label + " · " + clock(at) + " ×"}
+              </button>
+            );
+          })}
+        </div>
+      )}
       {board.bar}
       {aiming && player?.media && pitch.panel}
       <div className="markBar" hidden={!!drawing}>
         <div className="tools">
-          {tags.map((s, i) => (
+          {types.map((k, i) => (
             <button
-              key={s}
+              key={key(k)}
               type="button"
-              className={tag === i ? "chip selected" : "chip"}
-              onClick={() => setTag(i)}
+              className={key(type) === key(k) ? "chip selected" : "chip"}
+              aria-pressed={key(type) === key(k)}
+              onClick={() => {
+                setKind(key(k));
+                if (quick && !still(r)) mark(k);
+              }}
             >
-              {t(s)}
+              {kindName(k, t)}
+              {player && !still(r) && i < 9 && (
+                <kbd aria-hidden="true">{i + 1}</kbd>
+              )}
             </button>
           ))}
+          <button
+            type="button"
+            className="chip"
+            aria-expanded={!!adding}
+            onClick={() =>
+              add(adding ? undefined : { name: "", tag: type.tag })
+            }
+          >
+            <Plus />
+            {t("Свои типы|Own types")}
+          </button>
         </div>
+        {adding && (
+          <form
+            className="ownTypes"
+            onSubmit={(e) => {
+              e.preventDefault();
+              const next = addLabel(labels, adding.name, adding.tag);
+              if (!next)
+                return setError(
+                  t(
+                    "Введите новое название, такого типа ещё не должно быть. Всего до 24.|Enter a new name that is not used yet. Up to 24 in total.",
+                  ),
+                );
+              setError("");
+              if (commit({ labels: next })) {
+                setKind(key({ tag: adding.tag, label: next.at(-1)!.name }));
+                add({ ...adding, name: "" });
+              }
+            }}
+          >
+            <div className="tools">
+              <input
+                aria-label={t("Название типа|Type name")}
+                placeholder={t("Например, перехват|E.g. interception")}
+                maxLength={30}
+                value={adding.name}
+                onChange={(e) => add({ ...adding, name: e.target.value })}
+              />
+              <select
+                aria-label={t("Категория|Category")}
+                value={adding.tag}
+                onChange={(e) => add({ ...adding, tag: +e.target.value })}
+              >
+                {tags.map((s, i) => (
+                  <option key={s} value={i}>
+                    {t(s)}
+                  </option>
+                ))}
+              </select>
+              <button className="dark" disabled={!adding.name.trim()}>
+                {t("Добавить тип|Add type")}
+              </button>
+            </div>
+            <div className="tools">
+              {labels.map((l) => (
+                <button
+                  key={l.name}
+                  type="button"
+                  aria-label={t("Убрать тип|Remove type") + " " + l.name}
+                  onClick={() =>
+                    commit({ labels: labels.filter((x) => x !== l) })
+                  }
+                >
+                  {l.name}
+                  <Trash2 />
+                </button>
+              ))}
+            </div>
+            <small>
+              {t(
+                "Типы общие для всех разборов. Если убрать тип, старые метки его сохранят.|Types are shared by all reviews. Older marks keep a removed type.",
+              )}
+            </small>
+          </form>
+        )}
+        {(!still(r) || !!team?.players.length) && (
+          <div className="tools">
+            {!still(r) && (
+              <label className="oneTap">
+                <input
+                  type="checkbox"
+                  checked={quick}
+                  onChange={(e) => setQuick(e.target.checked)}
+                />
+                {t("Метить одним касанием|Mark with one tap")}
+              </label>
+            )}
+            {!!team?.players.length && (
+              <select
+                aria-label={t("Игрок для новых меток|Player for new marks")}
+                value={squad}
+                onChange={(e) => setSquad(e.target.value)}
+              >
+                <option value="">{t("Без игрока|No player")}</option>
+                {team.players.map((x) => (
+                  <option key={x.id} value={x.id}>
+                    {x.name}
+                  </option>
+                ))}
+              </select>
+            )}
+          </div>
+        )}
         <div className="pair">
           {!player && !still(r) && (
             <input
@@ -770,7 +976,7 @@ export function Analysis({
             }}
           />
           {!still(r) && (
-            <button className="lime" onClick={mark}>
+            <button className="lime" onClick={() => mark()}>
               <Plus />
               {t("Метка|Mark")}
               {player && <kbd aria-hidden="true">M</kbd>}
@@ -793,15 +999,32 @@ export function Analysis({
         <select
           aria-label={t("Фильтр меток|Mark filter")}
           value={only}
-          onChange={(e) => setOnly(+e.target.value)}
+          onChange={(e) => setOnly(e.target.value)}
         >
-          <option value={-1}>{t("Все метки|All marks")}</option>
-          {tags.map((s, i) => (
-            <option key={s} value={i}>
-              {t(s)}
+          <option value="">{t("Все метки|All marks")}</option>
+          {used.map((k) => (
+            <option key={key(k)} value={key(k)}>
+              {kindName(k, t)}
             </option>
           ))}
         </select>
+        {(!!team?.players.length || !!who) && (
+          <select
+            aria-label={t("Фильтр по игроку|Player filter")}
+            value={who}
+            onChange={(e) => setWho(e.target.value)}
+          >
+            <option value="">{t("Все игроки|All players")}</option>
+            {who && !team?.players.some((x) => x.id === who) && (
+              <option value={who}>{named(who)}</option>
+            )}
+            {team?.players.map((x) => (
+              <option key={x.id} value={x.id}>
+                {x.name}
+              </option>
+            ))}
+          </select>
+        )}
         {!still(r) && (
           <button
             disabled={!player || !marks.length}
@@ -813,6 +1036,9 @@ export function Analysis({
             {running ? <Square /> : <Play />}
             {running ? t("Стоп|Stop") : t("Эпизоды подряд|Play episodes")}
           </button>
+        )}
+        {r.source.kind === "file" && !still(r) && (
+          <Reel file={player?.file} marks={marks} name={r.title} t={t} />
         )}
         <small>
           {marks.length} / {r.marks.length}
@@ -832,24 +1058,54 @@ export function Analysis({
               }}
             >
               {still(r) ? i + 1 : clock(m.at)}
+              {!still(r) && !!momentText(r, m.at, t) && (
+                <small>{momentText(r, m.at, t)}</small>
+              )}
             </button>
             <select
               aria-label={t("Тип|Type")}
-              value={m.tag}
-              onChange={(e) =>
+              value={key(m)}
+              onChange={(e) => {
+                const k = used.find((x) => key(x) === e.target.value)!;
                 update({
                   marks: r.marks.map((x) =>
-                    x.id === m.id ? { ...x, tag: +e.target.value } : x,
+                    x.id === m.id ? { ...x, tag: k.tag, label: k.label } : x,
                   ),
-                })
-              }
+                });
+              }}
             >
-              {tags.map((s, i) => (
-                <option key={s} value={i}>
-                  {t(s)}
+              {used.map((k) => (
+                <option key={key(k)} value={key(k)}>
+                  {kindName(k, t)}
                 </option>
               ))}
             </select>
+            {(!!team?.players.length || !!m.player) && (
+              <select
+                className="whose"
+                aria-label={t("Игрок|Player")}
+                value={m.player ?? ""}
+                onChange={(e) =>
+                  update({
+                    marks: r.marks.map((x) =>
+                      x.id === m.id
+                        ? { ...x, player: e.target.value || undefined }
+                        : x,
+                    ),
+                  })
+                }
+              >
+                <option value="">{t("Без игрока|No player")}</option>
+                {m.player && !team?.players.some((x) => x.id === m.player) && (
+                  <option value={m.player}>{named(m.player)}</option>
+                )}
+                {team?.players.map((x) => (
+                  <option key={x.id} value={x.id}>
+                    {x.name}
+                  </option>
+                ))}
+              </select>
+            )}
             <input
               aria-label={t("Заметка|Note")}
               value={m.note}
@@ -894,6 +1150,18 @@ export function Analysis({
               )}
         </p>
       )}
+      {!!r.marks.length && (
+        <Tally
+          r={r}
+          marks={r.marks}
+          player={named}
+          pick={(type, id) => {
+            setOnly(type);
+            setWho(id);
+          }}
+          t={t}
+        />
+      )}
       <label>
         {t("Выводы и задачи на тренировку|Conclusions and training focus")}
         <textarea
@@ -909,7 +1177,7 @@ export function Analysis({
             toPlan({
               min: 10,
               phase: t("Разбор видео|Video review") + " · " + r.title,
-              note: digest(r, t, only < 0 ? undefined : only),
+              note: digest(r, t, everything ? undefined : chosen),
             })
           }
         >
@@ -921,7 +1189,7 @@ export function Analysis({
           onClick={() =>
             navigator.clipboard
               ?.writeText(
-                r.title + "\n" + digest(r, t, only < 0 ? undefined : only),
+                r.title + "\n" + digest(r, t, everything ? undefined : chosen),
               )
               .catch(() => {})
           }

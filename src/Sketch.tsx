@@ -192,6 +192,60 @@ function Label({
   );
 }
 
+/** All shapes of a frame; the same picture on screen, in PNG and in MP4. */
+export function Drawing({
+  shapes,
+  height,
+  mask,
+  metres,
+  chosen,
+}: {
+  shapes: Shape[];
+  height: number;
+  mask: string;
+  metres?: (a: Point, b: Point) => string;
+  chosen?: string;
+}) {
+  const spots = shapes.filter((s) => s.kind === "spot");
+  return (
+    <>
+      {!!spots.length && (
+        <>
+          <mask id={mask}>
+            <rect width={width} height={height} fill="white" />
+            {spots.map((s) => {
+              const r = radius(s, height);
+              return (
+                <ellipse
+                  key={s.id}
+                  cx={s.points[0][0] * width}
+                  cy={s.points[0][1] * height - r * 0.7}
+                  rx={r * 1.1}
+                  ry={r * 1.4}
+                  fill="black"
+                />
+              );
+            })}
+          </mask>
+          <rect
+            width={width}
+            height={height}
+            fill="#000"
+            opacity=".5"
+            mask={`url(#${mask})`}
+            pointerEvents="none"
+          />
+        </>
+      )}
+      {shapes.map((s) => (
+        <g key={s.id} data-shape={s.id} opacity={s.id === chosen ? 0.75 : 1}>
+          <Figure s={s} height={height} metres={metres} />
+        </g>
+      ))}
+    </>
+  );
+}
+
 /** Frame and drawing in one PNG, at the frame's own size. */
 async function picture(media: Media, svg: SVGSVGElement) {
   if (media instanceof HTMLVideoElement && media.seeking)
@@ -432,7 +486,6 @@ export function useSketch({
   const visible = draft
       ? [...shapes.filter((s) => s.id !== draft.id), draft]
       : shapes,
-    spots = visible.filter((s) => s.kind === "spot"),
     hint =
       tool === "move"
         ? "Нажмите на фигуру и перетащите её|Press a shape and drag it"
@@ -461,33 +514,6 @@ export function useSketch({
         if (!path) setDraft(undefined);
       }}
     >
-      {!!spots.length && (
-        <>
-          <mask id={mask}>
-            <rect width={width} height={height} fill="white" />
-            {spots.map((s) => {
-              const r = radius(s, height);
-              return (
-                <ellipse
-                  key={s.id}
-                  cx={s.points[0][0] * width}
-                  cy={s.points[0][1] * height - r * 0.7}
-                  rx={r * 1.1}
-                  ry={r * 1.4}
-                  fill="black"
-                />
-              );
-            })}
-          </mask>
-          <rect
-            width={width}
-            height={height}
-            fill="#000"
-            opacity=".5"
-            mask={`url(#${mask})`}
-          />
-        </>
-      )}
       {/* Wide grips lie under the figures, so an exact hit always wins. */}
       {tool === "move" &&
         editing &&
@@ -508,11 +534,13 @@ export function useSketch({
             pointerEvents="stroke"
           />
         ))}
-      {visible.map((s) => (
-        <g key={s.id} data-shape={s.id} opacity={s.id === chosen ? 0.75 : 1}>
-          <Figure s={s} height={height} metres={metres} />
-        </g>
-      ))}
+      <Drawing
+        shapes={visible}
+        height={height}
+        mask={mask}
+        metres={metres}
+        chosen={chosen}
+      />
       {aim?.pins.map((q) => (
         <g
           key={q.label}

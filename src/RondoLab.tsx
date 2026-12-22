@@ -1,0 +1,71 @@
+import { useEffect, useState } from "react";
+import { loadAthlete } from "./athlete";
+import { Replay } from "./Replay";
+import { rondo } from "./rondo";
+import type { T } from "./Editor";
+const classic = { ...rondo, id: "rondo-classic" };
+export function RondoLab({ t, back }: { t: T; back: () => void }) {
+  const [status, set] = useState("loading"),
+    [trial, retry] = useState(0),
+    [rig, choose] = useState(true);
+  useEffect(() => {
+    let live = true;
+    loadAthlete().then(
+      () => live && set("ready"),
+      () => live && set("error"),
+    );
+    return () => {
+      live = false;
+    };
+  }, [trial]);
+  return (
+    <section className="row rondoLab">
+      <div className="tools">
+        <button onClick={back}>← {t("Упражнения|Drills")}</button>
+        <strong>{t(rondo.name)}</strong>
+      </div>
+      <p>{t(rondo.cue)}</p>
+      <div className="tools">
+        {[true, false].map((v) => (
+          <button
+            key={String(v)}
+            aria-pressed={rig === v}
+            className={rig === v ? "lime" : ""}
+            onClick={() => choose(v)}
+          >
+            {t(
+              v
+                ? "Скелетная модель|Skeletal model"
+                : "Прежняя модель|Classic model",
+            )}
+          </button>
+        ))}
+      </div>
+      {rig && status !== "ready" ? (
+        <p role="status">
+          {status === "loading" ? (
+            t("Загружаем модель…|Loading model…")
+          ) : (
+            <button
+              onClick={() => {
+                set("loading");
+                retry((v) => v + 1);
+              }}
+            >
+              {t(
+                "Не удалось загрузить модель. Повторить|Model unavailable. Retry",
+              )}
+            </button>
+          )}
+        </p>
+      ) : (
+        <Replay d={rig ? rondo : classic} t={t} />
+      )}
+      <small>
+        {t(
+          "Для сравнения поставьте видео на паузу и переключите модель. Пятый пас возвращает мяч первому игроку.|Pause and switch models to compare. The fifth pass returns the ball to the first player.",
+        )}
+      </small>
+    </section>
+  );
+}

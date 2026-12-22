@@ -1,3 +1,5 @@
+import { rondo } from "./rondo";
+import { athlete } from "./athlete";
 import { framing, type Shot } from "./camera";
 import { simulate } from "./duel";
 import * as T from "three";
@@ -340,6 +342,34 @@ export function scene(canvas: HTMLCanvasElement, d: Drill, output = false) {
     show(p: Piece, progress: number, look: Look): void;
   };
   const labels: T.Sprite[] = [];
+  function addNumber(g: T.Object3D, n: number, red: boolean) {
+    const badge = new T.Sprite(
+      keep(
+        new T.SpriteMaterial({
+          fog: false,
+          map: keep(
+            paint(128, 128, (c) => {
+              c.fillStyle = red ? "#f46441" : "#143457";
+              c.strokeStyle = "white";
+              c.lineWidth = 9;
+              c.beginPath();
+              c.arc(64, 64, 56, 0, 7);
+              c.fill();
+              c.stroke();
+              c.fillStyle = "white";
+              c.font = "800 70px Manrope, sans-serif";
+              c.textAlign = "center";
+              c.fillText(String(n), 64, 89);
+            }),
+          ),
+        }),
+      ),
+    );
+    const dot = Math.max(0.46, (span * 0.04) / size);
+    badge.userData.size = dot;
+    g.add(badge);
+    labels.push(badge);
+  }
   function player(p: Piece): Actor {
     const key = keyOf(p),
       n = numbers.get(key) ?? 1,
@@ -496,32 +526,7 @@ export function scene(canvas: HTMLCanvasElement, d: Drill, output = false) {
         elbow.rotation.x += (-2 * angle - elbow.rotation.x) * blend;
       }
     }
-    const badge = new T.Sprite(
-      keep(
-        new T.SpriteMaterial({
-          fog: false,
-          map: keep(
-            paint(128, 128, (c) => {
-              c.fillStyle = red ? "#f46441" : "#143457";
-              c.strokeStyle = "white";
-              c.lineWidth = 9;
-              c.beginPath();
-              c.arc(64, 64, 56, 0, 7);
-              c.fill();
-              c.stroke();
-              c.fillStyle = "white";
-              c.font = "800 70px Manrope, sans-serif";
-              c.textAlign = "center";
-              c.fillText(String(n), 64, 89);
-            }),
-          ),
-        }),
-      ),
-    );
-    const dot = Math.max(0.46, (span * 0.04) / size);
-    badge.userData.size = dot;
-    g.add(badge);
-    labels.push(badge);
+    addNumber(g, n, red);
     return {
       g,
       show(_, progress, look) {
@@ -917,6 +922,30 @@ export function scene(canvas: HTMLCanvasElement, d: Drill, output = false) {
     };
   }
   function model(p: Piece): Actor {
+    if (d === rondo && (p.type === "blue" || p.type === "red")) {
+      const key = keyOf(p);
+      const rig = athlete(
+        p.type === "red",
+        numbers.get(key) ?? 1,
+        moves.seconds,
+        (t) => moves.pose(key, t / moves.seconds)!,
+        (t) => {
+          const ball = moves
+            .at(t / moves.seconds)
+            .find((q) => q.type === "ball")!;
+          return { x: x(ball.x), z: z(ball.y) };
+        },
+      );
+      addNumber(rig.g, numbers.get(key) ?? 1, p.type === "red");
+      trash.add(rig);
+      return {
+        g: rig.g,
+        show(_, progress, look) {
+          rig.g.visible = look.eyes !== key;
+          rig.pose(progress * moves.seconds);
+        },
+      };
+    }
     if (p.type === "blue" || p.type === "red") return player(p);
     if (p.type === "ball") return football(p);
     if (p.type === "goal") return goal(p);

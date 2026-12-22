@@ -29,7 +29,11 @@ export function Replay({
     view = useRef<ReturnType<typeof scene> | null>(null);
   const { seconds, illustration } = useMemo(() => playback(d), [d]);
   const [failed, fail] = useState(false),
-    [look, aim] = useState(stand),
+    [look, aim] = useState<Look>(() =>
+      d.id === "rondo-3v1"
+        ? { ...stand, angle: 12, tilt: 20, zoom: 1.36, badges: false }
+        : stand,
+    ),
     [full, expand] = useState(false),
     [speed, rate] = useState(1),
     [running, run] = useState(

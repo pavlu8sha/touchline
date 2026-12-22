@@ -1,0 +1,47 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
+import { SkinnedMesh } from "three";
+import { rondo } from "../src/rondo.ts";
+import { readDrill } from "../src/data.ts";
+import { choreography } from "../src/motion.ts";
+
+test("rondo: five passes under pressure, without playing through the defender", () => {
+  const moves = choreography(readDrill(rondo));
+  assert.equal(moves.seconds, 6);
+  const receivers = [1, 2, 0, 1, 0];
+  let from = 0;
+  receivers.forEach((to, i) => {
+    assert.equal(moves.pose("blue" + from, (i + 0.5) / 6)?.kick, 0);
+    assert.equal(moves.pose("blue" + to, (i + 1) / 6)?.receive, 0);
+    from = to;
+  });
+  const trail = moves.trail("ballball")!;
+  assert.ok(trail.length >= 180);
+  trail.forEach((b, i) => {
+    const defender = moves.pose("red3", i / (trail.length - 1))!;
+    assert.ok(Math.hypot(b.x - defender.x, b.z - defender.z) > 0.75);
+  });
+});
+test("embedded GLB contains a complete weighted skeleton, with no external textures", async () => {
+  const bytes = readFileSync(new URL("../src/athlete.glb", import.meta.url));
+  const gltf = await new GLTFLoader().parseAsync(
+    Uint8Array.from(bytes).buffer,
+    "",
+  );
+  const mesh = gltf.scene.getObjectByName("Athlete");
+  assert.ok(mesh instanceof SkinnedMesh);
+  assert.equal(mesh.skeleton.bones.length, 17);
+  const { skinWeight: w, skinIndex: j } = mesh.geometry.attributes;
+  let blended = 0;
+  for (let i = 0; i < w.count; i++) {
+    assert.ok(Math.abs(w.getX(i) + w.getY(i) - 1) < 1e-6);
+    assert.ok(j.getX(i) < 17 && j.getY(i) < 17);
+    if (w.getX(i) > 0 && w.getY(i) > 0) blended++;
+  }
+  assert.ok(blended > 100);
+  for (const part of ["Hip", "Knee", "Ankle", "Shoulder", "Elbow", "Wrist"])
+    for (const side of ["L", "R"])
+      assert.ok(mesh.skeleton.getBoneByName(part + side));
+});

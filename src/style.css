@@ -1327,14 +1327,22 @@ dialog:has(.cinema):not(.edit) {
   gap: 6px;
 }
 .analysis .marks li {
-  display: grid;
-  grid-template-columns: 72px 140px minmax(0, 1fr);
-  grid-auto-columns: auto;
-  grid-auto-flow: column;
+  display: flex;
   gap: 6px;
   align-items: center;
 }
+.analysis .marks li > * {
+  flex: none;
+}
+.analysis .marks li > input {
+  flex: 1;
+  width: 0;
+}
+.analysis .marks li > select {
+  width: 140px;
+}
 .analysis .marks .at {
+  width: 72px;
   font-variant-numeric: tabular-nums;
   font-weight: 700;
 }
@@ -1384,6 +1392,76 @@ dialog:has(.cinema):not(.edit) {
   flex: 1;
   min-width: 180px;
   width: auto;
+}
+.analysis .marks .at {
+  display: grid;
+  gap: 0;
+}
+.analysis .marks .at small {
+  font-size: 10px;
+  font-weight: 700;
+  color: var(--muted);
+}
+.kickoff .set {
+  background: #eaf6d3;
+}
+.oneTap {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+}
+.oneTap input {
+  width: 18px;
+  height: 18px;
+}
+.ownTypes {
+  display: grid;
+  gap: 8px;
+  padding: 12px;
+  border: 1px solid var(--edge);
+  border-radius: 14px;
+}
+.ownTypes input {
+  flex: 1;
+  min-width: 160px;
+  width: auto;
+}
+.tally {
+  border: 1px solid var(--edge);
+  border-radius: 14px;
+  padding: 12px;
+}
+.tally > * + * {
+  margin-top: 10px;
+}
+.tally summary {
+  font-weight: 700;
+}
+.tally table {
+  width: 100%;
+  border-collapse: collapse;
+  font-variant-numeric: tabular-nums;
+}
+.tally th,
+.tally td {
+  padding: 6px 4px;
+  border-bottom: 1px solid var(--edge);
+  text-align: right;
+  font-size: 13px;
+}
+.tally th:first-child {
+  text-align: left;
+}
+.tally tbody th button {
+  border: 0;
+  background: none;
+  padding: 4px 0;
+  text-align: left;
+  text-decoration: underline;
+}
+.tally > small {
+  display: block;
 }
 .matching {
   display: grid;
@@ -1449,10 +1527,25 @@ dialog:has(.cinema):not(.edit) {
 }
 @media (max-width: 640px) {
   .analysis .marks li {
+    display: grid;
     grid-template-columns: 64px minmax(0, 1fr);
+    grid-auto-columns: auto;
+    grid-auto-flow: column;
+  }
+  .analysis .marks li > input,
+  .analysis .marks li > select,
+  .analysis .marks li > .at {
+    width: 100%;
+  }
+  .analysis .marks .whose {
+    grid-row: 2;
+    grid-column: 1 / -1;
+  }
+  .markBar kbd {
+    display: none;
   }
   .analysis .marks li input {
-    grid-row: 2;
+    grid-row: 3;
     grid-column: 1 / -1;
   }
   .analysis .pair {

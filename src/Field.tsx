@@ -2,6 +2,14 @@ import { playback } from "./spatial";
 import { useMemo, useId, useState, useEffect } from "react";
 import { type Piece, type Drill } from "./data";
 import { guideLines } from "./guides.ts";
+/** What the player sees: 70° wide, 42 units long. */
+function cone(look: number) {
+  const at = (k: number) => {
+    const a = ((look + k) * Math.PI) / 180;
+    return (42 * Math.cos(a)).toFixed(1) + " " + (42 * Math.sin(a)).toFixed(1);
+  };
+  return `M0 0L${at(-35)}A42 42 0 0 1 ${at(35)}Z`;
+}
 export function Field({
   d,
   frame,
@@ -113,6 +121,14 @@ export function Field({
             >
               {side && (
                 <>
+                  {o.look !== undefined && (
+                    <path
+                      className="look"
+                      d={cone(o.look)}
+                      fill="#ffffff52"
+                      stroke="none"
+                    />
+                  )}
                   <circle
                     r="9"
                     fill={type === "blue" ? "#143457" : "#f46441"}

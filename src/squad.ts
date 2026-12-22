@@ -1,4 +1,5 @@
 import * as T from "three";
+import { fabric } from "./sportswear.ts";
 /* The skinned athlete for every drill. Poses come from the scene, which turns
    the same joints on this model and on the simple one. */
 export type Limb = Record<"leg" | "knee" | "arm" | "elbow", T.Object3D> & {
@@ -25,7 +26,7 @@ export type Kit = {
   number: T.Texture;
 };
 /** Colours painted on the model by scripts/rondo.py, in the order of `Kit`. */
-const painted = [0x15458b, 0x142039, 0xb47654, 0x231a16, 0xf2f4ea, 0xf8af34];
+const painted = [0x15458b, 0x142039, 0xb47654, 0x231a16];
 const THIGH = 0.443,
   SHIN = 0.423,
   HIPS = 0.94;
@@ -81,37 +82,44 @@ export function squad(
   const trash: { dispose(): void }[] = [],
     keep = <X extends { dispose(): void }>(x: X) => (trash.push(x), x),
     shapes = new Map<string, T.BufferGeometry>(),
-    cloth = keep(
-      new T.MeshStandardMaterial({
-        vertexColors: true,
-        roughness: 0.85,
-        side: T.DoubleSide,
-      }),
-    ),
+    cloth = keep(fabric()),
     glove = keep(new T.SphereGeometry(1, 14, 10)),
     leather = keep(new T.MeshLambertMaterial({ color: 0xffffff })),
     plate = keep(new T.PlaneGeometry(0.22, 0.22)),
-    refs = painted.map((c) => new T.Color(c));
+    refs = painted.map((c) =>
+      [c >> 16, (c >> 8) & 255, c & 255].map((n) => (n / 255) ** 2.2),
+    );
   let base: T.BufferGeometry | undefined;
   function dressed(mesh: T.SkinnedMesh, kit: Kit) {
     const key = [kit.shirt, kit.shorts, kit.skin, kit.hair].join();
     const known = shapes.get(key);
     if (known) return known;
-    base ??= crowd ? keep(thin(mesh.geometry, 0.021)) : mesh.geometry;
+    if (!base) {
+      base = keep(crowd ? thin(mesh.geometry, 0.021) : mesh.geometry.clone());
+      base.computeVertexNormals();
+    }
     const g = keep(base.clone()),
       colors = g.getAttribute("color"),
+      height = g.getAttribute("position"),
+      finish = new T.BufferAttribute(new Float32Array(colors.count * 2), 2),
       own = [kit.shirt, kit.shorts, kit.skin, kit.hair].map(
         (c) => new T.Color(c),
       );
     for (let i = 0; i < colors.count; i++) {
-      const [r, green, b] = [colors.getX(i), colors.getY(i), colors.getZ(i)];
-      const off = refs.map(
-        (c) => Math.abs(c.r - r) + Math.abs(c.g - green) + Math.abs(c.b - b),
+      const k = refs.findIndex(
+        ([r, green, b]) =>
+          Math.abs(r - colors.getX(i)) +
+            Math.abs(green - colors.getY(i)) +
+            Math.abs(b - colors.getZ(i)) <
+          0.001,
       );
-      const k = off.indexOf(Math.min(...off));
-      if (own[k] && off[k] < 0.02)
-        colors.setXYZ(i, own[k].r, own[k].g, own[k].b);
+      if (own[k]) colors.setXYZ(i, own[k].r, own[k].g, own[k].b);
+      /* Boots shine, cloth does not. */
+      const rough =
+        height.getY(i) < 0.112 ? 0.34 : k === 2 ? 0.61 : k ? 0.92 : 0.82;
+      finish.setXY(i, rough, k ? 0 : 1);
     }
+    g.setAttribute("finish", finish);
     shapes.set(key, g);
     return g;
   }

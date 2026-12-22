@@ -1079,6 +1079,9 @@ dialog:has(.cinema):not(.edit) {
   min-width: 0;
   margin: 8px 0;
   overflow: hidden;
+  /* Draw as one layer. Without it Chrome leaves a dark band across the canvas
+     when it scrolls under the sticky dialog header. */
+  opacity: 0.999;
 }
 .stage3 {
   position: relative;
@@ -1138,6 +1141,41 @@ dialog:has(.cinema):not(.edit) {
 .cinema .views button[aria-pressed="true"] {
   color: #102d34;
   background: #e4f7c0;
+}
+.cinema .views {
+  align-items: center;
+}
+.cinema .views + .views {
+  margin-top: 8px;
+}
+.cinema .beats span {
+  margin-right: 4px;
+  font-size: 13px;
+  color: #cee1df;
+}
+.cinema .beats button {
+  min-width: 44px;
+  justify-content: center;
+}
+.cinema .views select {
+  width: auto;
+  height: 44px;
+  margin: 0;
+}
+.cinema .views label {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  padding: 0 14px;
+  border-radius: 12px;
+  color: white;
+  background: #23474e;
+}
+.cinema .views label input {
+  width: 18px;
+  height: 18px;
 }
 .cinema .videoExport {
   margin: 10px 10px 0;
@@ -1290,7 +1328,9 @@ dialog:has(.cinema):not(.edit) {
 }
 .analysis .marks li {
   display: grid;
-  grid-template-columns: 72px 140px minmax(0, 1fr) auto;
+  grid-template-columns: 72px 140px minmax(0, 1fr);
+  grid-auto-columns: auto;
+  grid-auto-flow: column;
   gap: 6px;
   align-items: center;
 }
@@ -1301,11 +1341,64 @@ dialog:has(.cinema):not(.edit) {
 .analysis textarea {
   min-height: 90px;
 }
+.analysis .markBar[hidden] {
+  display: none;
+}
+.stage {
+  position: relative;
+}
+.stage .screen {
+  object-fit: contain;
+}
+/* Same box and fit as the frame, so the drawing lands on the picture. */
+.sketch {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  border-radius: 14px;
+  pointer-events: none;
+}
+.sketch.editing {
+  pointer-events: auto;
+  touch-action: none;
+  cursor: crosshair;
+  user-select: none;
+  -webkit-user-select: none;
+}
+.sketchBar {
+  display: grid;
+  gap: 8px;
+}
+.sketchBar .swatch {
+  width: 40px;
+  height: 40px;
+  padding: 0;
+  border: 3px solid white;
+  box-shadow: 0 0 0 1px var(--edge);
+}
+.sketchBar .swatch[aria-pressed="true"] {
+  box-shadow: 0 0 0 3px var(--ink);
+}
+.sketchBar input {
+  flex: 1;
+  min-width: 180px;
+  width: auto;
+}
+.analysis .marks li.now {
+  outline: 2px solid var(--ink);
+  outline-offset: 2px;
+  border-radius: 11px;
+}
+.analysis .marks .sketched {
+  background: var(--lime);
+}
 @media (max-width: 640px) {
   .analysis .marks li {
-    grid-template-columns: 64px minmax(0, 1fr) auto;
+    grid-template-columns: 64px minmax(0, 1fr);
   }
   .analysis .marks li input {
+    grid-row: 2;
     grid-column: 1 / -1;
   }
   .analysis .pair {

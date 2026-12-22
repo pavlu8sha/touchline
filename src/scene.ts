@@ -13,6 +13,7 @@ export type Look = {
   follow?: boolean;
   /** See through the eyes of this player. */
   eyes?: string;
+  /** Those eyes watch the ball unless this is false. */
   track?: boolean;
 };
 const SKY = 0xd9edf0,
@@ -677,18 +678,22 @@ export function scene(canvas: HTMLCanvasElement, d: Drill, output = false) {
     if (p.type === "ladder")
       return still(
         mesh([
-          ...[-4, -3, -2, -1, 0, 1, 2, 3, 4].map((i): Part => [
-            cube,
-            0xffc62e,
-            [i * 0.36 * s, 0.025, 0],
-            [0.07 * s, 0.025, 0.7 * s],
-          ]),
-          ...[-1, 1].map((i): Part => [
-            cube,
-            0x27303d,
-            [0, 0.02, i * 0.36 * s],
-            [2.95 * s, 0.025, 0.05 * s],
-          ]),
+          ...[-4, -3, -2, -1, 0, 1, 2, 3, 4].map(
+            (i): Part => [
+              cube,
+              0xffc62e,
+              [i * 0.36 * s, 0.025, 0],
+              [0.07 * s, 0.025, 0.7 * s],
+            ],
+          ),
+          ...[-1, 1].map(
+            (i): Part => [
+              cube,
+              0x27303d,
+              [0, 0.02, i * 0.36 * s],
+              [2.95 * s, 0.025, 0.05 * s],
+            ],
+          ),
         ]),
       );
     if (p.type === "dummy")

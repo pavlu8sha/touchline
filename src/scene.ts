@@ -1,3 +1,4 @@
+import { framing, type Shot } from "./camera";
 import { simulate } from "./duel";
 import * as T from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
@@ -12,6 +13,7 @@ export type Look = {
   badges?: boolean;
   /** Keep the ball in the middle. */
   follow?: boolean;
+  shot?: Shot;
   /** See through the eyes of this player. */
   eyes?: string;
   /** Those eyes watch the ball unless this is false. */
@@ -42,7 +44,7 @@ function turf(d: Drill) {
   return paint(2048, 1024, (c) => {
     c.scale(2048 / 300, 1024 / 150);
     for (let i = 0; i < 12; i++) {
-      c.fillStyle = i % 2 ? "#3f9a57" : "#4aa862";
+      c.fillStyle = i % 2 ? "#397f45" : "#468c4a";
       c.fillRect(i * 25, 0, 25.2, 150);
     }
     let seed = 7;
@@ -51,7 +53,24 @@ function turf(d: Drill) {
       c.fillStyle = i % 2 ? "#ffffff12" : "#0b3a1c16";
       c.fillRect(random() * 300, random() * 150, 0.35, 0.9);
     }
-    c.strokeStyle = "#fffffff0";
+    // Seeded blades and worn patches, baked once without a texture download.
+    const pixels = c.getImageData(0, 0, 2048, 1024);
+    for (let y = 0; y < 1024; y++) {
+      let grain = 0;
+      for (let x = 0; x < 2048; x++) {
+        grain = grain * 0.54 + (random() - 0.5) * 31;
+        const i = (y * 2048 + x) * 4;
+        const wear = Math.max(
+          0,
+          1 - Math.hypot((Math.min(x, 2048 - x) - 85) / 140, (y - 512) / 125),
+        );
+        pixels.data[i] += grain * 0.87 + wear * 46;
+        pixels.data[i + 1] += grain + wear * 9;
+        pixels.data[i + 2] += grain * 0.53 - wear * 12;
+      }
+    }
+    c.putImageData(pixels, 0, 0);
+    c.strokeStyle = "#ffffffe0";
     c.lineWidth = 1;
     c.strokeRect(10, 9, 280, 132);
     const line = (path: string) => c.stroke(new Path2D(path));
@@ -133,10 +152,10 @@ export function scene(canvas: HTMLCanvasElement, d: Drill, output = false) {
   );
   const fog = new T.Fog(SKY, 10, 100);
   world.fog = fog;
-  world.add(new T.HemisphereLight(0xf2faff, 0x6f9a6d, 1.75));
-  const sun = new T.DirectionalLight(0xfff1d0, 2.3),
+  world.add(new T.HemisphereLight(0xe6f0ff, 0xc3b09a, 1.45));
+  const sun = new T.DirectionalLight(0xffe7c4, 2.65),
     cover = Math.hypot(wide, deep) / 2 + 2;
-  sun.position.set(-0.55 * cover * 2, cover * 2, 0.5 * cover * 2);
+  sun.position.set(-1.9 * cover, cover * 1.65, 0.85 * cover);
   sun.castShadow = true;
   sun.shadow.mapSize.set(2048, 2048);
   sun.shadow.bias = -0.0006;
@@ -150,6 +169,9 @@ export function scene(canvas: HTMLCanvasElement, d: Drill, output = false) {
     far: cover * 5,
   });
   world.add(sun);
+  const rim = new T.DirectionalLight(0xd1ecff, 0.72);
+  rim.position.set(2, 1, -3);
+  world.add(rim);
 
   const ball3 = keep(new T.SphereGeometry(1, 18, 14)),
     tube = keep(new T.CylinderGeometry(1, 1, 1, 14)),
@@ -157,6 +179,55 @@ export function scene(canvas: HTMLCanvasElement, d: Drill, output = false) {
     flare = keep(new T.CylinderGeometry(0.86, 1, 1, 16)),
     cube = keep(new T.BoxGeometry()),
     flat = keep(new T.PlaneGeometry(1, 1).rotateX(-Math.PI / 2));
+  // Elliptical sections from hem to shoulders, and ankle to knee.
+  function profile(rows: number[][]) {
+    const pos: number[] = [],
+      uv: number[] = [],
+      indices: number[] = [];
+    const sides = 20;
+    rows.forEach(([y, rx, rz, z = 0], j) => {
+      for (let k = 0; k < sides; k++) {
+        const a = (k * Math.PI * 2) / sides;
+        pos.push(rx * Math.sin(a), y, z + rz * Math.cos(a));
+        uv.push(k / sides, j / (rows.length - 1));
+        const l = j * sides + k,
+          r = j * sides + ((k + 1) % sides);
+        if (j) indices.push(l - sides, r - sides, l, l, r - sides, r);
+      }
+    });
+    const g = new T.BufferGeometry();
+    g.setAttribute("position", new T.Float32BufferAttribute(pos, 3));
+    g.setAttribute("uv", new T.Float32BufferAttribute(uv, 2));
+    g.setIndex(indices);
+    g.computeVertexNormals();
+    return keep(g);
+  }
+  const shirt = profile([
+    [0.09, 0.175, 0.124],
+    [0.15, 0.188, 0.13],
+    [0.19, 0.172, 0.116],
+    [0.27, 0.168, 0.114],
+    [0.39, 0.202, 0.131, 0.006],
+    [0.48, 0.216, 0.131, 0.009],
+    [0.53, 0.223, 0.112],
+    [0.575, 0.169, 0.092],
+    [0.605, 0.074, 0.071],
+    [0.605, 0, 0],
+  ]);
+  const calf = profile([
+    [-0.385, 0.037, 0.044],
+    [-0.305, 0.04, 0.048],
+    [-0.21, 0.055, 0.066, -0.01],
+    [-0.145, 0.067, 0.078, -0.017],
+    [-0.1, 0.068, 0.075, -0.009],
+    [-0.025, 0.055, 0.058],
+  ]);
+  const quad = profile([
+    [-0.42, 0.052, 0.061],
+    [-0.35, 0.063, 0.073, 0.005],
+    [-0.26, 0.081, 0.093, 0.006],
+    [-0.17, 0.087, 0.095],
+  ]);
   const cloth = keep(new T.MeshLambertMaterial({ vertexColors: true }));
   const solid = (geometry: T.BufferGeometry) => {
     const mesh = new T.Mesh(geometry, cloth);
@@ -167,7 +238,7 @@ export function scene(canvas: HTMLCanvasElement, d: Drill, output = false) {
   /* Ground, pitch and a line of trees far away. */
   const meadow = new T.Mesh(
     keep(new T.CircleGeometry(edge * 3, 48).rotateX(-Math.PI / 2)),
-    keep(new T.MeshLambertMaterial({ color: 0x3f8f52 })),
+    keep(new T.MeshLambertMaterial({ color: 0x347445 })),
   );
   meadow.position.y = -0.03;
   world.add(meadow);
@@ -180,16 +251,65 @@ export function scene(canvas: HTMLCanvasElement, d: Drill, output = false) {
   pitch.scale.set(wide, 1, deep);
   pitch.receiveShadow = true;
   world.add(pitch);
+  // Inward-facing boards keep the near touchline clear at low angles.
+  const boards = new T.Group();
+  const panel = keep(new T.PlaneGeometry());
+  for (const side of [0, 1]) {
+    const width = (side ? deep : wide) + 9;
+    const strip = keep(
+      paint(1024, 128, (c) => {
+        c.fillStyle = "#102d35";
+        c.fillRect(0, 0, 1024, 128);
+        c.fillStyle = "#9feb8b";
+        c.fillRect(0, 0, 1024, 5);
+        c.fillStyle = "#ecfff2";
+        c.font = "italic 900 62px sans-serif";
+        c.fillText("TOUCHLINE", 80, 87);
+        c.fillStyle = "#9feb8b";
+        for (let j = 0; j < 5; j++) c.fillRect(650 + j * 60, 42, 32, 44);
+        c.fillStyle = "#405c63";
+        c.fillRect(0, 0, 6, 128);
+      }),
+    );
+    strip.wrapS = T.RepeatWrapping;
+    strip.repeat.x = Math.max(1, Math.round(width / 6));
+    strip.anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy());
+    const mat = keep(new T.MeshLambertMaterial({ map: strip }));
+    for (const sign of [-1, 1]) {
+      const board = new T.Mesh(panel, mat);
+      board.scale.set(width, 0.78, 1);
+      board.rotation.y = side
+        ? (-sign * Math.PI) / 2
+        : sign === 1
+          ? Math.PI
+          : 0;
+      board.position.set(
+        side ? sign * (wide / 2 + 4.5) : 0,
+        0.36,
+        side ? 0 : sign * (deep / 2 + 4.5),
+      );
+      boards.add(board);
+    }
+  }
+  world.add(boards);
   const crown = keep(new T.IcosahedronGeometry(1, 1)),
     trees = new T.InstancedMesh(
       crown,
-      keep(new T.MeshLambertMaterial({ color: 0x4f8d5a, flatShading: true })),
-      84,
+      keep(new T.MeshLambertMaterial({ color: 0xffffff, flatShading: true })),
+      370,
     );
   for (let i = 0; i < trees.count; i++) {
     const a = (i / trees.count) * 2 * Math.PI,
       odd = ((i * 37) % 11) / 11,
-      tall = edge * (0.055 + 0.045 * odd);
+      tall = edge * (0.024 + 0.06 * odd);
+    trees.setColorAt(
+      i,
+      new T.Color().setHSL(
+        0.29 + 0.07 * odd,
+        0.29 + 0.11 * odd,
+        0.055 + (0.043 * ((i * 13) % 7)) / 7,
+      ),
+    );
     trees.setMatrixAt(
       i,
       new T.Matrix4().compose(
@@ -199,7 +319,7 @@ export function scene(canvas: HTMLCanvasElement, d: Drill, output = false) {
           Math.sin(a) * edge * (1.12 + odd * 0.18),
         ),
         new T.Quaternion(),
-        new T.Vector3(tall * 1.15, tall, tall * 1.15),
+        new T.Vector3(tall * 0.48, tall, tall * 0.48),
       ),
     );
   }
@@ -243,10 +363,18 @@ export function scene(canvas: HTMLCanvasElement, d: Drill, output = false) {
       solid(
         keep(
           bake([
-            [taper, kit, [0, 0.33, 0], [0.205, 0.46, 0.125]],
-            [ball3, kit, [0, 0.4, 0.018], [0.202, 0.182, 0.119]],
-            [tube, WHITE, [0, 0.596, 0.003], [0.087, 0.023, 0.081]],
-            [ball3, kit, [0, 0.55, 0], [0.215, 0.085, 0.118]],
+            [shirt, kit, [0, 0, 0]],
+            [tube, WHITE, [0, 0.598, 0], [0.088, 0.019, 0.081]],
+            [tube, kit, [0, 0.61, 0], [0.074, 0.008, 0.071]],
+            [ball3, WHITE, [0.089, 0.46, 0.129], [0.023, 0.027, 0.007]],
+            [
+              ball3,
+              keeper ? BLUE : kit,
+              [0.089, 0.462, 0.135],
+              [0.012, 0.015, 0.004],
+            ],
+            [cube, WHITE, [-0.094, 0.46, 0.125], [0.046, 0.012, 0.007]],
+            [tube, shorts, [0, 0.131, 0], [0.191, 0.026, 0.136]],
             [flare, shorts, [0, 0.04, 0], [0.185, 0.2, 0.135]],
             [tube, skin, [0, 0.64, 0.005], [0.052, 0.12, 0.052]],
           ]),
@@ -260,7 +388,10 @@ export function scene(canvas: HTMLCanvasElement, d: Drill, output = false) {
         keep(
           bake([
             [ball3, skin, [0, 0.785, 0.015], [0.098, 0.128, 0.112]],
-            [ball3, hair, [0, 0.822, -0.012], [0.106, 0.112, 0.118]],
+            [ball3, skin, [0.094, 0.782, 0.006], [0.017, 0.031, 0.021]],
+            [ball3, skin, [-0.094, 0.782, 0.006], [0.017, 0.031, 0.021]],
+            [ball3, skin, [0, 0.728, 0.049], [0.076, 0.064, 0.069]],
+            [ball3, hair, [0, 0.831, -0.012], [0.106, 0.112, 0.118]],
             [ball3, skin, [0, 0.775, 0.125], [0.016, 0.022, 0.02]],
             [ball3, 0x1a1a1a, [0.036, 0.8, 0.117], [0.012, 0.016, 0.01]],
             [ball3, 0x1a1a1a, [-0.036, 0.8, 0.117], [0.012, 0.016, 0.01]],
@@ -286,22 +417,31 @@ export function scene(canvas: HTMLCanvasElement, d: Drill, output = false) {
     const thigh = keep(
         bake([
           [flare, shorts, [0, -0.1, 0], [0.098, 0.24, 0.108]],
-          [taper, skin, [0, -0.28, 0], [0.073, 0.24, 0.078]],
+          [quad, skin, [0, 0, 0]],
+          [tube, kit, [0, -0.209, 0], [0.101, 0.015, 0.112]],
           [ball3, skin, [0, -0.4, 0], [0.061, 0.066, 0.064]],
         ]),
       ),
       shin = keep(
         bake([
-          [taper, sock, [0, -0.19, -0.004], [0.066, 0.34, 0.069]],
-          [ball3, sock, [0, -0.135, -0.018], [0.064, 0.125, 0.073]],
-          [tube, WHITE, [0, -0.067, 0], [0.069, 0.024, 0.072]],
-          [ball3, 0x161b22, [0, -0.395, 0.05], [0.056, 0.047, 0.125]],
+          [calf, sock, [0, 0, 0]],
+          [tube, kit, [0, -0.049, 0], [0.068, 0.019, 0.075]],
+          [tube, WHITE, [0, -0.067, 0], [0.071, 0.018, 0.078]],
+          [ball3, 0x151d29, [0, -0.39, 0.045], [0.055, 0.052, 0.12]],
+          [
+            ball3,
+            pick % 2 ? 0xf8a839 : 0xc1ed5a,
+            [0, -0.413, 0.055],
+            [0.057, 0.019, 0.121],
+          ],
+          [ball3, WHITE, [0, -0.357, 0.074], [0.034, 0.009, 0.042], 0.32],
         ]),
       ),
       upper = keep(
         bake([
           [ball3, kit, [0, -0.01, 0], [0.074, 0.074, 0.074]],
           [taper, kit, [0, -0.1, 0], [0.071, 0.18, 0.073]],
+          [tube, WHITE, [0, -0.151, 0], [0.071, 0.018, 0.075]],
           [taper, skin, [0, -0.215, 0], [0.047, 0.13, 0.049]],
         ]),
       ),
@@ -912,6 +1052,25 @@ export function scene(canvas: HTMLCanvasElement, d: Drill, output = false) {
             : 2.2),
         place.z + Math.cos(turn) * 10,
       );
+    } else if (look.shot) {
+      const shot = framing(
+        look.shot,
+        progress,
+        moves.seconds,
+        camera.aspect,
+        size,
+        moves.focus,
+      );
+      target.set(shot.x, shot.y, shot.z);
+      const yaw = angle + shot.arc;
+      away.set(
+        Math.sin(yaw) * Math.cos(tilt),
+        Math.sin(tilt),
+        Math.cos(yaw) * Math.cos(tilt),
+      );
+      place
+        .copy(target)
+        .addScaledVector(away, Math.min(edge * 0.97, shot.reach / look.zoom));
     } else {
       const { distance, shift } = fit(tilt, angle),
         reach = Math.min(edge * 0.97, distance / look.zoom);
@@ -932,7 +1091,8 @@ export function scene(canvas: HTMLCanvasElement, d: Drill, output = false) {
     }
     aim.position.copy(place);
     aim.lookAt(target);
-    const k = dt === undefined || !settled ? 1 : 1 - Math.exp(-dt * 9);
+    const k =
+      look.shot || dt === undefined || !settled ? 1 : 1 - Math.exp(-dt * 9);
     settled = true;
     camera.position.lerp(aim.position, k);
     camera.quaternion.slerp(aim.quaternion, k);
@@ -959,6 +1119,7 @@ export function scene(canvas: HTMLCanvasElement, d: Drill, output = false) {
       a.g.visible = true;
       a.show(p, progress, look);
     }
+    boards.visible = !!look.shot;
     const gliding = shoot(progress, look, dt);
     for (const l of labels) {
       l.visible = look.badges !== false && !look.eyes;

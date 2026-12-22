@@ -25,7 +25,7 @@ with sync_playwright() as pw:
     at=time.input_value(); p.wait_for_timeout(300); assert time.input_value()==at
     click("Пуск"); click("Пауза 3D")
     shot=lambda: canvas.screenshot()
-    for name in ["Трибуна","За воротами","Сверху","За мячом"]:
+    for name in ["Трибуна","За воротами","Сверху","За мячом","У поля","Трансляция"]:
         before=shot(); click(name); p.wait_for_timeout(1500)
         assert p.get_by_role("button",name=name,exact=True).get_attribute("aria-pressed")=="true"
         assert name=="Трибуна" or shot()!=before,name
@@ -65,6 +65,9 @@ with sync_playwright() as pw:
     click("Adapt")
     click("3D")
     canvas.wait_for()
+    click("Pitchside")
+    click("Broadcast")
+    assert p.evaluate("document.querySelector('dialog').scrollWidth<=innerWidth")
     click("2D")
     assert not errors,errors
     b.close()

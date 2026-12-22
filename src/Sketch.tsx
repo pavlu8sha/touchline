@@ -4,6 +4,7 @@ import {
   Check,
   Circle,
   Download,
+  LayoutGrid,
   Lightbulb,
   Move,
   MoveUpRight,
@@ -50,7 +51,15 @@ const sizeOf = (m: Media) =>
     ? [m.videoWidth, m.videoHeight]
     : [m.naturalWidth, m.naturalHeight];
 
-function Figure({ s, height }: { s: Shape; height: number }) {
+function Figure({
+  s,
+  height,
+  metres,
+}: {
+  s: Shape;
+  height: number;
+  metres?: (a: Point, b: Point) => string;
+}) {
   const color = colors[s.color],
     pts = s.points.map(([x, y]) => [x * width, y * height]),
     [x, y] = pts[0],
@@ -132,8 +141,37 @@ function Figure({ s, height }: { s: Shape; height: number }) {
             strokeWidth="2"
           />
         ))}
+        {metres &&
+          s.points.slice(1).map((b, i) => {
+            const a = s.points[i];
+            return (
+              <Label
+                key={i}
+                x={((a[0] + b[0]) / 2) * width}
+                y={((a[1] + b[1]) / 2) * height}
+                size={26}
+                color="#ffffff"
+                text={metres(a, b)}
+              />
+            );
+          })}
       </>
     );
+  return <Label x={x} y={y} size={34} color={color} text={s.text ?? ""} />;
+}
+function Label({
+  x,
+  y,
+  size,
+  color,
+  text,
+}: {
+  x: number;
+  y: number;
+  size: number;
+  color: string;
+  text: string;
+}) {
   return (
     <text
       x={x}
@@ -141,7 +179,7 @@ function Figure({ s, height }: { s: Shape; height: number }) {
       textAnchor="middle"
       dominantBaseline="middle"
       fontFamily="Manrope Variable, Arial, sans-serif"
-      fontSize="34"
+      fontSize={size}
       fontWeight="800"
       fill={color}
       stroke="#000c"
@@ -149,7 +187,7 @@ function Figure({ s, height }: { s: Shape; height: number }) {
       strokeLinejoin="round"
       paintOrder="stroke"
     >
-      {s.text}
+      {text}
     </text>
   );
 }
@@ -189,6 +227,9 @@ export function useSketch({
   close,
   media,
   name,
+  metres,
+  aim,
+  match,
   t,
 }: {
   id: string;
@@ -197,6 +238,14 @@ export function useSketch({
   close: () => void;
   media?: Media;
   name: string;
+  /* Real distance along a link, once the pitch is matched. */
+  metres?: (a: Point, b: Point) => string;
+  /* Taps go to pitch matching instead of drawing. */
+  aim?: {
+    pins: { at: Point; label: string; now: boolean }[];
+    tap: (at: Point) => void;
+  };
+  match?: () => void;
   t: T;
 }) {
   const svg = useRef<SVGSVGElement>(null),
@@ -263,6 +312,7 @@ export function useSketch({
     e.preventDefault();
     const at = where(e);
     warn("");
+    if (aim) return aim.tap(at);
     if (tool === "move") {
       const hit = (e.target as Element).closest("[data-shape]");
       const s = shapes.find((x) => x.id === hit?.getAttribute("data-shape"));
@@ -336,7 +386,7 @@ export function useSketch({
     } else save([...shapes, { ...draft, points: dragged ? [a, b] : [a] }]);
   }
   useEffect(() => {
-    if (!editing) return;
+    if (!editing || aim) return;
     const key = (e: KeyboardEvent) => {
       const typing = ["INPUT", "TEXTAREA", "SELECT"].includes(
         (e.target as HTMLElement).tagName,
@@ -460,7 +510,35 @@ export function useSketch({
         ))}
       {visible.map((s) => (
         <g key={s.id} data-shape={s.id} opacity={s.id === chosen ? 0.75 : 1}>
-          <Figure s={s} height={height} />
+          <Figure s={s} height={height} metres={metres} />
+        </g>
+      ))}
+      {aim?.pins.map((q) => (
+        <g
+          key={q.label}
+          className="aid"
+          transform={`translate(${q.at[0] * width} ${q.at[1] * height})`}
+        >
+          <circle
+            r="17"
+            fill={q.now ? "#c2f857" : "white"}
+            fillOpacity=".9"
+            stroke="#102922"
+            strokeWidth="3"
+          />
+          <circle r="2" fill="#102922" />
+          <text
+            y="-24"
+            textAnchor="middle"
+            fontSize="26"
+            fontWeight="800"
+            fill="white"
+            stroke="#000c"
+            strokeWidth="6"
+            paintOrder="stroke"
+          >
+            {q.label}
+          </text>
         </g>
       ))}
       {path &&
@@ -478,7 +556,7 @@ export function useSketch({
         ))}
     </svg>
   );
-  const bar = editing && (
+  const bar = editing && !aim && (
     <div className="sketchBar">
       <div className="tools">
         {tools.map(([k, label, Icon]) => (
@@ -551,6 +629,19 @@ export function useSketch({
           <Download />
           {t("Скачать кадр|Download frame")}
         </button>
+        {match && (
+          <button
+            type="button"
+            onClick={() => {
+              if (path) finish();
+              reset();
+              match();
+            }}
+          >
+            <LayoutGrid />
+            {t("На доску|To the board")}
+          </button>
+        )}
         <button
           type="button"
           className="dark"

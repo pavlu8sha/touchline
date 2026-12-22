@@ -1347,6 +1347,60 @@ dialog:has(.cinema):not(.edit) {
   min-width: 180px;
   width: auto;
 }
+.matching {
+  display: grid;
+  gap: 10px;
+}
+.matching p {
+  margin: 0;
+  font-weight: 700;
+}
+.matching .plan {
+  width: 100%;
+  max-width: 620px;
+  border-radius: 14px;
+  touch-action: manipulation;
+  cursor: pointer;
+  user-select: none;
+  -webkit-user-select: none;
+}
+/* Focus is drawn on the circle itself. */
+.matching .place {
+  outline: none;
+}
+.matching .place circle {
+  fill: white;
+  stroke: #102922;
+  stroke-width: 0.5;
+}
+.matching .place.set circle {
+  fill: #ffeb7b;
+}
+.matching .place.now circle {
+  fill: var(--lime);
+  stroke-width: 1;
+}
+.matching .place:focus-visible circle {
+  stroke: #4cc3ff;
+  stroke-width: 1.4;
+}
+.matching .place text {
+  font-size: 3.6px;
+  font-weight: 800;
+  fill: #102922;
+}
+.matching .who {
+  pointer-events: none;
+}
+.matching label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+}
+.matching label input {
+  width: 84px;
+}
 .analysis .marks li.now {
   outline: 2px solid var(--ink);
   outline-offset: 2px;

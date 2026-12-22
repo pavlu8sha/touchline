@@ -65,6 +65,7 @@ import {
   type Plan,
   readPlan,
 } from "./data";
+import { kids } from "./kids";
 import { library, paths, phases, template, weeks } from "./program";
 import { Field, Motion } from "./Field";
 import { Editor } from "./Editor";
@@ -495,13 +496,15 @@ function App() {
       (!mode ||
         (mode === 1
           ? data.own.some((o) => o.id === d.id)
-          : mode === 3
-            ? methods.some((m) => m.id === d.id) &&
-              (path < 0 || pathways[path].keys.includes(d.id.slice(7)))
-            : mode === 4
-              ? d.id.startsWith("academy-v1-") &&
-                (variant === -1 || d.id.endsWith("-" + variant))
-              : data.favorites.includes(d.id))) &&
+          : mode === 5
+            ? kids.some((m) => m.id === d.id)
+            : mode === 3
+              ? methods.some((m) => m.id === d.id) &&
+                (path < 0 || pathways[path].keys.includes(d.id.slice(7)))
+              : mode === 4
+                ? d.id.startsWith("academy-v1-") &&
+                  (variant === -1 || d.id.endsWith("-" + variant))
+                : data.favorites.includes(d.id))) &&
       (!topic || d.topic === topic) &&
       (!fits || !warning(d, p)) &&
       (!level || d.level === level) &&
@@ -626,6 +629,7 @@ function App() {
               "Избранное|Favorites",
               "Практикум|Practice lab",
               "Академия|Academy",
+              "Малыши U5–U7|U5–U7",
             ].map((s, i) => (
               <button
                 key={i}

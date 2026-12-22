@@ -12,6 +12,9 @@ with sync_playwright() as pw:
     p.goto(os.getenv('TOUCHLINE_URL','http://127.0.0.1:43219'))
     def click(s):
         p.get_by_role('button',name=s,exact=True).first.click()
+    click('Малыши U5–U7')
+    assert p.locator('.card').count()==22
+    p.get_by_text('Акула',exact=True).first.wait_for()
     click('Академия')
     p.evaluate("document.fonts.ready")
     p.screenshot(path=os.path.join(os.getenv('SCREEN_DIR','/tmp'),'Touchline-Academy.png'))

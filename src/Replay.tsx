@@ -16,11 +16,13 @@ export function Replay({
   d,
   t,
   lean = false,
+  cue,
 }: {
   d: Drill;
   t: T;
   /** Only the picture and playback, without video export and hints. */
   lean?: boolean;
+  cue?: { seconds: number };
 }) {
   const canvas = useRef<HTMLCanvasElement>(null),
     slider = useRef<HTMLInputElement>(null),
@@ -40,6 +42,13 @@ export function Replay({
     now = useRef({ look, running, speed, seconds });
   now.current = { look, running: running && seconds > 0, speed, seconds };
   dirty.current = true;
+  useEffect(() => {
+    if (!cue) return;
+    time.current = Math.min(seconds, cue.seconds);
+    now.current.running = false;
+    run(false);
+    dirty.current = true;
+  }, [cue, seconds]);
   useEffect(() => {
     const el = canvas.current!;
     let id = 0,

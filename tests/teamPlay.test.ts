@@ -176,3 +176,77 @@ test("pace affects the selected runner without changing the starting position", 
     });
   assert.ok(run(5).frames[1][0].x > run(1).frames[1][0].x);
 });
+
+import { playback } from "../src/spatial.ts";
+test("a stretched keeper dives, deflects and allows a second shot after a pickup", () => {
+  const tactics: Tactics = {
+    ...defaults,
+    red: {
+      ...defaults.red,
+      keeper: "red3",
+      profiles: [{ id: "red3", pace: 3, vision: 3, reaction: 1 }],
+    },
+  };
+  const { frames, events } = playTeam(formation(4, 4), field, tactics);
+  assert.deepEqual(
+    events.slice(-3).map((e) => [e.tick, e.kind, e.side]),
+    [
+      [14, "parry", "red"],
+      [15, "touch", "blue"],
+      [17, "goal", "blue"],
+    ],
+  );
+  const d = readDrill({
+    ...fieldwork[0],
+    field,
+    frames,
+    tempo: 0.5,
+    size: 8,
+    tactics,
+  });
+  const moves = choreography(d);
+  const pose = (time: number) => moves.pose("redred3", time / moves.seconds)!;
+  assert.ok(pose(6.8).dive!.lift > 0.2);
+  assert.equal(pose(7).dive!.amount, 1);
+  assert.equal(pose(7.7).dive, undefined);
+  const atContact = pose(7);
+  pose(2);
+  assert.deepEqual(pose(7), atContact);
+  const height = (t: number) =>
+    moves.at(t / moves.seconds).find((p) => p.type === "ball")!.altitude ?? 0;
+  assert.ok(height(7.16) > 0.1);
+  assert.ok(height(7.35) < 1e-8);
+  assert.ok(height(7.42) > 0 && height(7.42) < height(7.16));
+  const surfaces = new Set(
+    moves.players
+      .flatMap((key) =>
+        Array.from(
+          { length: 201 },
+          (_, i) => moves.pose(key, i / 200)?.surface,
+        ),
+      )
+      .filter(Boolean),
+  );
+  assert.deepEqual(surfaces, new Set(["inside", "outside", "sole"]));
+});
+test("team runs start gently, brake at reversals and respect custom motion", () => {
+  const frames = [40, 80, 120, 80].map((x) => [
+    { id: "a", type: "blue" as const, x, y: 75 },
+  ]);
+  const d = readDrill({
+    ...fieldwork[0],
+    field,
+    frames,
+    tempo: 0.5,
+    size: 2,
+    tactics: defaults,
+  });
+  const play = playback(d);
+  const x = (t: number) => play.at(t / 3)[0].x;
+  assert.ok(x(0.1) < 44);
+  assert.ok(x(1.9) > 116);
+  assert.ok(x(2.1) > 116);
+  for (let i = 0; i < frames.length; i++) assert.equal(x(i), frames[i][0].x);
+  d.frames[1][0].motion = { action: "run", start: 50, end: 100, curve: 0 };
+  assert.equal(playback(d).at(0.1)[0].x, 40);
+});

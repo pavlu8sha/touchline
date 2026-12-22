@@ -21,6 +21,7 @@ export const defences = {
   mark: "Опека|Mark",
 };
 export const actions = {
+  parry: "Отбил мяч|Parry",
   save: "Сейв|Save",
   pass: "Пас|Pass",
   steal: "Отбор|Tackle",
@@ -104,7 +105,9 @@ export function playTeam(frame: Piece[], field: string, tactics: Tactics) {
   const rating = (p: Player, k: "pace" | "vision" | "reaction") =>
     (tactics[p.type].profiles?.find((v) => v.id === p.id)?.[k] ?? 3) - 3;
   const keeper = (p: Player) => tactics[p.type].keeper === p.id;
-  const frames: Piece[][] = [frame.map(({ motion, ...p }) => ({ ...p }))];
+  const frames: Piece[][] = [
+    frame.map(({ motion, parriedBy, ...p }) => ({ ...p })),
+  ];
   const events: Event[] = [];
   const record = (tick: number, p: Player, kind: Event["kind"]) =>
     events.push({
@@ -124,9 +127,16 @@ export function playTeam(frame: Piece[], field: string, tactics: Tactics) {
   let flight:
     | { receiver?: Player; target: Point; shooter: Player; goal: boolean }
     | undefined;
+  let rebound: Point | undefined;
   let protectedUntil = 0;
   let loose = distance(owner, ball) > 1.3;
   for (let tick = 1; tick <= tactics.seconds * 2 && !finished; tick++) {
+    let parriedBy: string | undefined;
+    if (rebound) {
+      ball.x = rebound.x;
+      ball.y = rebound.y;
+      rebound = undefined;
+    }
     const side = owner.type,
       other = side === "blue" ? "red" : "blue",
       dir = side === "blue" ? 1 : -1;
@@ -338,6 +348,7 @@ export function playTeam(frame: Piece[], field: string, tactics: Tactics) {
         };
       })
       .map((a) => ({ ...a, target: { ...a.target } }));
+    const beforeGuard = guard?.y ?? 0;
     players.forEach((p, j) => {
       approach(p, aims[j].target, aims[j].step * (1 + 0.1 * rating(p, "pace")));
       bounds(p);
@@ -391,21 +402,30 @@ export function playTeam(frame: Piece[], field: string, tactics: Tactics) {
         .sort((a, b) => a.t - b.t)[0];
       if (hit) {
         owner = hit.p;
-        if (
+        const save =
           flight.goal &&
           owner === guard &&
-          distance(owner, target) < Math.min(5, w * 0.25)
-        )
-          protectedUntil = tick + 3;
-        record(
-          tick,
-          owner,
-          flight.goal
-            ? owner === guard && distance(owner, target) < Math.min(5, w * 0.25)
-              ? "save"
-              : "block"
-            : "cut",
-        );
+          distance(owner, target) < Math.min(5, w * 0.25);
+        const lateral = flight.target.y - beforeGuard;
+        const stretch = Math.abs(lateral) + 0.08 * Math.hypot(dx, dy);
+        if (save && stretch > 1.65 + 0.3 * rating(owner, "reaction")) {
+          parriedBy = owner.id;
+          const sign = Math.sign(lateral) || 1;
+          ball.x = owner.x - dir * 0.35;
+          ball.y = owner.y + sign * 0.75;
+          bounds(ball);
+          const speed = Math.min(4, Math.hypot(dx, dy) * 0.55 + 0.75);
+          rebound = {
+            x: ball.x - dir * speed * 0.75,
+            y: ball.y + sign * speed * 0.66,
+          };
+          bounds(rebound);
+          loose = true;
+          record(tick, owner, "parry");
+        } else {
+          if (save) protectedUntil = tick + 3;
+          record(tick, owner, save ? "save" : flight.goal ? "block" : "cut");
+        }
         flight = undefined;
         held = 0;
         previous = "";
@@ -454,7 +474,10 @@ export function playTeam(frame: Piece[], field: string, tactics: Tactics) {
           x: 10 + (280 * v.x) / w,
           y: 9 + (132 * v.y) / h,
           ...(p.type === "ball"
-            ? { motion: { action, start: 0, end: 100, curve: 0 } }
+            ? {
+                ...(parriedBy ? { parriedBy } : {}),
+                motion: { action, start: 0, end: 100, curve: 0 },
+              }
             : {}),
         };
       }),

@@ -49,6 +49,7 @@ export function TeamPlay({
   const [running, run] = useState(false);
   const clock = useRef(0);
   const replay = useMemo(() => result && playback(result.drill), [result]);
+  const [cue, setCue] = useState<{ seconds: number }>();
   const jump = (n: number) => {
     run(false);
     clock.current = n;
@@ -319,6 +320,8 @@ export function TeamPlay({
                   type="button"
                   onClick={() => {
                     run(false);
+                    if (!spatial)
+                      setCue(tick ? { seconds: tick / 2 } : undefined);
                     show(!spatial);
                   }}
                 >
@@ -326,7 +329,7 @@ export function TeamPlay({
                 </button>
               </div>
               {spatial ? (
-                <Replay d={result.drill} t={t} lean />
+                <Replay d={result.drill} t={t} cue={cue} lean />
               ) : (
                 <>
                   <Field
@@ -366,7 +369,7 @@ export function TeamPlay({
                     aria-pressed={!spatial && tick === e.tick}
                     onClick={() => {
                       jump(e.tick);
-                      show(false);
+                      if (spatial) setCue({ seconds: e.tick / 2 });
                     }}
                   >
                     {e.tick / 2} · {t(actions[e.kind])} ·{" "}

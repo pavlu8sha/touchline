@@ -336,6 +336,26 @@ export function scene(canvas: HTMLCanvasElement, d: Drill, output = false) {
       body.add(arm);
       return { side, leg, knee, arm, elbow };
     });
+    function reachBall(bx: number, bz: number, height: number, blend: number) {
+      const target = body.worldToLocal(
+        new T.Vector3(bx, 0.116 * size + height, bz),
+      );
+      const down = new T.Vector3(0, -1, 0);
+      for (const { arm, elbow, side } of limbs) {
+        const offset = target.clone().sub(arm.position);
+        offset.x += side * 0.094;
+        const angle = Math.acos(Math.min(1, offset.length() / 0.56));
+        const aim = new T.Quaternion().setFromUnitVectors(
+          down,
+          offset.normalize(),
+        );
+        aim.multiply(
+          new T.Quaternion().setFromAxisAngle(new T.Vector3(1, 0, 0), angle),
+        );
+        arm.quaternion.slerp(aim, blend);
+        elbow.rotation.x += (-2 * angle - elbow.rotation.x) * blend;
+      }
+    }
     const badge = new T.Sprite(
       keep(
         new T.SpriteMaterial({
@@ -367,7 +387,7 @@ export function scene(canvas: HTMLCanvasElement, d: Drill, output = false) {
       show(_, progress, look) {
         const at = moves.pose(key, progress)!;
         g.position.set(at.x, 0, at.z);
-        g.rotation.y = at.turn;
+        g.rotation.set(0, at.turn, 0, "YXZ");
         head.rotation.y = at.glance ?? 0;
         g.visible = look.eyes !== key;
         bend(at, red, body, limbs, hips);
@@ -382,6 +402,29 @@ export function scene(canvas: HTMLCanvasElement, d: Drill, output = false) {
             limb.knee.rotation.x += 0.48 * stance;
             limb.leg.rotation.x -= 0.24 * stance;
           }
+        }
+        if (at.dive && keeper && !duel) {
+          const { amount, side, lift, x: bx, z: bz } = at.dive;
+          const face = red ? -Math.PI / 2 : Math.PI / 2;
+          const delta = face - at.turn;
+          g.rotation.y += Math.atan2(Math.sin(delta), Math.cos(delta)) * amount;
+          g.rotation.z = -side * amount * 1.51;
+          // Pivot about the pelvis, then land on the hip and recover.
+          const offset = hips * size * Math.sin(g.rotation.z);
+          g.position.x += offset * Math.cos(g.rotation.y);
+          g.position.z -= offset * Math.sin(g.rotation.y);
+          g.position.y =
+            size *
+            (hips * (1 - Math.cos(g.rotation.z)) -
+              0.56 * amount * amount +
+              lift);
+          body.rotation.x *= 1 - amount;
+          for (const limb of limbs) {
+            limb.leg.rotation.x += (0.07 - limb.leg.rotation.x) * amount;
+            limb.leg.rotation.z *= 1 - amount;
+            limb.knee.rotation.x += (0.34 - limb.knee.rotation.x) * amount;
+          }
+          reachBall(bx, bz, 0, amount);
         }
         if (duel) {
           const { dive, reach, brace } = duel.pose(progress);
@@ -413,31 +456,7 @@ export function scene(canvas: HTMLCanvasElement, d: Drill, output = false) {
                 const ball = duel
                   .at(duel.save / duel.seconds)
                   .find((q) => q.type === "ball")!;
-                const target = body.worldToLocal(
-                  new T.Vector3(
-                    x(ball.x),
-                    0.116 * size + (ball.altitude ?? 0),
-                    z(ball.y),
-                  ),
-                );
-                const down = new T.Vector3(0, -1, 0);
-                for (const { arm, elbow, side } of limbs) {
-                  const offset = target.clone().sub(arm.position);
-                  offset.x += side * 0.094;
-                  const angle = Math.acos(Math.min(1, offset.length() / 0.56));
-                  const aim = new T.Quaternion().setFromUnitVectors(
-                    down,
-                    offset.normalize(),
-                  );
-                  aim.multiply(
-                    new T.Quaternion().setFromAxisAngle(
-                      new T.Vector3(1, 0, 0),
-                      angle,
-                    ),
-                  );
-                  arm.quaternion.slerp(aim, blend);
-                  elbow.rotation.x += (-2 * angle - elbow.rotation.x) * blend;
-                }
+                reachBall(x(ball.x), z(ball.y), ball.altitude ?? 0, blend);
               }
             }
           } else {
@@ -453,7 +472,7 @@ export function scene(canvas: HTMLCanvasElement, d: Drill, output = false) {
     side: number;
   };
   function bend(
-    { effort: e, stride, kick, receive, foot, power }: Pose,
+    { effort: e, stride, kick, receive, foot, power, surface }: Pose,
     guard: boolean,
     body: T.Group,
     limbs: Limb[],
@@ -503,10 +522,18 @@ export function scene(canvas: HTMLCanvasElement, d: Drill, output = false) {
       }
       leg.rotation.set(
         hip,
-        side === foot ? side * 0.52 * control : 0,
+        side === foot
+          ? side *
+              (surface === "outside" ? -0.46 : surface === "sole" ? 0 : 0.52) *
+              control
+          : 0,
         side * (0.09 * low + 0.08 * strike),
       );
       knee.rotation.x = bent;
+      if (side === foot && surface === "sole") {
+        leg.rotation.x -= 0.19 * control;
+        knee.rotation.x += 0.36 * control;
+      }
       arm.rotation.set(
         -0.8 * e * Math.sin(phase) - 0.25 * low,
         0,

@@ -11,7 +11,7 @@ export function Field({
   numbered?: boolean;
 }) {
   const id = useId().replace(/:/g, "");
-  const all = frame ?? d.frames[0],
+  const all:Piece[] = frame ?? d.frames[0],
     count = { blue: 0, red: 0 };
   return (
     <svg viewBox="0 0 300 150" className="pitch" aria-label={d.name} role="img">
@@ -107,6 +107,14 @@ export function Field({
               )}
               {type === "ball" && (
                 <>
+                  {o.altitude && (
+                    <circle
+                      r={6 + Math.min(6, o.altitude * 2)}
+                      fill="none"
+                      stroke="#ffec78"
+                      strokeWidth="1.5"
+                    />
+                  )}
                   <circle r="5" fill="white" />
                   <circle r="2.6" fill="#172937" stroke="none" />
                 </>

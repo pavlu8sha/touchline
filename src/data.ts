@@ -24,7 +24,7 @@ const motion = z
     start: z.int().min(0).max(99),
     end: z.int().min(1).max(100),
     curve: z.number().min(-45).max(45),
-    action: z.enum(["run", "pass", "shot", "carry"]),
+    action: z.enum(["run", "pass", "shot", "carry", "loft"]),
   })
   .refine((v) => v.start < v.end);
 const item = z.object({
@@ -162,7 +162,7 @@ export type Plan = z.infer<typeof plan>;
 export const readPlan = (value: unknown): Plan => plan.parse(value);
 export type Drill = z.infer<typeof drill>;
 export const readDrill = (value: unknown): Drill => drill.parse(value);
-export type Piece = z.infer<typeof item>;
+export type Piece = z.infer<typeof item> & { altitude?: number };
 export const uid = () => crypto.randomUUID();
 export const today = () =>
   new Intl.DateTimeFormat("sv-SE", { timeZone: "Asia/Tbilisi" }).format(

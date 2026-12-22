@@ -35,6 +35,19 @@ function example(
       y,
     }));
   });
+  if (key === "switch") {
+    // Two low passes, diagonal loft, controlled run and a delayed finish.
+    const actions = ["pass", "pass", "loft", "carry", "shot"] as const;
+    actions.forEach((action, i) => {
+      const ball = frames[i + 1].find((p) => p.type === "ball")!;
+      ball.motion = {
+        action,
+        start: [0, 15, 10, 0, 30][i],
+        end: 100,
+        curve: 0,
+      };
+    });
+  }
   const count = (kind: Piece["type"]) =>
     frames[0].filter((p) => p.type === kind).length;
   return {
@@ -466,7 +479,7 @@ export const fieldwork: Drill[] = [
     },
     {
       a1: [36, 55],
-      b1: [46, 54],
+      b1: [41, 54],
       a2: [109, 22],
       a3: [168, 45],
       a4: [143, 123],
@@ -474,10 +487,10 @@ export const fieldwork: Drill[] = [
       r2: [143, 73],
       g1: [280, 75],
     },
-    { b1: [104, 30], r1: [87, 42], r2: [137, 59] },
-    { b1: [161, 39], r1: [119, 33], r2: [147, 55], a4: [166, 120] },
-    { b1: [197, 112], a4: [190, 120], r2: [161, 84] },
-    { a4: [224, 106], b1: [235, 99], r2: [190, 101] },
+    { b1: [106, 26], r1: [87, 42], r2: [137, 59] },
+    { b1: [164, 43], r1: [119, 33], r2: [147, 55], a4: [166, 120] },
+    { b1: [192, 116], a4: [190, 120], r2: [161, 84] },
+    { a4: [224, 106], b1: [229, 104], r2: [190, 101] },
     { b1: [280, 77] },
   ),
   example(

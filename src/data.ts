@@ -42,6 +42,18 @@ const item = z.object({
 });
 const frame = z.array(item).max(500);
 const behaviour = z.object({
+  keeper: z.string().optional(),
+  profiles: z
+    .array(
+      z.object({
+        id: z.string(),
+        pace: z.int().min(1).max(5),
+        vision: z.int().min(1).max(5),
+        reaction: z.int().min(1).max(5),
+      }),
+    )
+    .max(11)
+    .optional(),
   attack: z.enum(["combine", "wide", "direct"]),
   defence: z.enum(["press", "cover", "mark"]),
 });

@@ -61,12 +61,13 @@ test("same start replays deterministically and pressing changes the 3v2 outcome"
   const f = formation(3, 2);
   const a = playTeam(f, field, defaults);
   assert.deepEqual(a, playTeam(f, field, defaults));
-  assert.ok(a.events.some((e) => e.kind === "cut" && e.side === "red"));
+  assert.ok(a.events.some((e) => e.kind === "block" && e.side === "red"));
   assert.ok(a.events.some((e) => e.kind === "goal" && e.side === "red"));
   const b = playTeam(f, field, {
     ...defaults,
     red: { ...defaults.red, defence: "press" },
   });
+  assert.ok(b.events.some((e) => e.kind === "cut" && e.side === "red"));
   assert.notDeepEqual(a.events, b.events);
   assert.notDeepEqual(a.frames, b.frames);
 });
@@ -113,4 +114,65 @@ test("tactics and editable runs survive shared links and old drills still load",
   assert.throws(() =>
     readDrill({ ...d, tactics: { ...defaults, seconds: 60 } }),
   );
+});
+
+import { choreography } from "../src/motion.ts";
+test("keeper protects a save, distributes and keeps a personal profile on reload", () => {
+  const start = formation(4, 4);
+  const tactics: Tactics = {
+    ...defaults,
+    red: {
+      ...defaults.red,
+      keeper: "red3",
+      profiles: [{ id: "red3", pace: 3, vision: 3, reaction: 3 }],
+    },
+  };
+  const { events, frames } = playTeam(start, field, tactics);
+  const save = events.findIndex((e) => e.kind === "save");
+  assert.ok(save >= 0);
+  assert.equal(events[save].number, 4);
+  assert.equal(events[save + 1].kind, "pass");
+  assert.equal(events[save + 1].number, 4);
+  assert.equal(events[save + 1].side, "red");
+  const d = readDrill({
+    ...fieldwork[0],
+    field,
+    frames,
+    tempo: 0.5,
+    size: 8,
+    tactics,
+  });
+  assert.deepEqual(d.tactics, tactics);
+  assert.throws(() =>
+    readDrill({
+      ...d,
+      tactics: {
+        ...tactics,
+        red: {
+          ...tactics.red,
+          profiles: [{ id: "red3", pace: 6, vision: 3, reaction: 3 }],
+        },
+      },
+    }),
+  );
+  const moves = choreography(d);
+  assert.ok(
+    moves.players.some((key) =>
+      Array.from({ length: 151 }, (_, i) => moves.pose(key, i / 150)!).some(
+        (p) => p.receive < 0 && Math.abs(p.glance ?? 0) > 0.1,
+      ),
+    ),
+  );
+});
+test("pace affects the selected runner without changing the starting position", () => {
+  const f = formation(3, 2);
+  const run = (pace: number) =>
+    playTeam(f, field, {
+      ...defaults,
+      blue: {
+        ...defaults.blue,
+        profiles: [{ id: "blue0", pace, vision: 3, reaction: 3 }],
+      },
+    });
+  assert.ok(run(5).frames[1][0].x > run(1).frames[1][0].x);
 });

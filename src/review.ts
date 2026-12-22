@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { shape } from "./sketch.ts";
+import { pitch } from "./calibration.ts";
 export const tags = [
   "Удачно|Good",
   "Ошибка|Mistake",
@@ -18,6 +19,8 @@ const mark = z.object({
   note: z.string().max(2000),
   /* Drawn over the frame at this moment. */
   draw: z.array(shape).max(60).optional(),
+  /* Where the pitch lines are on this frame. */
+  pitch: pitch.optional(),
 });
 const source = z.discriminatedUnion("kind", [
   z.object({

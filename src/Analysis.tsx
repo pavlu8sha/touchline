@@ -9,7 +9,7 @@ import {
   Square,
   Trash2,
 } from "lucide-react";
-import { today, uid, type Data, type Plan } from "./data";
+import { today, uid, type Data, type Drill, type Plan } from "./data";
 import {
   clock,
   digest,
@@ -26,6 +26,8 @@ import type { T } from "./Editor";
 import { blobs } from "./blobs";
 import { reached } from "./sketch";
 import { useSketch, type Media } from "./Sketch";
+import { distance, toDrill } from "./calibration";
+import { useMatching } from "./Calibration";
 
 type Player = {
   time: () => number;
@@ -294,11 +296,13 @@ export function Analysis({
   t,
   commit,
   toPlan,
+  toBoard,
 }: {
   data: Data;
   t: T;
   commit: (p: Partial<Data>) => boolean;
   toPlan: (block: Plan["blocks"][number]) => void;
+  toBoard: (d: Drill) => void;
 }) {
   const list = data.reviews ?? [];
   const [openId, choose] = useState(""),
@@ -313,7 +317,8 @@ export function Analysis({
     [manual, setManual] = useState(""),
     [start, setStart] = useState(0),
     [drawing, setDrawing] = useState(""),
-    [shown, setShown] = useState("");
+    [shown, setShown] = useState(""),
+    [matching, match] = useState(false);
   const r = list.find((x) => x.id === openId);
   function setOpen(id: string) {
     choose(id);
@@ -379,6 +384,7 @@ export function Analysis({
     run(false);
     player.pause();
     setError("");
+    match(false);
     const old = r.marks.find((m) => m.id === id);
     if (old) {
       player.seek(old.at);
@@ -390,6 +396,8 @@ export function Analysis({
       at: Math.round(player.time() * 10) / 10,
       tag,
       note: note.trim(),
+      /* One picture, so the pitch stays where it was. */
+      pitch: still(r) ? r.marks.find((m) => m.pitch)?.pitch : undefined,
     };
     player.seek(item.at);
     update({ marks: [...r.marks, item] });
@@ -473,25 +481,55 @@ export function Analysis({
     };
   }, [player, drawing]);
   const current = r?.marks.find((m) => m.id === (drawing || shown));
+  const patch = (change: Partial<Review["marks"][number]>) =>
+    update({
+      marks: r!.marks.map((m) =>
+        m.id === current?.id ? { ...m, ...change } : m,
+      ),
+    });
+  const pitch = useMatching({
+    id: current?.id ?? "",
+    value: current?.pitch,
+    shapes: current?.draw ?? [],
+    previous: r?.marks
+      .filter((m) => m !== current && m.pitch?.points.length)
+      .at(-1)?.pitch,
+    change: (next) => patch({ pitch: next }),
+    close: () => match(false),
+    send: (pieces, p) =>
+      toBoard(
+        toDrill(
+          pieces,
+          p,
+          (r!.title || t("Эпизод|Episode")) +
+            (still(r!) ? "" : " · " + clock(current!.at)),
+          current!.note,
+        ),
+      ),
+    t,
+  });
+  const ground = pitch.fit,
+    aiming = matching && !!drawing && !!current;
   const board = useSketch({
     id: drawing,
     shapes: current?.draw ?? [],
     change:
       drawing && current
-        ? (draw) =>
-            update({
-              marks: r!.marks.map((m) =>
-                m.id === drawing
-                  ? { ...m, draw: draw.length ? draw : undefined }
-                  : m,
-              ),
-            })
+        ? (draw) => patch({ draw: draw.length ? draw : undefined })
         : undefined,
     close: () => {
       setDrawing("");
       if (r && !still(r)) setShown("");
     },
     media: player?.media,
+    metres: ground
+      ? (a, b) => {
+          const d = distance(ground, a, b);
+          return d === undefined ? "" : d.toFixed(0) + " " + t("м|m");
+        }
+      : undefined,
+    aim: aiming ? pitch.aim : undefined,
+    match: () => match(true),
     name: r
       ? r.title + (current && !still(r) ? " " + clock(current.at) : "")
       : "",
@@ -694,6 +732,7 @@ export function Analysis({
         </small>
       )}
       {board.bar}
+      {aiming && player?.media && pitch.panel}
       <div className="markBar" hidden={!!drawing}>
         <div className="tools">
           {tags.map((s, i) => (

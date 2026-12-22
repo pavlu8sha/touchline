@@ -1793,6 +1793,7 @@ function App() {
                 if (commit({ draft: { ...p, blocks: [...p.blocks, block] } }))
                   say(t("Разбор добавлен в план|Review added to plan"));
               }}
+              toBoard={(d) => draw(d)}
             />
           ) : page === 4 ? (
             guides()

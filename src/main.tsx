@@ -76,8 +76,9 @@ import { Editor } from "./Editor";
 import { Compose } from "./Compose";
 import { Roll, RollCall, TeamPicker, Teams } from "./Teams";
 import { findTeam, present, rollFor } from "./teams.ts";
-import { Shared, ShareLink } from "./Share";
-import { decode, mark } from "./share.ts";
+import { Shared, SharedDrill, ShareDrill, ShareLink } from "./Share";
+import { decode, decodeDrill, drillMark, mark } from "./share.ts";
+import { FolderBar, FolderPicker } from "./Folders";
 import { Session, unlockSound } from "./Session";
 import {
   type Live,
@@ -233,8 +234,31 @@ function App() {
   /* Plans that arrive as a link, and the one being sent. */
   const [shared, receive] = useState<Plan>(),
     [sending, send] = useState<Plan>();
+  const [scheme, receiveScheme] = useState<Drill>();
   useEffect(() => {
     const read = () => {
+      if (location.hash.startsWith(drillMark))
+        return void decodeDrill(
+          location.hash.slice(drillMark.length),
+          catalogue,
+        ).then(
+          (d) => {
+            if (catalogue.some((c) => c.id === d.id)) {
+              clearLink();
+              return inspect(d);
+            }
+            receiveScheme(d);
+            show("scheme");
+          },
+          () => {
+            clearLink();
+            say(
+              t(
+                "Ссылка на схему повреждена или обрезана. Попросите прислать её ещё раз.|This drawing link is damaged or cut. Ask for it again.",
+              ),
+            );
+          },
+        );
       if (!location.hash.startsWith(mark)) return;
       decode(location.hash.slice(mark.length), catalogue).then(
         (q) => {
@@ -259,8 +283,9 @@ function App() {
      pitch shows it again. */
   const wasShared = useRef(false);
   useEffect(() => {
-    if (wasShared.current && modal !== "shared") clearLink();
-    wasShared.current = modal === "shared";
+    const linked = modal === "shared" || modal === "scheme";
+    if (wasShared.current && !linked) clearLink();
+    wasShared.current = linked;
   }, [modal]);
   function share(q: Plan) {
     send(q);
@@ -490,10 +515,12 @@ function App() {
   const [path, setPath] = useState(-1),
     [variant, variantSet] = useState(-1),
     [visible, more] = useState(24),
-    [compact, density] = useState(false);
+    [compact, density] = useState(false),
+    [folder, openFolder] = useState("");
+  const filed = data.folders?.find((f) => f.id === folder);
   useEffect(
     () => more(24),
-    [mode, path, variant, topic, level, duration, query, fits],
+    [mode, path, variant, topic, level, duration, query, fits, folder],
   );
   const found = list.filter(
     (d) =>
@@ -511,6 +538,7 @@ function App() {
                 : mode === 6
                   ? fieldwork.some((x) => x.id === d.id)
                   : data.favorites.includes(d.id))) &&
+      (!filed || filed.drills.includes(d.id)) &&
       (!topic || d.topic === topic) &&
       (!fits || !warning(d, p)) &&
       (!level || d.level === level) &&
@@ -540,6 +568,7 @@ function App() {
     rank(0);
     limit(0);
     match(false);
+    openFolder("");
   }
   function inspect(d: Drill) {
     pick(d);
@@ -663,6 +692,14 @@ function App() {
           </div>
           {searchbar}
         </div>
+        <FolderBar
+          current={folder}
+          open={(id) => {
+            reset();
+            openFolder(id);
+          }}
+          {...{ data, list, t, commit, undoable }}
+        />
         <div className="tools chips">
           {topics.map((s, i) => (
             <button
@@ -1698,21 +1735,25 @@ function App() {
               ? t("План за минуту|Plan in a minute")
               : modal === "roll"
                 ? t("Кто пришёл|Who came") + " · " + p.team
-                : modal === "share"
-                  ? t("Поделиться планом|Share plan")
-                  : modal === "cine"
-                    ? p.title || t("Тренировка|Session")
-                    : modal === "shared"
-                      ? shared?.title || t("Тренировка|Session")
-                      : modal === "live"
-                        ? live?.plan.title || t("Тренировка|Session")
-                        : modal === "adapt"
-                          ? "Адаптация занятия|Adapt session"
-                          : modal === "log"
-                            ? "Проведённое занятие|Completed session"
-                            : isReport
-                              ? "Отчёт о занятии|Session report"
-                              : "План-конспект|Session outline",
+                : modal === "shareDrill"
+                  ? "Отправить схему|Send drawing"
+                  : modal === "scheme" && scheme
+                    ? scheme.name
+                    : modal === "share"
+                      ? t("Поделиться планом|Share plan")
+                      : modal === "cine"
+                        ? p.title || t("Тренировка|Session")
+                        : modal === "shared"
+                          ? shared?.title || t("Тренировка|Session")
+                          : modal === "live"
+                            ? live?.plan.title || t("Тренировка|Session")
+                            : modal === "adapt"
+                              ? "Адаптация занятия|Adapt session"
+                              : modal === "log"
+                                ? "Проведённое занятие|Completed session"
+                                : isReport
+                                  ? "Отчёт о занятии|Session report"
+                                  : "План-конспект|Session outline",
         );
   return (
     <>
@@ -1959,6 +2000,15 @@ function App() {
               </small>
             )}
             {detail(selected)}
+            <FolderPicker
+              key={selected.id}
+              drill={selected.id}
+              {...{ data, t, commit }}
+            />
+            <button onClick={() => show("shareDrill")}>
+              <Share2 />
+              {t("Отправить ссылкой|Send as a link")}
+            </button>
             <Voice d={selected} t={t} en={en} />
             {!spatial && <Video d={selected} t={t} />}
             {selected.id.startsWith("academy-v1-") && (
@@ -2077,6 +2127,24 @@ function App() {
         )}
         {modal === "share" && sending && (
           <ShareLink p={sending} catalogue={catalogue} en={en} t={t} />
+        )}
+        {modal === "shareDrill" && selected && (
+          <ShareDrill d={selected} catalogue={catalogue} en={en} t={t} />
+        )}
+        {modal === "scheme" && scheme && (
+          <SharedDrill
+            d={scheme}
+            t={t}
+            take={() => {
+              if (!commit({ own: [{ ...scheme, id: uid() }, ...data.own] }))
+                return;
+              close();
+              reset();
+              scope(1);
+              navigate(0);
+              say(t("Схема в «Моих»|Saved to Mine"));
+            }}
+          />
         )}
         {modal === "cine" && <Show plan={p} t={t} />}
         {modal === "shared" && shared && (
@@ -2260,7 +2328,7 @@ function App() {
   );
 }
 function clearLink() {
-  if (location.hash.startsWith(mark))
+  if ([mark, drillMark].some((m) => location.hash.startsWith(m)))
     history.replaceState(
       history.state,
       "",

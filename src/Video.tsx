@@ -9,6 +9,7 @@ import {
   canEncodeVideo,
 } from "mediabunny";
 import { Field } from "./Field";
+import { Gif } from "./Gif";
 import { type Look, scene } from "./scene";
 import { playback } from "./spatial";
 import type { Drill } from "./data";
@@ -164,6 +165,7 @@ export function Video({
         </button>
       )}
       {error && <span role="alert">{error}</span>}
+      {!camera && <Gif d={d} t={t} />}
     </div>
   );
 }

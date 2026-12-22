@@ -1,6 +1,8 @@
 import { z } from "zod";
 import { label, review } from "./review.ts";
 import { match } from "./match.ts";
+import { folder } from "./folders.ts";
+import { guides } from "./guides.ts";
 import { drills, difficulty } from "../studio/catalog.js";
 import { decode, readWorkspace } from "../studio/model.js";
 export const types = [
@@ -64,6 +66,7 @@ const drill = z.object({
   level: num.max(3),
   field: z.string(),
   pitch: z.enum(["full", "half", "blank"]),
+  guides: z.array(z.enum(guides)).max(2).optional(),
   cover: z.int().min(0).max(59).optional(),
   frames: z.array(frame).min(1).max(60),
   balls: z.int().nonnegative(),
@@ -158,6 +161,7 @@ const schema = z.object({
   reviews: z.array(review).optional(),
   labels: z.array(label).max(24).optional(),
   matches: z.array(match).max(500).optional(),
+  folders: z.array(folder).max(50).optional(),
   version: z.literal(2),
   own: z.array(drill),
   favorites: z.array(z.string()),
@@ -211,6 +215,7 @@ export function validate(value: unknown) {
     data.teams ?? [],
     data.reviews ?? [],
     data.matches ?? [],
+    data.folders ?? [],
   ]) {
     if (new Set(group.map((x) => x.id)).size !== group.length)
       throw Error("duplicate");

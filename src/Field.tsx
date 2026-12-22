@@ -1,6 +1,7 @@
 import { playback } from "./spatial";
 import { useMemo, useId, useState, useEffect } from "react";
 import { type Piece, type Drill } from "./data";
+import { guideLines } from "./guides.ts";
 export function Field({
   d,
   frame,
@@ -11,8 +12,9 @@ export function Field({
   numbered?: boolean;
 }) {
   const id = useId().replace(/:/g, "");
-  const all:Piece[] = frame ?? d.frames[0],
-    count = { blue: 0, red: 0 };
+  const all: Piece[] = frame ?? d.frames[0],
+    count = { blue: 0, red: 0 },
+    lines = guideLines(d.pitch, d.guides);
   return (
     <svg viewBox="0 0 300 150" className="pitch" aria-label={d.name} role="img">
       <defs>
@@ -43,6 +45,30 @@ export function Field({
           <path d="M10 36A39 39 0 0 1 10 114 M290 24H222V126H290 M290 50H266V100H290 M222 51Q190 75 222 99" />
         )}
       </g>
+      {!!d.guides?.length && (
+        <g className="guides" stroke="#c2f857" strokeWidth="1" fill="none">
+          {lines.tint.map((v) => (
+            <rect
+              key={v.y}
+              x={lines.left}
+              y={v.y}
+              width={lines.right - lines.left}
+              height={v.height}
+              fill="#c2f8572e"
+              stroke="none"
+            />
+          ))}
+          <path
+            strokeDasharray="5 3"
+            d={
+              lines.x
+                .map((x) => `M${x} ${lines.top}V${lines.bottom}`)
+                .join("") +
+              lines.y.map((y) => `M${lines.left} ${y}H${lines.right}`).join("")
+            }
+          />
+        </g>
+      )}
       {[...all]
         .sort((a, b) => Number(a.x2 === undefined) - Number(b.x2 === undefined))
         .map((o) => {

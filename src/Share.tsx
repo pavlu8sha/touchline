@@ -1,18 +1,24 @@
 import { useEffect, useState } from "react";
 import { Copy, Download, Share2 } from "lucide-react";
 import { type Drill, type Plan, total } from "./data";
-import { encode, mark, roomy } from "./share.ts";
+import { drillMark, encode, encodeDrill, mark, roomy } from "./share.ts";
 import { Field, Motion } from "./Field";
+import { Replay } from "./Replay";
 import { Show } from "./Show";
 import type { T } from "./Editor";
-export function ShareLink({
-  p,
-  catalogue,
+function LinkTools({
+  source,
+  build,
+  title,
+  label,
   en,
   t,
 }: {
-  p: Plan;
-  catalogue: Drill[];
+  source: Plan | Drill;
+  /** The part of the address after the page itself, "#" included. */
+  build: () => Promise<string>;
+  title: string;
+  label: string;
   en: boolean;
   t: T;
 }) {
@@ -22,7 +28,7 @@ export function ShareLink({
   /* Built before the tap: phones open their share sheet only right after one. */
   useEffect(() => {
     let live = true;
-    encode(p, catalogue).then(
+    build().then(
       (code) =>
         live &&
         setLink(
@@ -30,7 +36,6 @@ export function ShareLink({
             location.pathname +
             "?studio=1" +
             (en ? "&lang=en" : "") +
-            mark +
             code,
         ),
       () => live && fail(true),
@@ -38,21 +43,9 @@ export function ShareLink({
     return () => {
       live = false;
     };
-  }, [p, en]);
-  const title = p.title || t("Тренировка|Training session");
+  }, [source, en]);
   return (
-    <div className="shareBox">
-      <h3>{title}</h3>
-      <p>
-        {t(
-          "Получатель откроет план со схемами без регистрации и сможет забрать себе копию. Ваши дальнейшие правки в неё не попадут.|The recipient opens the plan with diagrams without signing up and can keep a copy. Your later edits will not reach it.",
-        )}
-      </p>
-      <p className="warn">
-        {t(
-          "В ссылке есть ваши заметки, и открыть её может любой, кому она попадёт. Не указывайте в них имена детей.|The link carries your notes and anyone who gets it can open it. Keep children's names out of them.",
-        )}
-      </p>
+    <>
       {error && (
         <p role="alert" className="warn">
           {t(
@@ -102,9 +95,44 @@ export function ShareLink({
       <p role="status">{done}</p>
       <input
         readOnly
-        aria-label={t("Ссылка на план|Plan link")}
+        aria-label={label}
         value={link}
         onFocus={(e) => e.target.select()}
+      />
+    </>
+  );
+}
+export function ShareLink({
+  p,
+  catalogue,
+  en,
+  t,
+}: {
+  p: Plan;
+  catalogue: Drill[];
+  en: boolean;
+  t: T;
+}) {
+  const title = p.title || t("Тренировка|Training session");
+  return (
+    <div className="shareBox">
+      <h3>{title}</h3>
+      <p>
+        {t(
+          "Получатель откроет план со схемами без регистрации и сможет забрать себе копию. Ваши дальнейшие правки в неё не попадут.|The recipient opens the plan with diagrams without signing up and can keep a copy. Your later edits will not reach it.",
+        )}
+      </p>
+      <p className="warn">
+        {t(
+          "В ссылке есть ваши заметки, и открыть её может любой, кому она попадёт. Не указывайте в них имена детей.|The link carries your notes and anyone who gets it can open it. Keep children's names out of them.",
+        )}
+      </p>
+      <LinkTools
+        source={p}
+        build={async () => mark + (await encode(p, catalogue))}
+        title={title}
+        label={t("Ссылка на план|Plan link")}
+        {...{ en, t }}
       />
     </div>
   );
@@ -179,6 +207,109 @@ export function Shared({ p, t, take }: { p: Plan; t: T; take: () => void }) {
             </article>
           );
         })}
+      <div className="actions">
+        <button className="lime" onClick={take}>
+          <Download />
+          {t("Забрать себе|Keep a copy")}
+        </button>
+      </div>
+    </div>
+  );
+}
+
+export function ShareDrill({
+  d,
+  catalogue,
+  en,
+  t,
+}: {
+  d: Drill;
+  catalogue: Drill[];
+  en: boolean;
+  t: T;
+}) {
+  return (
+    <div className="shareBox">
+      <h3>{t(d.name)}</h3>
+      <p>
+        {t(
+          "Получатель увидит схему с анимацией и правилами без регистрации и сможет забрать себе копию.|The recipient sees the drawing with its animation and rules without signing up and can keep a copy.",
+        )}
+      </p>
+      <p className="warn">
+        {t(
+          "Открыть ссылку может любой, кому она попадёт. Не указывайте в схеме имена детей.|Anyone who gets the link can open it. Keep children's names out of the drawing.",
+        )}
+      </p>
+      <LinkTools
+        source={d}
+        build={async () => drillMark + (await encodeDrill(d, catalogue))}
+        title={t(d.name)}
+        label={t("Ссылка на схему|Drawing link")}
+        {...{ en, t }}
+      />
+    </div>
+  );
+}
+export function SharedDrill({
+  d,
+  t,
+  take,
+}: {
+  d: Drill;
+  t: T;
+  take: () => void;
+}) {
+  const [moving, play] = useState(d.frames.length > 1),
+    [spatial, deepen] = useState(false);
+  return (
+    <div className="shared">
+      <p>
+        {[
+          "U" + d.age + "+",
+          d.size + " " + t("игр.|players"),
+          d.min + " " + t("мин|min"),
+          d.field + " " + t("м|m"),
+        ].join(" · ")}
+      </p>
+      <div className="switch">
+        {[false, true].map((deep) => (
+          <button
+            key={String(deep)}
+            className={spatial === deep ? "active" : ""}
+            onClick={() => deepen(deep)}
+          >
+            {deep ? "3D" : "2D"}
+          </button>
+        ))}
+      </div>
+      <article>
+        {spatial ? (
+          <Replay d={d} t={t} />
+        ) : moving ? (
+          <Motion d={d} />
+        ) : (
+          <Field d={d} frame={d.frames[d.cover ?? 0] ?? d.frames[0]} />
+        )}
+        {!spatial && d.frames.length > 1 && (
+          <button onClick={() => play(!moving)}>
+            {moving ? t("Стоп|Stop") : t("Анимация|Play")}
+          </button>
+        )}
+        <b>{t(d.goal)}</b>
+        <p>{t(d.rules)}</p>
+        {d.cue && <p className="ask">{t(d.cue)}</p>}
+        {d.easy && (
+          <p>
+            {t("Проще|Easier")}: {t(d.easy)}
+          </p>
+        )}
+        {d.hard && (
+          <p>
+            {t("Сложнее|Harder")}: {t(d.hard)}
+          </p>
+        )}
+      </article>
       <div className="actions">
         <button className="lime" onClick={take}>
           <Download />

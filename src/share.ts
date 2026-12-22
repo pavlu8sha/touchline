@@ -11,6 +11,8 @@ import {
 /* A whole plan inside a link. It sits after "#", so browsers never send it to
    the server. Catalogue drills travel as an id, own drills in full. */
 export const mark = "#plan=";
+/** One drill on its own. */
+export const drillMark = "#drill=";
 /** Telegram cuts messages at 4096 characters. */
 export const roomy = 3800;
 const longest = 200_000,
@@ -140,9 +142,9 @@ async function through(
   }
   return new Uint8Array(await new Blob(parts).arrayBuffer());
 }
-export async function encode(p: Plan, catalogue: Drill[]) {
+async function squeeze(value: unknown) {
   const bytes = await through(
-    new TextEncoder().encode(JSON.stringify(pack(p, catalogue))),
+    new TextEncoder().encode(JSON.stringify(value)),
     new CompressionStream("deflate-raw"),
   );
   let text = "";
@@ -152,7 +154,7 @@ export async function encode(p: Plan, catalogue: Drill[]) {
     .replaceAll("/", "_")
     .replaceAll("=", "");
 }
-export async function decode(code: string, catalogue: Drill[]) {
+async function expand(code: string): Promise<unknown> {
   if (code.length > longest) throw Error("too long");
   const text = atob(code.replaceAll("-", "+").replaceAll("_", "/"));
   const bytes = await through(
@@ -160,5 +162,18 @@ export async function decode(code: string, catalogue: Drill[]) {
     new DecompressionStream("deflate-raw"),
     biggest,
   );
-  return unpack(JSON.parse(new TextDecoder().decode(bytes)), catalogue);
+  return JSON.parse(new TextDecoder().decode(bytes));
+}
+export const encode = (p: Plan, catalogue: Drill[]) =>
+  squeeze(pack(p, catalogue));
+export const decode = async (code: string, catalogue: Drill[]) =>
+  unpack(await expand(code), catalogue);
+export const encodeDrill = (d: Drill, catalogue: Drill[]) =>
+  squeeze({ v: 1, d: packDrill(d, catalogue) });
+/** A catalogue drill keeps its id, a drawing gets a new one. */
+export async function decodeDrill(code: string, catalogue: Drill[]) {
+  const { v, d } = (await expand(code)) as { v: number; d: Exercise };
+  const drill = v === 1 ? unpackDrill(d, catalogue) : undefined;
+  if (!drill) throw Error("format");
+  return drill;
 }

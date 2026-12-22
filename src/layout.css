@@ -728,10 +728,12 @@
 
   /* Plan in a minute */
   dialog.compose,
-  dialog.shared {
+  dialog.shared,
+  dialog.scheme {
     width: 640px;
   }
-  dialog.share {
+  dialog.share,
+  dialog.shareDrill {
     width: 480px;
   }
   .wish {

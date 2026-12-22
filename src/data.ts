@@ -31,6 +31,7 @@ const motion = z
   })
   .refine((v) => v.start < v.end);
 const item = z.object({
+  parriedBy: z.string().optional(),
   motion: motion.optional(),
   id: z.string(),
   type: z.enum(types),

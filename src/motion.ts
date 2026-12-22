@@ -8,6 +8,8 @@ export type Pose = {
   z: number;
   /** Direction the body faces, radians around the vertical axis. */
   glance?: number;
+  surface?: "inside" | "outside" | "sole";
+  dive?: { amount: number; side: number; lift: number; x: number; z: number };
   turn: number;
   /** 0 standing, 1 running. */
   effort: number;
@@ -70,6 +72,38 @@ export function choreography(d: Drill) {
         line.map((p) => ({ ...p, turn: 0, effort: 0, stride: 0 })),
       );
   }
+  const saves = new Map<
+    string,
+    { time: number; side: number; x: number; z: number }[]
+  >();
+  d.frames.forEach((frame, i) => {
+    const ball = frame.find(
+      (p) => p.type === "ball" && p.parriedBy && p.motion?.action === "shot",
+    );
+    if (!ball) return;
+    const keeper = frame.find(
+      (p) => p.id === ball.parriedBy && keepersForFrame(p),
+    );
+    function keepersForFrame(p: Piece) {
+      return (
+        (p.type === "blue" || p.type === "red") &&
+        d.tactics?.[p.type].keeper === p.id
+      );
+    }
+    if (!keeper) return;
+    const key = keyOf(keeper);
+    const side =
+      (keeper.type === "red" ? 1 : -1) * Math.sign(ball.y - keeper.y);
+    saves.set(key, [
+      ...(saves.get(key) ?? []),
+      {
+        time: (i - 1 + (ball.motion?.end ?? 100) / 100) * (d.tempo ?? 1.4),
+        side: side || 1,
+        x: x(ball.x),
+        z: z(ball.y),
+      },
+    ]);
+  });
   const near = (i: number, p: { x: number; z: number }) => {
     let best: { x: number; z: number } | undefined,
       far = Infinity;
@@ -179,8 +213,8 @@ export function choreography(d: Drill) {
             { time, turn, foot: lateral < -0.02 ? -1 : 1, power },
           ]);
         };
-        add(link.first, ball, true);
-        add(link.last, end, false);
+        if (!ball.parriedBy) add(link.first, ball, true);
+        if (!end.parriedBy) add(link.last, end, false);
       }
     }
   // Static diagrams have inferred paths rather than authored contact times.
@@ -306,7 +340,38 @@ export function choreography(d: Drill) {
             ready *
             (1 - scan);
       }
+      let dive: Pose["dive"];
+      for (const save of saves.get(key) ?? []) {
+        const delta = now - save.time;
+        if (delta < -0.44 || delta > 0.65) continue;
+        const t = Math.max(0, 1 - Math.abs(delta) / (delta < 0 ? 0.44 : 0.65));
+        const air = Math.min(1, Math.max(0, (delta + 0.41) / 0.45));
+        dive = {
+          ...save,
+          amount: t * t * (3 - 2 * t),
+          lift: 4 * 0.25 * air * (1 - air),
+        };
+        break;
+      }
+      let surface: Pose["surface"];
+      if (d.tactics && receive && !keepers.has(key)) {
+        const index = Math.min(count, Math.round(receive.time / dt));
+        const p = track[index],
+          q = track[Math.min(count, index + Math.round(0.32 / dt))];
+        const dx = q.x - p.x,
+          dz = q.z - p.z;
+        const across =
+          dx * Math.cos(receive.turn) - dz * Math.sin(receive.turn);
+        surface =
+          Math.hypot(dx, dz) < 0.22
+            ? "sole"
+            : across * receive.foot > 0.18
+              ? "outside"
+              : "inside";
+      }
       return {
+        dive,
+        surface,
         glance,
         x: mix(a.x, b.x, u),
         z: mix(a.z, b.z, u),

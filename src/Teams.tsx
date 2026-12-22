@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Check, Plus, Trash2, Users, X } from "lucide-react";
+import { Check, Plus, Shirt, Trash2, Users, X } from "lucide-react";
 import {
   type Attendance,
   type Data,
@@ -7,8 +7,11 @@ import {
   type Plan,
   type Team,
   issues,
+  today,
   uid,
 } from "./data";
+import { MatchView } from "./Match";
+import { newMatch } from "./match.ts";
 import {
   better,
   findTeam,
@@ -187,10 +190,32 @@ export function Teams({
     [text, setText] = useState(""),
     [error, warn] = useState("");
   const names = newPlayers(text);
+  const [matchId, open] = useState("");
+  const m = data.matches?.find((x) => x.id === matchId),
+    side = m && teams.find((g) => g.id === m.team);
+  if (m && side)
+    return (
+      <MatchView
+        key={m.id}
+        {...{ m, data, t, commit }}
+        team={side}
+        close={() => {
+          open("");
+          window.scrollTo(0, 0);
+        }}
+      />
+    );
   return (
     <>
       {teams.map((g) => (
-        <TeamCard key={g.id} {...{ g, data, t, commit, undoable }} />
+        <TeamCard
+          key={g.id}
+          {...{ g, data, t, commit, undoable }}
+          open={(id) => {
+            open(id);
+            window.scrollTo(0, 0);
+          }}
+        />
       ))}
       <form
         className="row teamForm"
@@ -273,13 +298,18 @@ function TeamCard({
   t,
   commit,
   undoable,
+  open,
 }: {
   g: Team;
   data: Data;
   t: T;
   commit: (change: Partial<Data>) => boolean;
   undoable: (change: Partial<Data>, text: string) => void;
+  open: (match: string) => void;
 }) {
+  const matches = (data.matches ?? [])
+    .filter((x) => x.team === g.id)
+    .sort((a, b) => b.date.localeCompare(a.date));
   const [text, setText] = useState(""),
     [name, setName] = useState(g.name),
     [error, warn] = useState("");
@@ -367,6 +397,29 @@ function TeamCard({
         </button>
       </form>
       {error && <p role="alert">{error}</p>}
+      <div className="tools matchList">
+        {matches.map((x) => (
+          <button key={x.id} onClick={() => open(x.id)}>
+            <Shirt />
+            {x.opponent.trim() || t("Матч|Match")}
+            {x.date &&
+              " · " + x.date.split("-").reverse().slice(0, 2).join(".")}
+          </button>
+        ))}
+        {!!g.players.length && (
+          <button
+            className="dark"
+            onClick={() => {
+              const fresh = newMatch(g, today(), matches[0]);
+              if (commit({ matches: [fresh, ...(data.matches ?? [])] }))
+                open(fresh.id);
+            }}
+          >
+            <Plus />
+            {t("Состав на матч|Match line-up")}
+          </button>
+        )}
+      </div>
       <details>
         <summary>{t("Настройки группы|Team settings")}</summary>
         <form
@@ -411,12 +464,15 @@ function TeamCard({
             if (
               await ask(
                 t,
-                "Удалить группу и список игроков? Проведённые занятия останутся в журнале.|Delete the team and its players? Completed sessions stay in the journal.",
+                "Удалить группу, список игроков и составы на матчи? Проведённые занятия останутся в журнале.|Delete the team, its players and match line-ups? Completed sessions stay in the journal.",
                 "Удалить|Delete",
                 true,
               )
             )
-              commit({ teams: teams.filter((x) => x.id !== g.id) });
+              commit({
+                teams: teams.filter((x) => x.id !== g.id),
+                matches: data.matches?.filter((x) => x.team !== g.id),
+              });
           }}
         >
           <Trash2 />

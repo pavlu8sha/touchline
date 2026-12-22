@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { label, review } from "./review.ts";
+import { match } from "./match.ts";
 import { drills, difficulty } from "../studio/catalog.js";
 import { decode, readWorkspace } from "../studio/model.js";
 export const types = [
@@ -102,6 +103,7 @@ const team = z.object({
         id: z.string(),
         name: z.string().trim().min(1).max(40),
         added: z.iso.date().optional(),
+        number: z.int().min(1).max(99).optional(),
       }),
     )
     .max(60),
@@ -155,6 +157,7 @@ const schema = z.object({
   market: z.array(listing).optional(),
   reviews: z.array(review).optional(),
   labels: z.array(label).max(24).optional(),
+  matches: z.array(match).max(500).optional(),
   version: z.literal(2),
   own: z.array(drill),
   favorites: z.array(z.string()),
@@ -207,6 +210,7 @@ export function validate(value: unknown) {
     data.market ?? [],
     data.teams ?? [],
     data.reviews ?? [],
+    data.matches ?? [],
   ]) {
     if (new Set(group.map((x) => x.id)).size !== group.length)
       throw Error("duplicate");

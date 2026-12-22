@@ -1,5 +1,4 @@
 import { useEffect, useState } from "react";
-import { loadAthlete } from "./athlete";
 import { Replay } from "./Replay";
 import { rondo } from "./rondo";
 import type { T } from "./Editor";
@@ -11,10 +10,12 @@ export function RondoLab({ t, back }: { t: T; back: () => void }) {
     [rig, choose] = useState(true);
   useEffect(() => {
     let live = true;
-    loadAthlete().then(
-      () => live && set("ready"),
-      () => live && set("error"),
-    );
+    import("./stage")
+      .then((stage) => stage.loadAthlete())
+      .then(
+        () => live && set("ready"),
+        () => live && set("error"),
+      );
     return () => {
       live = false;
     };

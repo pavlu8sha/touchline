@@ -5,10 +5,14 @@ import { createClient } from "@supabase/supabase-js";
 import { useState, useEffect, useRef } from "react";
 import { validate, type Data } from "./data";
 import type { T } from "./Editor";
-const env = import.meta.env;
+/* Written out in full, so a build without these settings drops the library. */
 const client =
-  env.VITE_SUPABASE_URL && env.VITE_SUPABASE_PUBLISHABLE_KEY
-    ? createClient(env.VITE_SUPABASE_URL, env.VITE_SUPABASE_PUBLISHABLE_KEY)
+  import.meta.env.VITE_SUPABASE_URL &&
+  import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY
+    ? createClient(
+        import.meta.env.VITE_SUPABASE_URL,
+        import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY,
+      )
     : null;
 export function Cloud({
   data,

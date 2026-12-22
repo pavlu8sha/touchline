@@ -1,17 +1,10 @@
 import { useEffect, useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
 import { flushSync } from "react-dom";
-import {
-  Output,
-  BufferTarget,
-  Mp4OutputFormat,
-  CanvasSource,
-  canEncodeVideo,
-} from "mediabunny";
+import type { Output } from "mediabunny";
 import { Field } from "./Field";
 import { Gif } from "./Gif";
-import { loadAthlete } from "./athlete";
-import { type Look, scene } from "./scene";
+import type { Look, scene } from "./scene";
 import { playback } from "./spatial";
 import type { Drill } from "./data";
 import type { T } from "./Editor";
@@ -55,6 +48,13 @@ export function Video({
       const ctx = canvas.getContext("2d")!;
       if (seconds > 180) throw new RangeError();
       const bitrate = 4500000;
+      const {
+        Output,
+        BufferTarget,
+        Mp4OutputFormat,
+        CanvasSource,
+        canEncodeVideo,
+      } = await import("mediabunny");
       if (
         !window.VideoEncoder ||
         !(await canEncodeVideo("avc", { width: w, height: h, bitrate }))
@@ -68,8 +68,9 @@ export function Video({
       const source = new CanvasSource(canvas, { codec: "avc", bitrate });
       output.addVideoTrack(source, { frameRate: fps });
       if (camera) {
-        await loadAthlete().catch(() => {});
-        engine = scene(layer, d, true);
+        const stage = await import("./stage");
+        await stage.loadAthlete().catch(() => {});
+        engine = stage.scene(layer, d, true);
       }
       await output.start();
       const count = Math.ceil((seconds + 1) * fps);

@@ -2,17 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 import { createRoot } from "react-dom/client";
 import { Film } from "lucide-react";
-import {
-  ALL_FORMATS,
-  BlobSource,
-  BufferTarget,
-  CanvasSink,
-  CanvasSource,
-  Input,
-  Mp4OutputFormat,
-  Output,
-  canEncodeVideo,
-} from "mediabunny";
+import type { Input, Output } from "mediabunny";
 import type { T } from "./Editor";
 import { distance, fit, ready } from "./calibration";
 import { clock, sorted, type Mark } from "./review";
@@ -52,14 +42,26 @@ export function Reel({
     stop.current = job;
     warn("");
     set(0);
-    const input = new Input({
-      source: new BlobSource(file),
-      formats: ALL_FORMATS,
-    });
+    let input: Input | undefined;
     const box = document.createElement("div"),
       root = createRoot(box);
     let output: Output | undefined;
     try {
+      const {
+        ALL_FORMATS,
+        BlobSource,
+        BufferTarget,
+        CanvasSink,
+        CanvasSource,
+        Input,
+        Mp4OutputFormat,
+        Output,
+        canEncodeVideo,
+      } = await import("mediabunny");
+      input = new Input({
+        source: new BlobSource(file),
+        formats: ALL_FORMATS,
+      });
       const track = await input.getPrimaryVideoTrack();
       if (!track || !(await track.canDecode())) throw Error("decode");
       const bitrate = 4500000;
@@ -213,7 +215,7 @@ export function Reel({
       if (output?.state === "started") await output.cancel().catch(() => {});
     } finally {
       root.unmount();
-      input.dispose();
+      input?.dispose();
       stop.current = null;
       set(-1);
     }

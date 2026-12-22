@@ -1,3 +1,4 @@
+import { TeamPlay } from "./TeamPlay";
 import { Studio } from "./Studio";
 import { ask } from "./ask";
 import { Video } from "./Video";
@@ -161,15 +162,31 @@ export function Editor({
     [shape, shapeSet] = useState("2-3-1"),
     [picked, pick] = useState(""),
     [ghost, trail] = useState<number[]>();
-  const undo = useRef<{ frames: Piece[][]; index: number }[]>([]),
+  const snapshot = (withSetup = false) => ({
+    ...(withSetup
+      ? {
+          name: d.name,
+          topic: d.topic,
+          field: d.field,
+          bibs: d.bibs,
+          goals: d.goals,
+        }
+      : {}),
+    frames: d.frames,
+    index,
+    tactics: d.tactics,
+    tempo: d.tempo,
+    cover: d.cover,
+  });
+  const undo = useRef<ReturnType<typeof snapshot>[]>([]),
     drag = useRef<
       { p: Piece; x: number; y: number; moved?: boolean } | undefined
     >(undefined),
     frame = d.frames[index];
   const redo = useRef<typeof undo.current>([]);
-  const remember = () => {
+  const remember = (setup = false) => {
     redo.current = [];
-    undo.current = [...undo.current.slice(-49), { frames: d.frames, index }];
+    undo.current = [...undo.current.slice(-49), snapshot(setup)];
   };
   const change = (patch: Partial<Drill>) => set((v) => ({ ...v, ...patch }));
   function update(next: Piece[]) {
@@ -420,10 +437,11 @@ export function Editor({
               pick("");
               const prev = undo.current.pop();
               if (prev) {
-                redo.current.push({ frames: d.frames, index });
+                redo.current.push(snapshot(prev.name !== undefined));
                 play(false);
                 go(prev.index);
-                change({ frames: prev.frames });
+                const { index: _, ...patch } = prev;
+                change(patch);
               }
             }}
           >
@@ -436,11 +454,12 @@ export function Editor({
             onClick={() => {
               const next = redo.current.pop();
               if (next) {
-                undo.current.push({ frames: d.frames, index });
+                undo.current.push(snapshot(next.name !== undefined));
                 point(undefined);
                 play(false);
                 go(next.index);
-                change({ frames: next.frames });
+                const { index: _, ...patch } = next;
+                change(patch);
               }
             }}
           >
@@ -559,6 +578,40 @@ export function Editor({
             />
           </label>
         )}
+        <TeamPlay
+          d={d}
+          t={t}
+          first={() => {
+            go(0);
+            play(false);
+            set3(false);
+            choose(MOVE);
+            point(undefined);
+            pick("");
+          }}
+          replace={async (patch) => {
+            if (
+              (d.frames.length > 1 ||
+                (patch.frames?.length === 1 && frame.length > 0)) &&
+              !(await ask(
+                t,
+                "Заменить кадры в этой копии? Действие можно отменить.|Replace frames in this copy? You can undo this.",
+                "Заменить|Replace",
+              ))
+            )
+              return false;
+            remember(true);
+            change(patch);
+            go(0);
+            point(undefined);
+            pick("");
+            play(false);
+            set3(false);
+            choose(MOVE);
+            warn("");
+            return true;
+          }}
+        />
         <div className="tools frameBar">
           {d.frames.map((_, i) => (
             <button

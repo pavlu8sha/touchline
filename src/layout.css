@@ -1464,3 +1464,70 @@
     grid-template-columns: minmax(0, 1fr);
   }
 }
+.teamPlay {
+  padding: 12px;
+  background: #f0f5f3;
+  color: #123433;
+  border-radius: 14px;
+  min-width: 0;
+}
+.teamPlay summary {
+  font-weight: 750;
+  cursor: pointer;
+}
+.teamPlay .sides {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+  margin-bottom: 10px;
+}
+.teamPlay fieldset {
+  min-width: 0;
+  margin: 0;
+  border: 1px solid #c9d8d4;
+  background: white;
+  border-radius: 12px;
+  padding: 6px 10px;
+}
+.teamPlay legend {
+  font-weight: 800;
+  color: #1758ad;
+}
+.teamPlay fieldset + fieldset legend {
+  color: #b6422b;
+}
+.teamPlay .sides label {
+  display: grid;
+  gap: 4px;
+  margin: 6px 0;
+}
+.teamPlay .sides select,
+.teamPlay input {
+  min-width: 0;
+  width: 100%;
+  accent-color: #19594f;
+}
+.teamPlay .playEvents {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+  max-height: 126px;
+  overflow: auto;
+  margin: 12px 0;
+}
+.teamPlay [data-side] {
+  border-left: 4px solid #266add;
+  font-size: 12px;
+}
+.teamPlay [data-side="red"] {
+  border-color: #e9593d;
+}
+.teamPlay button[aria-pressed="true"] {
+  background: #153936;
+  color: white;
+}
+@media (max-width: 520px) {
+  .teamPlay .sides {
+    grid-template-columns: 1fr;
+  }
+}

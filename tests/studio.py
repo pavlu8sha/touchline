@@ -36,7 +36,7 @@ with sync_playwright() as pw:
     assert studio.evaluate("e=>e.scrollWidth<=e.clientWidth+1")
     p.set_viewport_size({"width":1440,"height":990})
     click("3D")
-    p.get_by_label("Camera",exact=True).select_option("a4")
+    p.get_by_label("Camera",exact=True).select_option("bluea4")
     p.get_by_label("Следить за мячом").uncheck()
     p.get_by_label("Следить за мячом").check()
     click("Кадр 5")

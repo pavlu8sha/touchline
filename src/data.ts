@@ -40,6 +40,8 @@ const item = z.object({
   x2: unit.optional(),
   y2: height.optional(),
   bend: z.number().min(-80).max(80).optional(),
+  /* Where the player looks, degrees clockwise from the right. */
+  look: z.number().min(0).max(360).optional(),
 });
 const frame = z.array(item).max(500);
 const behaviour = z.object({
@@ -331,6 +333,11 @@ export function interpolate(a: Piece[], b: Piece[], t: number) {
       if (start !== undefined && end !== undefined)
         out[k] = start + (end - start) * t;
     }
+    /* The head turns the short way round. */
+    if (p.look !== undefined && q.look !== undefined)
+      out.look =
+        (p.look + (((((q.look - p.look) % 360) + 540) % 360) - 180) * t + 360) %
+        360;
     return out;
   });
 }

@@ -32,6 +32,7 @@ import { useMatching } from "./Calibration";
 import { addLabel, key, kindName, kinds, kindsFor, momentText } from "./tally";
 import { Tally } from "./Tally";
 import { Reel } from "./Reel";
+import { useTracking } from "./Tracking";
 import { findTeam } from "./teams";
 
 type Player = {
@@ -477,12 +478,23 @@ export function Analysis({
     }, 250);
     return () => clearInterval(id);
   }, [running, player]);
+  const tracking = useTracking({
+    r,
+    media: player?.media instanceof HTMLVideoElement ? player.media : undefined,
+    team,
+    named,
+    busy: !!drawing,
+    save: (tracks) => update({ tracks }),
+    start: () => run(false),
+    toBoard,
+    t,
+  });
   /* Playback stops on a frame with a drawing, shows it, then goes on. */
   const drawn = useRef(marks);
   drawn.current = marks;
   useEffect(() => {
     const v = player?.media;
-    if (!(v instanceof HTMLVideoElement) || drawing) return;
+    if (!(v instanceof HTMLVideoElement) || drawing || tracking.active) return;
     let last = v.currentTime,
       wait = 0,
       on: number | undefined;
@@ -514,7 +526,7 @@ export function Analysis({
       clearInterval(id);
       clear();
     };
-  }, [player, drawing]);
+  }, [player, drawing, tracking.active]);
   const current = r?.marks.find((m) => m.id === (drawing || shown));
   const patch = (change: Partial<Review["marks"][number]>) =>
     update({
@@ -570,7 +582,12 @@ export function Analysis({
       : "",
     t,
   });
-  const layer = current && player?.media ? board.layer : null;
+  const layer = (
+    <>
+      {tracking.layer}
+      {current && player?.media && !tracking.active ? board.layer : null}
+    </>
+  );
   useEffect(() => {
     const press = (e: KeyboardEvent) => {
       const el = e.target as HTMLElement;
@@ -581,7 +598,8 @@ export function Analysis({
         !["INPUT", "TEXTAREA", "SELECT"].includes(el.tagName) &&
         r &&
         player &&
-        !drawing
+        !drawing &&
+        !tracking.active
       ) {
         e.preventDefault();
         if (still(r)) sketch();
@@ -597,6 +615,7 @@ export function Analysis({
         !still(r) &&
         player &&
         !drawing &&
+        !tracking.active &&
         types[+e.key - 1]
       ) {
         e.preventDefault();
@@ -777,7 +796,13 @@ export function Analysis({
           {layer}
         </PictureView>
       ) : (
-        <FileView key={r.id} r={r} ready={setPlayer} t={t} drawing={!!drawing}>
+        <FileView
+          key={r.id}
+          r={r}
+          ready={setPlayer}
+          t={t}
+          drawing={!!drawing || tracking.active}
+        >
           {layer}
         </FileView>
       )}
@@ -788,7 +813,7 @@ export function Analysis({
           )}
         </small>
       )}
-      {!still(r) && !drawing && (
+      {!still(r) && !drawing && !tracking.active && (
         <div className="tools kickoff">
           {(["first", "second"] as const).map((half, i) => {
             const at = r.kickoff?.[half],
@@ -827,9 +852,10 @@ export function Analysis({
           })}
         </div>
       )}
+      {tracking.panel}
       {board.bar}
       {aiming && player?.media && pitch.panel}
-      <div className="markBar" hidden={!!drawing}>
+      <div className="markBar" hidden={!!drawing || tracking.active}>
         <div className="tools">
           {types.map((k, i) => (
             <button
@@ -1038,12 +1064,19 @@ export function Analysis({
           </button>
         )}
         {r.source.kind === "file" && !still(r) && (
-          <Reel file={player?.file} marks={marks} name={r.title} t={t} />
+          <Reel
+            tracks={r.tracks}
+            file={player?.file}
+            marks={marks}
+            name={r.title}
+            t={t}
+          />
         )}
         <small>
           {marks.length} / {r.marks.length}
         </small>
       </div>
+      {tracking.list}
       <ol className="marks">
         {marks.map((m, i) => (
           <li key={m.id} className={m.id === current?.id ? "now" : ""}>

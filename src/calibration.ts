@@ -94,6 +94,8 @@ function spread(p: Point[]) {
 export type Fit = {
   /** Place on the pitch in metres, or nothing above the horizon. */
   map: (at: Point) => [number, number] | undefined;
+  /** The other way: a place in metres of a 105 × 68 pitch, on the frame. */
+  back: (at: [number, number]) => Point | undefined;
   /** Largest miss among the reference points, m. */
   error: number;
 };
@@ -142,7 +144,25 @@ export function fit(p: Pitch): Fit | "few" | "line" | "mixed" {
       return Math.hypot(x - to[i][0] * p.length, y - to[i][1] * p.width);
     }),
   );
-  return { map, error };
+  /* The inverse up to a factor, which the division takes away. */
+  const inv = [
+    [h[4] - h[5] * h[7], h[2] * h[7] - h[1], h[1] * h[5] - h[2] * h[4]],
+    [h[5] * h[6] - h[3], h[0] - h[2] * h[6], h[2] * h[3] - h[0] * h[5]],
+    [
+      h[3] * h[7] - h[4] * h[6],
+      h[1] * h[6] - h[0] * h[7],
+      h[0] * h[4] - h[1] * h[3],
+    ],
+  ];
+  const back = (at: [number, number]): Point | undefined => {
+    const [x, y, w] = inv.map(
+      (r) => (r[0] * at[0]) / L + (r[1] * at[1]) / W + r[2],
+    );
+    if (Math.abs(w) < 1e-12) return undefined;
+    const q: Point = [x / w, y / w];
+    return depth(q) * side > 1e-6 ? q : undefined;
+  };
+  return { map, back, error };
 }
 export const ready = (f: ReturnType<typeof fit>): f is Fit =>
   typeof f !== "string";
@@ -188,7 +208,8 @@ export function place(p: Pitch, at?: [number, number]) {
   return { x: keep(step(along, x), 300), y: keep(step(across, y), 150) };
 }
 /** Red marks are opponents, any other colour is the coach's team. */
-export const side = (s: Shape) => (s.color === 2 ? "red" : "blue");
+export const side = (s: Pick<Shape, "color">) =>
+  s.color === 2 ? "red" : "blue";
 export const isPlayer = (s: Shape) => s.kind === "ring" || s.kind === "spot";
 /** Players, arrows and zones of a drawing on the tactical board. */
 export function toBoard(shapes: Shape[], p: Pitch, f: Fit) {

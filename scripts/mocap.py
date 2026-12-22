@@ -6,7 +6,7 @@ from scipy.spatial.transform import Rotation
 REV = "09a07f54f3bbb58797325f009282d0b2048a2871"
 
 def capture(clip):
-    path = f"repos/una-dinosauria/cmu-mocap/contents/data/010/{clip}.bvh?ref={REV}"
+    path = f"repos/una-dinosauria/cmu-mocap/contents/data/{int(clip.split('_')[0]):03d}/{clip}.bvh?ref={REV}"
     raw = subprocess.check_output(["gh","api",path,"-H","Accept: application/vnd.github.raw+json"]).decode()
     hierarchy, motion = raw.split("MOTION")
     joints, stack, parent, offset = [], [], {}, {}

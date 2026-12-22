@@ -17,6 +17,7 @@ test("planted toe and heel stay still in world space throughout each stance", as
   const moves = choreography(rondo),
     { x, z } = ground(rondo);
   let passes = 0,
+    receptions = 0,
     worst = 0,
     count = 0;
   for (const key of moves.players) {
@@ -29,9 +30,11 @@ test("planted toe and heel stay still in world space throughout each stance", as
     };
     const pose = stride(gltf.scene, red, moves.seconds, sample, ball);
     if (!red)
-      for (const release of [0.5, 1.5, 2.5, 3.5, 4.5]) {
-        if (sample(release).kick !== 0) continue;
-        passes++;
+      for (const release of [0.5, 1, 1.5, 2, 2.5, 3, 3.5, 4, 4.5, 5]) {
+        const kick = sample(release).kick === 0;
+        if (kick) passes++;
+        else if (sample(release).receive === 0) receptions++;
+        else continue;
         const sole = (at: number, side: string) => {
           pose(at);
           const ankle = gltf.scene.getObjectByName("Ankle" + side)!;
@@ -52,7 +55,10 @@ test("planted toe and heel stay still in world space throughout each stance", as
           );
         });
         assert.ok(Math.min(...drift) < 0.001, JSON.stringify(drift));
-        assert.ok(Math.max(...drift) > 0.12);
+        assert.ok(
+          Math.max(...drift) > (kick ? 0.12 : 0.025),
+          JSON.stringify(drift),
+        );
       }
     for (const side of [1, -1]) {
       const foot = gltf.scene.getObjectByName(
@@ -85,6 +91,7 @@ test("planted toe and heel stay still in world space throughout each stance", as
     }
   }
   assert.equal(passes, 5);
+  assert.equal(receptions, 5);
   assert.ok(count > 400);
   assert.ok(worst < 0.001);
 });
@@ -102,4 +109,19 @@ test("capture interpolation preserves the contact and distinct source swings", (
     assert.ok(captureAt(clip, -0.125)[11] < 0);
     assert.ok(captureAt(clip, 0.125)[11] > 0);
   }
+});
+
+import { footwork, sampleGait } from "../src/footwork.ts";
+test("running loops, cuts mirror and braking blends out after control", () => {
+  assert.deepEqual(sampleGait("run", 0), sampleGait("run", 1));
+  const cut = sampleGait("turn", 0.5),
+    opposite = sampleGait("turn", 0.5, true);
+  assert.equal(opposite[1], -cut[1]);
+  assert.equal(opposite[7], cut[11]);
+  const base = footwork(0.33, 0.8, 0, 0, Infinity);
+  assert.deepEqual(base, footwork(0.33, 0.8, 0, 0, 0.25));
+  assert.notDeepEqual(base, footwork(0.33, 0.8, 0, 0, 0));
+  assert.notDeepEqual(base, footwork(0.33, 0.8, 0, 0.8, Infinity));
+  assert.notDeepEqual(base, footwork(0.33, 0.8, 1, 0, Infinity));
+  assert.deepEqual(base, footwork(0.33, 0.8, 0, 0, Infinity));
 });

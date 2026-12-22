@@ -168,6 +168,27 @@ export function Replay({ d, t }: { d: Drill; t: T }) {
           </select>
         </div>
       )}
+      {d.frames.length > 1 && (
+        <div className="tools">
+          {d.frames.map((_, i) => (
+            <button
+              key={i}
+              aria-label={t("Кадр|Frame") + " " + (i + 1)}
+              className={
+                Math.round(progress * (d.frames.length - 1)) === i
+                  ? "active"
+                  : ""
+              }
+              onClick={() => {
+                run(false);
+                seek(i / (d.frames.length - 1));
+              }}
+            >
+              {i + 1}
+            </button>
+          ))}
+        </div>
+      )}
       <Video {...{ d, t, speed }} camera={{ angle, tilt, zoom, paths }} />{" "}
       <small>
         {t(

@@ -1,5 +1,6 @@
-import { useId, useState, useEffect } from "react";
-import { type Piece, type Drill, interpolate } from "./data";
+import { playback } from "./spatial";
+import { useMemo, useId, useState, useEffect } from "react";
+import { type Piece, type Drill } from "./data";
 export function Field({
   d,
   frame,
@@ -141,6 +142,7 @@ export function Field({
   );
 }
 export function Motion({ d }: { d: Drill }) {
+  const play = useMemo(() => playback(d), [d]);
   const [pos, set] = useState(0);
   useEffect(() => {
     if (d.frames.length < 2) return;
@@ -159,11 +161,7 @@ export function Motion({ d }: { d: Drill }) {
     handle = requestAnimationFrame(loop);
     return () => cancelAnimationFrame(handle);
   }, [d]);
-  const i = Math.floor(pos);
   return (
-    <Field
-      d={d}
-      frame={interpolate(d.frames[i], d.frames[i + 1] ?? d.frames[i], pos - i)}
-    />
+    <Field d={d} frame={play.at(pos / Math.max(1, d.frames.length - 1))} />
   );
 }

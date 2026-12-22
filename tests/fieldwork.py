@@ -12,7 +12,7 @@ with sync_playwright() as pw:
     def click(name):
         p.get_by_role("button",name=name,exact=True).first.click()
     click("Из конспектов")
-    expect(p.locator(".card .view")).to_have_count(8)
+    expect(p.locator(".card .view")).to_have_count(16)
     if os.getenv("SCREEN_DIR"):
         p.screenshot(path=os.environ["SCREEN_DIR"]+"/Fieldwork.png")
     p.locator(".card .view").nth(3).click()
@@ -20,6 +20,13 @@ with sync_playwright() as pw:
     click("Стоп")
     click("3D")
     expect(p.locator("dialog[open] canvas").first).to_be_visible()
+    click("Кадр 3")
+    expect(p.get_by_label("3D time")).to_have_value("0.5")
+    click("Кадр 5")
+    click("Кадр 3")
+    expect(p.get_by_label("3D time")).to_have_value("0.5")
+    if os.getenv("SCREEN_DIR"):
+        p.locator("dialog[open] canvas").first.screenshot(path=os.environ["SCREEN_DIR"]+"/Motion-3D.png")
     click("2D")
     click("Мой вариант")
     p.get_by_label("Название", exact=True).fill("Synthetic 4v2")

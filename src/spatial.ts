@@ -92,3 +92,68 @@ export function playback(d: Drill) {
   }
   return { at, seconds, illustration: routes.size > 0 };
 }
+
+// Use metres along the authored path, independent of frame rate and seek history.
+export function movement(d: Drill, play = playback(d)) {
+  const [w, h] = dimensions(d.field);
+  const delta = (a: Piece, b: Piece) => ({
+    dx: ((b.x - a.x) * w) / 300,
+    dz: ((b.y - a.y) * h) / 150,
+  });
+  const length = (a: Piece, b: Piece) => {
+    const { dx, dz } = delta(a, b);
+    return Math.hypot(dx, dz);
+  };
+  const frames = d.frames.map((frame) => new Map(frame.map((p) => [p.id, p])));
+  const travelled: Map<string, number>[] = [];
+  for (const [i, frame] of frames.entries()) {
+    const distances = new Map<string, number>();
+    for (const p of frame.values()) {
+      const prev = frames[i - 1]?.get(p.id);
+      distances.set(
+        p.id,
+        prev ? (travelled[i - 1].get(p.id) ?? 0) + length(prev, p) : 0,
+      );
+    }
+    travelled.push(distances);
+  }
+  return (progress: number, points: Piece[]) => {
+    const i = Math.floor(progress * (frames.length - 1));
+    const window = play.seconds ? 0.045 / play.seconds : 0;
+    const left = Math.max(progress - window, 0),
+      right = Math.min(progress + window, 1);
+    const sample = (t: number) => new Map(play.at(t).map((p) => [p.id, p]));
+    const before = sample(left),
+      after = sample(right);
+    const balls = points.filter((p) => p.type === "ball");
+    return (p: Piece) => {
+      const start = frames[i].get(p.id) ?? p;
+      const distance = (travelled[i].get(p.id) ?? 0) + length(start, p);
+      const { dx, dz } = delta(before.get(p.id) ?? p, after.get(p.id) ?? p);
+      const speed =
+        Math.hypot(dx, dz) / Math.max(0.001, (right - left) * play.seconds);
+      const pace = Math.min(1, speed / 3);
+      let nearest: Piece | undefined,
+        gap = Infinity;
+      for (const ball of balls) {
+        const range = length(p, ball);
+        if (range < gap) {
+          nearest = ball;
+          gap = range;
+        }
+      }
+      const face = nearest && gap < 3 ? delta(p, nearest) : null;
+      const yaw =
+        speed > 0.05
+          ? Math.atan2(dx, dz)
+          : face
+            ? Math.atan2(face.dx, face.dz)
+            : p.type === "blue"
+              ? Math.PI / 2
+              : -Math.PI / 2;
+      const touch =
+        nearest && gap < 0.9 ? Math.max(0, 1 - Math.abs(gap - 0.48) / 0.42) : 0;
+      return { distance, pace, yaw, touch, dx, dz };
+    };
+  };
+}

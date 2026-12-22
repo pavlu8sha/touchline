@@ -1,6 +1,6 @@
 import * as T from "three";
 import type { Drill, Piece } from "./data";
-import { dimensions, playback } from "./spatial";
+import { dimensions, playback, movement } from "./spatial";
 
 export function scene(canvas: HTMLCanvasElement, d: Drill, output = false) {
   const renderer = new T.WebGLRenderer({
@@ -17,7 +17,8 @@ export function scene(canvas: HTMLCanvasElement, d: Drill, output = false) {
   sun.position.set(-10, 18, 8);
   world.add(sun);
   const [w, h] = dimensions(d.field),
-    play = playback(d);
+    play = playback(d),
+    pose = movement(d, play);
   const x = (n: number) => (n / 300 - 0.5) * w,
     z = (n: number) => (n / 150 - 0.5) * h;
   const box = new T.BoxGeometry(),
@@ -87,10 +88,7 @@ export function scene(canvas: HTMLCanvasElement, d: Drill, output = false) {
     transparent: true,
     opacity: 0.38,
   });
-  const actors = new Map<
-    string,
-    { g: T.Group; joints: T.Group[]; length: number }
-  >();
+  const actors = new Map<string, { g: T.Group; joints: T.Group[] }>();
   const model = (p: Piece) => {
     const g = new T.Group(),
       joints: T.Group[] = [];
@@ -187,10 +185,9 @@ export function scene(canvas: HTMLCanvasElement, d: Drill, output = false) {
       m.position.set(0.08, 0.024, -0.14);
       g.add(m);
     }
-    return { g, joints, length: 0 };
+    return { g, joints };
   };
-  let last = -1,
-    previous: Piece[] = [];
+
   function draw(
     progress: number,
     yaw: number,
@@ -198,7 +195,8 @@ export function scene(canvas: HTMLCanvasElement, d: Drill, output = false) {
     zoom: number,
     paths: boolean,
   ) {
-    const points = play.at(progress);
+    const points = play.at(progress),
+      motion = pose(progress, points);
     for (const { g } of actors.values()) g.visible = false;
     for (const p of points) {
       const key = p.type + p.id;
@@ -230,57 +228,33 @@ export function scene(canvas: HTMLCanvasElement, d: Drill, output = false) {
         }
       }
       if (joints.length) {
-        const prev = previous.find((q) => q.id === p.id);
-        const dx = prev ? x(p.x) - x(prev.x) : 0,
-          dz = prev ? z(p.y) - z(prev.y) : 0;
-        const moving =
-          progress > last && progress < 1 && Math.hypot(dx, dz) > 0.00001;
-        if (moving) {
-          g.rotation.y = Math.atan2(dx, dz);
-          a.length += Math.hypot(dx, dz);
-        }
-        const ball = points.find(
-          (q) =>
-            q.type === "ball" &&
-            Math.hypot(x(q.x) - x(p.x), z(q.y) - z(p.y)) < 0.9,
-        );
-        const distance = ball
-          ? Math.hypot(x(ball.x) - x(p.x), z(ball.y) - z(p.y))
-          : 1;
-        const touch = Math.max(0, 1 - distance / 0.9);
-        if (ball && !moving)
-          g.rotation.y = Math.atan2(x(ball.x) - x(p.x), z(ball.y) - z(p.y));
-        const phase = a.length * 2.85;
+        const { distance, pace, yaw, touch } = motion(p);
+        g.rotation.y = yaw;
+        const phase = distance * 2.85;
         for (const side of [0, 1]) {
           const [leg, knee, arm, elbow] = joints.slice(side * 4);
-          const stride = moving ? Math.sin(phase + side * Math.PI) : 0;
-          const back = moving
-            ? Math.max(0, Math.cos(phase + side * Math.PI))
-            : 0;
+          const stride = pace * Math.sin(phase + side * Math.PI);
+          const back = pace * Math.max(0, Math.cos(phase + side * Math.PI));
           leg.rotation.x = 0.43 * stride - (side ? touch * 0.76 : 0) - 0.09;
           knee.rotation.x = 0.17 + back * 0.82 + (side ? touch * 0.18 : 0);
           arm.rotation.x = -stride * 0.55 + 0.14;
-          elbow.rotation.x = moving ? -1.03 : -0.29;
+          elbow.rotation.x = -0.29 - 0.74 * pace;
         }
-        g.position.y = moving ? 0.034 * Math.abs(Math.sin(phase)) : 0;
+        g.position.y = pace * 0.034 * Math.abs(Math.sin(phase));
       } else if (p.type === "ball") {
-        const prev = previous.find((q) => q.id === p.id);
-        if (prev && progress > last) {
-          const dx = x(p.x) - x(prev.x),
-            dz = z(p.y) - z(prev.y);
-          for (const dot of g.children.slice(1, -1)) {
-            dot.position.y -= 0.165;
-            dot.position.applyAxisAngle(
-              new T.Vector3(dz, 0, -dx).normalize(),
-              Math.hypot(dx, dz) / 0.165,
-            );
-            dot.position.y += 0.165;
-          }
+        const origin = d.frames[0].find((o) => o.id === p.id) ?? p;
+        const dx = x(p.x) - x(origin.x),
+          dz = z(p.y) - z(origin.y);
+        const axis = new T.Vector3(dz, 0, -dx).normalize();
+        for (const dot of g.children.slice(1, -1)) {
+          dot.userData.rest ??= dot.position.clone();
+          dot.position.copy(dot.userData.rest);
+          dot.position.y -= 0.165;
+          dot.position.applyAxisAngle(axis, Math.hypot(dx, dz) / 0.165);
+          dot.position.y += 0.165;
         }
       }
     }
-    last = progress;
-    previous = points;
     const a = (yaw * Math.PI) / 180,
       b = (tilt * Math.PI) / 180;
     const distance =

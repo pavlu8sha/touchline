@@ -39,6 +39,15 @@ const item = z.object({
 });
 const frame = z.array(item).max(500);
 const drill = z.object({
+  duel: z
+    .object({
+      pressure: z.int().min(0).max(5),
+      delay: z.int().min(100).max(800),
+      aim: z.number().min(-2.5).max(2.5),
+      height: z.number().min(0).max(2.5),
+      speed: z.number().min(9).max(24),
+    })
+    .optional(),
   tempo: z.number().min(0.4).max(5).optional(),
   id: z.string(),
   name: z.string().trim().min(1),

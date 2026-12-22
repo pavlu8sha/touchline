@@ -1,3 +1,4 @@
+import { simulate } from "./duel.ts";
 import { interpolate, type Drill, type Piece } from "./data.ts";
 export function dimensions(field: string) {
   const m = field.match(/(\d+(?:[.,]\d+)?)\s*[xх×*]\s*(\d+(?:[.,]\d+)?)/i);
@@ -126,6 +127,8 @@ export function possession(d: Drill, index: number, ball: Piece) {
   };
 }
 export function playback(d: Drill) {
+  if (d.duel) return simulate(d.duel);
+  if (d.duel) return simulate(d.duel);
   const controls = d.frames.map(
     (frame, i) =>
       new Map(

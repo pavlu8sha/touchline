@@ -547,6 +547,51 @@ export function Editor({
                 </button>
               )}
             </div>
+            {held && (held.type === "blue" || held.type === "red") && (
+              <div className="tools lookTools">
+                <button
+                  type="button"
+                  aria-pressed={held.look !== undefined}
+                  onClick={() => {
+                    remember();
+                    const look =
+                      held.look !== undefined
+                        ? undefined
+                        : held.type === "blue"
+                          ? 0
+                          : 180;
+                    change({
+                      frames: d.frames.map((f) =>
+                        f.map((o) => (o.id === held.id ? { ...o, look } : o)),
+                      ),
+                    });
+                  }}
+                >
+                  {t("Обзор игрока|Player's view")}
+                  {held.look !== undefined ? " ✓" : ""}
+                </button>
+                {held.look !== undefined && (
+                  <input
+                    type="range"
+                    aria-label={t("Куда смотрит|Looking direction")}
+                    min="0"
+                    max="359"
+                    step="1"
+                    value={held.look}
+                    onPointerDown={() => remember()}
+                    onChange={(e) =>
+                      update(
+                        frame.map((o) =>
+                          o.id === held.id
+                            ? { ...o, look: +e.target.value }
+                            : o,
+                        ),
+                      )
+                    }
+                  />
+                )}
+              </div>
+            )}
             <div className="palette">
               {palette.map((i) => (
                 <button

@@ -1079,6 +1079,9 @@ dialog:has(.cinema):not(.edit) {
   min-width: 0;
   margin: 8px 0;
   overflow: hidden;
+  /* Draw as one layer. Without it Chrome leaves a dark band across the canvas
+     when it scrolls under the sticky dialog header. */
+  opacity: 0.999;
 }
 .stage3 {
   position: relative;
@@ -1138,6 +1141,41 @@ dialog:has(.cinema):not(.edit) {
 .cinema .views button[aria-pressed="true"] {
   color: #102d34;
   background: #e4f7c0;
+}
+.cinema .views {
+  align-items: center;
+}
+.cinema .views + .views {
+  margin-top: 8px;
+}
+.cinema .beats span {
+  margin-right: 4px;
+  font-size: 13px;
+  color: #cee1df;
+}
+.cinema .beats button {
+  min-width: 44px;
+  justify-content: center;
+}
+.cinema .views select {
+  width: auto;
+  height: 44px;
+  margin: 0;
+}
+.cinema .views label {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  padding: 0 14px;
+  border-radius: 12px;
+  color: white;
+  background: #23474e;
+}
+.cinema .views label input {
+  width: 18px;
+  height: 18px;
 }
 .cinema .videoExport {
   margin: 10px 10px 0;

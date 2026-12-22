@@ -315,7 +315,8 @@ export function Replay({
         </div>
       )}
       {d.frames.length > 1 && !lean && (
-        <div className="views">
+        <div className="views beats">
+          <span>{t("Кадры|Frames")}</span>
           {d.frames.map((_, i) => (
             <button
               key={i}
@@ -353,46 +354,28 @@ export function Replay({
           {t("Номера|Numbers")}
         </button>
       </div>
-      {!lean && (
-        <div className="tools">
+      {look.eyes && (
+        <div className="views">
           <select
             aria-label="Camera"
-            value={look.eyes ?? ""}
-            onChange={(e) =>
-              aim({
-                ...look,
-                angle: 0,
-                follow: false,
-                eyes: e.target.value || undefined,
-              })
-            }
+            value={look.eyes}
+            onChange={(e) => aim({ ...look, angle: 0, eyes: e.target.value })}
           >
-            <option value="">{t("Общий вид|Overview")}</option>
-            {d.frames[0]
-              .filter(
-                (p) =>
-                  (p.type === "blue" || p.type === "red") &&
-                  d.frames.every((f) =>
-                    f.some((q) => q.id === p.id && q.type === p.type),
-                  ),
-              )
-              .map((p) => (
-                <option key={p.type + p.id} value={p.type + p.id}>
-                  {t(p.type === "blue" ? "Синий|Blue" : "Красный|Red")} №
-                  {d.frames[0].filter((q) => q.type === p.type).indexOf(p) + 1}
-                </option>
-              ))}
+            {players.map((key) => (
+              <option key={key} value={key}>
+                {t(key.startsWith("blue") ? "Синий|Blue" : "Красный|Red")} №
+                {view.current?.label(key)}
+              </option>
+            ))}
           </select>
-          {look.eyes && (
-            <label>
-              <input
-                type="checkbox"
-                checked={look.track !== false}
-                onChange={(e) => aim({ ...look, track: e.target.checked })}
-              />
-              {t("Следить за мячом|Track ball")}
-            </label>
-          )}
+          <label>
+            <input
+              type="checkbox"
+              checked={look.track !== false}
+              onChange={(e) => aim({ ...look, track: e.target.checked })}
+            />
+            {t("Следить за мячом|Track ball")}
+          </label>
         </div>
       )}
       {!lean && !full && (

@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { compose, options, swap } from "../src/compose.ts";
 import { library } from "../src/program.ts";
 import { academy } from "../src/academy.ts";
+import { fieldwork } from "../src/fieldwork.ts";
 import { kids } from "../src/kids.ts";
 import {
   alternatives,
@@ -12,7 +13,7 @@ import {
   suits,
   total,
 } from "../src/data.ts";
-const list = [...library, ...academy];
+const list = [...library, ...academy, ...fieldwork];
 const t = (s: string) => s.split("|")[0];
 const names = ["", "Пас", "Дриблинг", "Завершение", "Оборона", "Игра"];
 const family = (id: string) =>

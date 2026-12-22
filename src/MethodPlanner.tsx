@@ -1,3 +1,4 @@
+import { fieldwork } from "./fieldwork";
 import { useState } from "react";
 import {
   buildSession,
@@ -7,11 +8,12 @@ import {
   type RecordIndex,
   type Request,
 } from "./method";
-import { today, type Team, type Plan, inventory } from "./data";
+import { today, type Drill, type Team, type Plan, inventory } from "./data";
 import { Field } from "./Field";
 import type { T } from "./Editor";
 
 export function MethodPlanner({
+  inspect,
   t,
   draft,
   log,
@@ -20,6 +22,7 @@ export function MethodPlanner({
   load,
   teams,
 }: {
+  inspect: (d: Drill) => void;
   teams: Team[];
   records: RecordIndex;
   load: (rows: RecordIndex) => void;
@@ -50,11 +53,23 @@ export function MethodPlanner({
     warn(false);
   };
   const p = preview?.plan;
-  const found = records.filter((r) =>
-    [r.file, r.kind, r.key, "U" + r.age, ...r.tags.map((i) => t(themes[i][0]))]
-      .join(" ")
-      .toLowerCase()
-      .includes(term.toLowerCase()),
+  const [linked, onlyLinked] = useState(false);
+  const examplesFor = (r: RecordIndex[number]) =>
+    fieldwork.filter((d) => r.examples?.includes(d.id));
+  const found = records.filter(
+    (r) =>
+      (!linked || examplesFor(r).length > 0) &&
+      [
+        r.file,
+        r.kind,
+        r.key,
+        "U" + r.age,
+        ...examplesFor(r).map((d) => t(d.name)),
+        ...r.tags.map((i) => t(themes[i][0])),
+      ]
+        .join(" ")
+        .toLowerCase()
+        .includes(term.toLowerCase()),
   );
   const seen = new Set<string>();
   const matches = found.filter(
@@ -94,6 +109,7 @@ export function MethodPlanner({
               const parsed = indexSchema.parse(JSON.parse(await f.text()));
               load(parsed.records);
               fail(false);
+              onlyLinked(false);
               search("");
               more(6);
             } catch {
@@ -118,6 +134,19 @@ export function MethodPlanner({
                 more(6);
               }}
             />
+            {records.some((r) => examplesFor(r).length > 0) && (
+              <label className="dedupe">
+                <input
+                  type="checkbox"
+                  checked={linked}
+                  onChange={(e) => {
+                    onlyLinked(e.target.checked);
+                    more(6);
+                  }}
+                />
+                {t("Только с анимацией|Animated examples only")}
+              </label>
+            )}
             <label className="dedupe">
               <input
                 type="checkbox"
@@ -145,6 +174,15 @@ export function MethodPlanner({
                     .join(" · ")}
                 </small>
                 <div className="tools">
+                  {examplesFor(r).map((d) => (
+                    <button
+                      key={d.id}
+                      className="lime"
+                      onClick={() => inspect(d)}
+                    >
+                      ▶ {t(d.name)}
+                    </button>
+                  ))}
                   {r.tags.map((k) => (
                     <button
                       key={k}
@@ -172,6 +210,7 @@ export function MethodPlanner({
             <button
               onClick={() => {
                 load([]);
+                onlyLinked(false);
                 search("");
                 more(6);
               }}

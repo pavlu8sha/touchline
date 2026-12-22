@@ -16,6 +16,16 @@ with sync_playwright() as pw:
     toast = p.locator(".toast")
     p.goto("http://127.0.0.1:43219/?studio=1")
 
+    # Closing a drill keeps the place in the catalogue.
+    p.evaluate("scrollTo(0, 900)")
+    p.locator(".view").nth(8).click()
+    here = p.evaluate("scrollY")
+    p.go_back()
+    expect(p.locator("dialog").first).to_be_hidden()
+    p.wait_for_timeout(300)
+    assert abs(p.evaluate("scrollY") - here) < 5
+    p.evaluate("scrollTo(0, 0)")
+
     # An accidental add can be taken back.
     p.locator(".plus").first.click()
     toast.get_by_role("button", name="Отменить").click()

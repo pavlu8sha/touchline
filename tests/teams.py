@@ -30,10 +30,14 @@ with sync_playwright() as pw:
     p.locator(".teamPicker .chip").click()
     draft = saved()["draft"]
     assert (draft["team"], draft["age"], draft["players"]) == ("U10 Тест", 10, 12)
+    p.evaluate("scrollTo(0, 300)")
     click("Собрать за минуту")
     click("Взять в план")
     expect(p.locator("aside .block")).to_have_count(6)
     assert saved()["draft"]["team"] == "U10 Тест"
+    # The new plan opens from its top.
+    p.wait_for_timeout(400)
+    assert p.evaluate("scrollY") == 0
 
     click("Отметить пришедших")
     roll = p.locator(".rollCall .rollList button")

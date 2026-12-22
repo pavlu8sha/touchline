@@ -2196,6 +2196,8 @@ function Numeric({
     />
   );
 }
+/* Closing a dialog goes back in history; the browser must not undo our scroll. */
+history.scrollRestoration = "manual";
 createRoot(document.getElementById("root")!).render(
   route.has("welcome") ||
     (!route.has("studio") && import.meta.env.VITE_PUBLIC_HOME === "true") ? (

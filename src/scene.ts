@@ -224,7 +224,9 @@ export function scene(canvas: HTMLCanvasElement, d: Drill, output = false) {
     const key = keyOf(p),
       n = numbers.get(key) ?? 1,
       red = p.type === "red",
-      keeper = !!duel && p.id === "keeper",
+      keeper = duel
+        ? p.id === "keeper"
+        : d.tactics?.[red ? "red" : "blue"].keeper === p.id,
       kit = keeper ? 0xffce23 : red ? RED : BLUE,
       shorts = red ? 0x27303d : WHITE,
       sock = red ? 0x27303d : WHITE,
@@ -247,6 +249,16 @@ export function scene(canvas: HTMLCanvasElement, d: Drill, output = false) {
             [ball3, kit, [0, 0.55, 0], [0.215, 0.085, 0.118]],
             [flare, shorts, [0, 0.04, 0], [0.185, 0.2, 0.135]],
             [tube, skin, [0, 0.64, 0.005], [0.052, 0.12, 0.052]],
+          ]),
+        ),
+      ),
+    );
+    const head = new T.Group();
+    body.add(head);
+    head.add(
+      solid(
+        keep(
+          bake([
             [ball3, skin, [0, 0.785, 0.015], [0.098, 0.128, 0.112]],
             [ball3, hair, [0, 0.822, -0.012], [0.106, 0.112, 0.118]],
             [ball3, skin, [0, 0.775, 0.125], [0.016, 0.022, 0.02]],
@@ -356,8 +368,21 @@ export function scene(canvas: HTMLCanvasElement, d: Drill, output = false) {
         const at = moves.pose(key, progress)!;
         g.position.set(at.x, 0, at.z);
         g.rotation.y = at.turn;
+        head.rotation.y = at.glance ?? 0;
         g.visible = look.eyes !== key;
         bend(at, red, body, limbs, hips);
+        if (keeper && !duel) {
+          const ready = Math.max(0, 1 - Math.abs(at.receive) / 0.48);
+          const stance = 0.25 * (1 - at.effort) + 0.65 * ready;
+          body.rotation.x += 0.35 * stance;
+          for (const limb of limbs) {
+            limb.arm.rotation.z += limb.side * 0.55 * stance;
+            limb.arm.rotation.x -= 0.65 * stance;
+            limb.leg.rotation.z += limb.side * 0.24 * stance;
+            limb.knee.rotation.x += 0.48 * stance;
+            limb.leg.rotation.x -= 0.24 * stance;
+          }
+        }
         if (duel) {
           const { dive, reach, brace } = duel.pose(progress);
           if (keeper) {

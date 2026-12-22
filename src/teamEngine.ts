@@ -21,6 +21,7 @@ export const defences = {
   mark: "Опека|Mark",
 };
 export const actions = {
+  save: "Сейв|Save",
   pass: "Пас|Pass",
   steal: "Отбор|Tackle",
   cut: "Перехват|Interception",
@@ -100,6 +101,9 @@ export function playTeam(frame: Piece[], field: string, tactics: Tactics) {
     red: players.filter((p) => p.type === "red"),
   };
   const goals = home.filter((p) => p.type === "goal");
+  const rating = (p: Player, k: "pace" | "vision" | "reaction") =>
+    (tactics[p.type].profiles?.find((v) => v.id === p.id)?.[k] ?? 3) - 3;
+  const keeper = (p: Player) => tactics[p.type].keeper === p.id;
   const frames: Piece[][] = [frame.map(({ motion, ...p }) => ({ ...p }))];
   const events: Event[] = [];
   const record = (tick: number, p: Player, kind: Event["kind"]) =>
@@ -120,6 +124,7 @@ export function playTeam(frame: Piece[], field: string, tactics: Tactics) {
   let flight:
     | { receiver?: Player; target: Point; shooter: Player; goal: boolean }
     | undefined;
+  let protectedUntil = 0;
   let loose = distance(owner, ball) > 1.3;
   for (let tick = 1; tick <= tactics.seconds * 2 && !finished; tick++) {
     const side = owner.type,
@@ -133,7 +138,14 @@ export function playTeam(frame: Piece[], field: string, tactics: Tactics) {
     const target = targets.length
       ? nearest(targets, owner)
       : { x: dir === 1 ? w : 0, y: owner.y };
-    const closing = nearest(opponents, ball);
+    const guard = targets.length ? opponents.find(keeper) : undefined;
+    const fielders = opponents.filter((p) => p !== guard);
+    const closing = nearest(fielders.length ? fielders : opponents, ball);
+    const cover = fielders
+      .filter((p) => p !== closing)
+      .sort((a, b) => distance(a, ball) - distance(b, ball))[0];
+    const outlet = keeper(owner) && mates.length > 1;
+    const vision = rating(owner, "vision");
     const lane = (end: Point) =>
       Math.min(
         ...opponents.map((p) => {
@@ -153,25 +165,38 @@ export function playTeam(frame: Piece[], field: string, tactics: Tactics) {
       if (
         held >= 1 &&
         targets.length &&
+        !outlet &&
         distance(owner, target) < Math.min(9, w * 0.32)
       ) {
-        flight = { target, goal: true, shooter: owner };
+        const aim = guard
+          ? {
+              x: target.x,
+              y: clamp(
+                target.y +
+                  (guard.y >= target.y ? -1 : 1) * Math.min(1.1, h * 0.06),
+                0.3,
+                h - 0.3,
+              ),
+            }
+          : target;
+        flight = { target: aim, goal: true, shooter: owner };
       } else if (
         mates.length > 1 &&
         held >= 1 &&
-        (near < 3.6 || attack !== "direct")
+        (outlet || near < 3.6 || attack !== "direct")
       ) {
         const score = (p: Player) =>
           dir * (p.x - owner.x) * 0.64 +
-          Math.min(4, lane(p)) * 1.2 +
+          Math.min(4, lane(p)) * (1.2 + vision * 0.18) +
           (attack === "wide" ? Math.abs(p.y - h / 2) : 0) -
-          distance(p, owner) * 0.22 -
+          distance(p, owner) * (0.22 - vision * 0.07) -
           (p.id === previous ? 3 : 0);
         const receiver = mates
           .filter((q) => q !== owner)
           .sort((a, b) => score(b) - score(a))[0];
         if (
-          (score(receiver) > 1 && lane(receiver) > 0.85) ||
+          (outlet && (lane(receiver) > 0.5 || held >= 2)) ||
+          (score(receiver) > 1 && lane(receiver) > 0.85 - vision * 0.09) ||
           (near < 2.1 && lane(receiver) > 0.65)
         ) {
           flight = { receiver, target: receiver, goal: false, shooter: owner };
@@ -180,53 +205,141 @@ export function playTeam(frame: Piece[], field: string, tactics: Tactics) {
       }
     }
     // Resolve decisions from a common position snapshot before moving anyone.
-    const aims = players.map((p) => {
-      const team = teams[p.type];
-      const n = team.indexOf(p);
-      if (loose) return { target: ball, step: 2.1 };
-      if (p.type !== side) {
-        if (
-          p === closing &&
-          !flight &&
-          (defence === "press" || distance(p, ball) < 3.3)
-        )
-          return { target: ball, step: defence === "press" ? 2.45 : 1.8 };
-        if (flight && p === closing)
-          return { target: flight.target, step: defence === "press" ? 1.5 : 1 };
-        if (defence === "mark") {
-          const mark = mates[n % mates.length];
-          return { target: { x: mark.x + dir * 1.1, y: mark.y }, step: 1.95 };
+    const aims = players
+      .map((p) => {
+        const team = teams[p.type];
+        const n = team.indexOf(p);
+        if (keeper(p) && (p !== owner || loose) && p !== flight?.receiver) {
+          const facing = p.type === "blue" ? 1 : -1;
+          const own = goals.filter((g) => facing * (g.x - w / 2) < 0);
+          if (own.length) {
+            const goal = nearest(own, ball);
+            const gap = distance(goal, ball);
+            const shooting = flight?.goal && p === guard;
+            const rush =
+              gap < Math.min(w * 0.2, 5) && !flight && (loose || p === guard);
+            const point = shooting ? flight!.target : ball;
+            const depth = shooting ? 0.45 : clamp(gap * 0.15, 0.6, 2.2);
+            return {
+              target: rush
+                ? ball
+                : {
+                    x: goal.x + facing * depth,
+                    y:
+                      goal.y +
+                      clamp(
+                        (point.y - goal.y) *
+                          (shooting ? 1 : depth / Math.max(1, gap)),
+                        -2,
+                        2,
+                      ),
+                  },
+              step: shooting
+                ? 1 + rating(p, "reaction") * 0.25
+                : rush
+                  ? 2.45
+                  : 1.6,
+            };
+          }
         }
-        return {
-          target: {
-            x: ball.x + dir * (defence === "press" ? 3 : 5),
-            y:
-              h / 2 +
-              (ball.y - h / 2) * 0.4 +
-              (n - (team.length - 1) / 2) * Math.min(3, h / team.length),
-          },
-          step: 1.65,
-        };
-      }
-      if (p === owner)
-        return {
-          target,
-          step: flight?.goal ? 0.5 : attack === "direct" ? 2.65 : 1.85,
-        };
-      if (p === flight?.receiver)
-        return { target: { x: p.x + dir * 0.6, y: p.y }, step: 0.6 };
-      const laneY = (h * (n + 1)) / (team.length + 1);
-      const width = attack === "wide" ? 1.45 : attack === "combine" ? 0.78 : 1;
-      return {
-        target: {
+        if (
+          tick <= protectedUntil &&
+          p.type !== side &&
+          !flight &&
+          distance(p, owner) < 2
+        )
+          return { target: { x: owner.x + dir * 2.5, y: p.y }, step: 1.5 };
+        if (loose) return { target: ball, step: 2.1 };
+        if (p.type !== side) {
+          if (
+            p === closing &&
+            !flight &&
+            (defence === "press" || distance(p, ball) < 3.3)
+          )
+            return { target: ball, step: defence === "press" ? 2.45 : 1.8 };
+          if (flight && p === closing)
+            return {
+              target: flight.target,
+              step: defence === "press" ? 1.5 : 1,
+            };
+          // Cover the inside shoulder behind the first presser, shading the nearest passing option.
+          if (defence === "press" && p === cover) {
+            const outlets = mates.filter((m) => m !== owner);
+            const option = outlets.length ? nearest(outlets, p) : owner;
+            return {
+              target: {
+                x: ball.x + dir * 2.6,
+                y: ball.y * 0.48 + option.y * 0.32 + h * 0.1,
+              },
+              step: 2.15,
+            };
+          }
+          if (defence === "mark") {
+            const mark = mates[n % mates.length];
+            return { target: { x: mark.x + dir * 1.1, y: mark.y }, step: 1.95 };
+          }
+          return {
+            target: {
+              x: ball.x + dir * (defence === "press" ? 3 : 5),
+              y:
+                h / 2 +
+                (ball.y - h / 2) * 0.4 +
+                (n - (team.length - 1) / 2) * Math.min(3, h / team.length),
+            },
+            step: 1.65,
+          };
+        }
+        if (p === owner)
+          return {
+            target,
+            step:
+              outlet && !flight
+                ? 0.25
+                : flight?.goal
+                  ? 0.5
+                  : attack === "direct"
+                    ? 2.65
+                    : 1.85,
+          };
+        if (p === flight?.receiver)
+          return { target: { x: p.x + dir * 0.6, y: p.y }, step: 0.6 };
+        const laneY = (h * (n + 1)) / (team.length + 1);
+        const width =
+          attack === "wide" ? 1.45 : attack === "combine" ? 0.78 : 1;
+        const base = {
           x: owner.x + dir * (attack === "direct" ? 7 : 5.6),
           y: h / 2 + (laneY - h / 2) * width,
-        },
-        step: 2.1,
-      };
-    });
+        };
+        bounds(base);
+        const support = (q: Point) => {
+          const room = Math.min(
+            3,
+            ...players.filter((m) => m !== p).map((m) => distance(m, q)),
+          );
+          return (
+            Math.min(2, lane(q)) * (1 + rating(p, "vision") * 0.2) +
+            room * 0.65 -
+            distance(base, q) * 0.45 -
+            distance(p, q) * 0.1
+          );
+        };
+        const options = [
+          base,
+          ...[-1, 1].flatMap((sign) => [
+            { x: base.x, y: base.y + sign * 2.8 },
+            { x: base.x + dir * sign * 3, y: base.y },
+            { x: p.x + dir * 2, y: p.y + sign * 2 },
+          ]),
+        ];
+        options.forEach(bounds);
+        return {
+          target: options.sort((a, b) => support(b) - support(a))[0],
+          step: 2.1,
+        };
+      })
+      .map((a) => ({ ...a, target: { ...a.target } }));
     players.forEach((p, j) => {
-      approach(p, aims[j].target, aims[j].step);
+      approach(p, aims[j].target, aims[j].step * (1 + 0.1 * rating(p, "pace")));
       bounds(p);
     });
     for (const [j, p] of players.entries())
@@ -268,12 +381,31 @@ export function playTeam(frame: Piece[], field: string, tactics: Tactics) {
         }))
         .filter(
           ({ p, t }) =>
-            distance(p, { x: start.x + dx * t, y: start.y + dy * t }) < 0.72,
+            distance(p, { x: start.x + dx * t, y: start.y + dy * t }) <
+            (p === guard &&
+            flight?.goal &&
+            distance(p, target) < Math.min(5, w * 0.25)
+              ? 1.15 + 0.17 * rating(p, "reaction")
+              : 0.72 + 0.06 * rating(p, "reaction")),
         )
         .sort((a, b) => a.t - b.t)[0];
       if (hit) {
         owner = hit.p;
-        record(tick, owner, flight.goal ? "block" : "cut");
+        if (
+          flight.goal &&
+          owner === guard &&
+          distance(owner, target) < Math.min(5, w * 0.25)
+        )
+          protectedUntil = tick + 3;
+        record(
+          tick,
+          owner,
+          flight.goal
+            ? owner === guard && distance(owner, target) < Math.min(5, w * 0.25)
+              ? "save"
+              : "block"
+            : "cut",
+        );
         flight = undefined;
         held = 0;
         previous = "";
@@ -293,8 +425,9 @@ export function playTeam(frame: Piece[], field: string, tactics: Tactics) {
       held++;
       const rival = nearest(opponents, owner);
       if (
+        tick > protectedUntil &&
         held >= 2 &&
-        distance(owner, rival) < 0.92 &&
+        distance(owner, rival) < 0.92 + 0.07 * rating(rival, "reaction") &&
         dir * (rival.x - owner.x) > -0.25
       ) {
         owner = rival;

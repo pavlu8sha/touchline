@@ -7,6 +7,7 @@ export type Pose = {
   x: number;
   z: number;
   /** Direction the body faces, radians around the vertical axis. */
+  glance?: number;
   turn: number;
   /** 0 standing, 1 running. */
   effort: number;
@@ -79,6 +80,15 @@ export function choreography(d: Drill) {
     return { ball: best, far };
   };
   const reach = Math.max(1.1 * size, 1);
+  const keepers = new Set(
+    d.frames[0]
+      .filter(
+        (p) =>
+          (p.type === "blue" || p.type === "red") &&
+          d.tactics?.[p.type].keeper === p.id,
+      )
+      .map(keyOf),
+  );
   for (const [key, track] of players) {
     const step = track.map((p, i) =>
       i ? Math.hypot(p.x - track[i - 1].x, p.z - track[i - 1].z) : 0,
@@ -96,7 +106,9 @@ export function choreography(d: Drill) {
         b = track[Math.min(count, i + 2)],
         { ball } = near(i, p);
       let want = key.startsWith("blue") ? Math.PI / 2 : -Math.PI / 2;
-      if (speed > 0.3) want = Math.atan2(b.x - a.x, b.z - a.z);
+      if (keepers.has(key) && ball)
+        want = Math.atan2(ball.x - p.x, ball.z - p.z);
+      else if (speed > 0.3) want = Math.atan2(b.x - a.x, b.z - a.z);
       else if (ball) want = Math.atan2(ball.x - p.x, ball.z - p.z);
       turn = Number.isNaN(turn)
         ? want
@@ -255,7 +267,47 @@ export function choreography(d: Drill) {
         const weight = Math.max(0, 1 - Math.abs(now - contact.time) / 0.38);
         turn += wrap(contact.turn - turn) * weight * weight * (3 - 2 * weight);
       }
+      let glance = 0;
+      if (
+        d.tactics &&
+        !keepers.has(key) &&
+        receive &&
+        arrival > -0.85 &&
+        arrival < 0.22 &&
+        Math.abs(kick) > 0.2
+      ) {
+        const forward = key.startsWith("blue") ? Math.PI / 2 : -Math.PI / 2;
+        const side = key.startsWith("blue") ? "blue" : "red";
+        // Check the nearest marker on the blind side before opening to play forward.
+        let look = forward,
+          nearest = 5;
+        for (const [id, other] of players) {
+          if (id.startsWith(side)) continue;
+          const dx = other[i].x - a.x,
+            dz = other[i].z - a.z;
+          const gap = Math.hypot(dx, dz),
+            angle = Math.atan2(dx, dz);
+          if (gap < nearest && Math.abs(wrap(angle - receive.turn)) > 0.9) {
+            nearest = gap;
+            look = angle;
+          }
+        }
+        const open = wrap(forward - receive.turn);
+        // Look over the shoulder, then track the incoming ball with an open stance.
+        const scan = Math.sin(Math.PI * Math.min(1, (arrival + 0.85) / 0.65));
+        const ready = Math.max(
+          0,
+          Math.min(1, (arrival + 0.6) / 0.4, (0.22 - arrival) / 0.22),
+        );
+        turn += wrap(receive.turn + open * 0.38 - turn) * ready;
+        glance =
+          Math.max(-1, Math.min(1, wrap(look - turn))) * scan +
+          Math.max(-0.85, Math.min(0.85, wrap(receive.turn - turn))) *
+            ready *
+            (1 - scan);
+      }
       return {
+        glance,
         x: mix(a.x, b.x, u),
         z: mix(a.z, b.z, u),
         turn,

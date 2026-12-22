@@ -183,12 +183,97 @@ export function TeamPlay({
                     </select>
                   </label>
                 ))}
+                <label>
+                  {t("Вратарь|Goalkeeper")}
+                  <select
+                    aria-label={side + " keeper"}
+                    value={settings[side].keeper ?? ""}
+                    onChange={(e) =>
+                      set({
+                        ...settings,
+                        [side]: {
+                          ...settings[side],
+                          keeper: e.target.value || undefined,
+                        },
+                      })
+                    }
+                  >
+                    <option value="">{t("Без вратаря|No keeper")}</option>
+                    {start
+                      .filter((p) => p.type === side)
+                      .map((p, i) => (
+                        <option key={p.id} value={p.id}>
+                          № {i + 1}
+                        </option>
+                      ))}
+                  </select>
+                </label>
+                <details>
+                  <summary>{t("Профили игроков|Player attributes")}</summary>
+                  {start
+                    .filter((p) => p.type === side)
+                    .map((p, i) => {
+                      const profiles = (settings[side].profiles ?? []).filter(
+                        (v) =>
+                          start.some((q) => q.type === side && q.id === v.id),
+                      );
+                      const profile = profiles.find((v) => v.id === p.id) ?? {
+                        id: p.id,
+                        pace: 3,
+                        vision: 3,
+                        reaction: 3,
+                      };
+                      return (
+                        <details key={p.id}>
+                          <summary>№ {i + 1}</summary>
+                          {(["pace", "vision", "reaction"] as const).map(
+                            (k) => (
+                              <label key={k}>
+                                {t(
+                                  {
+                                    pace: "Скорость|Pace",
+                                    vision: "Видение поля|Vision",
+                                    reaction: "Реакция|Reaction",
+                                  }[k],
+                                )}{" "}
+                                · {profile[k]}/5
+                                <input
+                                  type="range"
+                                  min={1}
+                                  max={5}
+                                  aria-label={side + " " + (i + 1) + " " + k}
+                                  value={profile[k]}
+                                  onChange={(e) =>
+                                    set({
+                                      ...settings,
+                                      [side]: {
+                                        ...settings[side],
+                                        profiles: [
+                                          ...profiles.filter(
+                                            (v) => v.id !== p.id,
+                                          ),
+                                          {
+                                            ...profile,
+                                            [k]: Number(e.target.value),
+                                          },
+                                        ],
+                                      },
+                                    })
+                                  }
+                                />
+                              </label>
+                            ),
+                          )}
+                        </details>
+                      );
+                    })}
+                </details>
               </fieldset>
             ))}
           </div>
           <small>
             {t(
-              "Без ворот цель — перейти лицевую линию. Фишки и стрелки служат ориентирами.|Without goals, cross the end line. Cones and arrows are visual guides.",
+              "Вратарь защищает ворота на своей половине. Без ворот цель — перейти лицевую линию. Фишки и стрелки служат ориентирами.|Keepers defend goals in their own half. Without goals, cross the end line. Cones and arrows are visual guides.",
             )}
           </small>
           <div className="tools">

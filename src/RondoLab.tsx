@@ -5,6 +5,7 @@ import { rondo } from "./rondo";
 import type { T } from "./Editor";
 const classic = { ...rondo, id: "rondo-classic" };
 export function RondoLab({ t, back }: { t: T; back: () => void }) {
+  const [cue, seek] = useState<{ seconds: number }>();
   const [status, set] = useState("loading"),
     [trial, retry] = useState(0),
     [rig, choose] = useState(true);
@@ -59,7 +60,25 @@ export function RondoLab({ t, back }: { t: T; back: () => void }) {
           )}
         </p>
       ) : (
-        <Replay d={rig ? rondo : classic} t={t} />
+        <>
+          <div className="tools">
+            {[0.5, 1.5, 2.5, 3.5, 4.5].map((seconds, i) => (
+              <button type="button" key={i} onClick={() => seek({ seconds })}>
+                {t("Пас|Pass")} {i + 1}
+              </button>
+            ))}
+          </div>
+          <Replay d={rig ? rondo : classic} t={t} cue={cue} />
+          {rig && (
+            <p>
+              <small>
+                {t(
+                  "Передачи используют записи ударов CMU 10_01 и 10_02. Бег и приём рассчитаны программно.|Passes use CMU kick captures 10_01 and 10_02. Running and receiving are procedural.",
+                )}
+              </small>
+            </p>
+          )}
+        </>
       )}
       <small>
         {t(

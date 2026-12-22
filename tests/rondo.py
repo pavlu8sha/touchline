@@ -9,6 +9,7 @@ with sync_playwright() as pw:
     page.set_default_timeout(16000)
     errors = []
     page.on("pageerror", lambda e: errors.append(str(e)))
+    page.on("console", lambda msg: errors.append(msg.text) if "Shader Error" in msg.text else None)
     page.goto(os.getenv("TOUCHLINE_URL","http://127.0.0.1:43219/?studio=1"))
     def click(name):
         page.get_by_role("button", name=name,exact=True).first.click()
@@ -16,6 +17,8 @@ with sync_playwright() as pw:
     panel = page.locator(".rondoLab")
     canvas = panel.locator("canvas").first
     slider = panel.get_by_label("3D time")
+    click("Пас 3")
+    expect(slider).to_have_value("0.417")
     slider.fill("0.333")
     dest = Path(os.getenv("SCREEN_DIR","/tmp"))
     def shot(name):
@@ -40,6 +43,8 @@ with sync_playwright() as pw:
     panel.get_by_role("button",name="← Упражнения").click()
     click("English")
     click("Rondo 3v1")
+    click("Pass 5")
+    expect(slider).to_have_value("0.75")
     click("Classic model")
     click("Skeletal model")
     expect(canvas).to_be_visible()

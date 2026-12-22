@@ -565,6 +565,43 @@
     color: var(--lime);
   }
 
+  /* Live 3D scenes above the catalogue */
+  .labs {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+    gap: 10px;
+  }
+  .labs button {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    min-width: 0;
+    padding: 12px;
+    border-radius: 16px;
+    text-align: left;
+  }
+  .labs button svg:first-child {
+    flex: none;
+    width: 34px;
+    height: 34px;
+    padding: 9px;
+    border-radius: 50%;
+    color: var(--ink);
+    background: var(--lime);
+  }
+  .labs span {
+    min-width: 0;
+    font-size: 12px;
+    font-weight: 500;
+    line-height: 1.35;
+    color: var(--muted);
+  }
+  .labs b {
+    display: block;
+    font-size: 14px;
+    color: var(--ink);
+  }
+
   /* Teams and attendance */
   .teamPicker {
     display: grid;
@@ -1012,6 +1049,27 @@
 }
 
 @media screen and (max-width: 760px) {
+  /* Scene shortcuts swipe in one row, so the pitch stays on screen. */
+  .rondoLab .tools,
+  .goalLab .tools {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+  .rondoLab .tools button,
+  .goalLab .tools button {
+    flex: none;
+  }
+  .goalLab h2 {
+    margin: 14px 0 6px;
+  }
+  .goalLab > p {
+    margin-bottom: 12px;
+  }
+  .cinema .beats span {
+    flex: none;
+  }
+
   input,
   select,
   textarea,
@@ -1454,7 +1512,6 @@
   margin-top: 6px;
 }
 .goalLab .tools {
-  flex-wrap: wrap;
   gap: 6px;
 }
 .goalLab button[aria-pressed="true"] {

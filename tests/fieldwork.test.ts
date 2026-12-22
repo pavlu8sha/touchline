@@ -6,7 +6,7 @@ import { playback } from "../src/spatial.ts";
 import { indexSchema } from "../src/method.ts";
 
 test("session adaptations preserve the squad, equipment and piece identities across beats", () => {
-  assert.equal(new Set(fieldwork.map((d) => d.id)).size, 8);
+  assert.equal(new Set(fieldwork.map((d) => d.id)).size, 16);
   for (const source of fieldwork) {
     const d = readDrill(source);
     assert.ok(d.frames.length >= 3);

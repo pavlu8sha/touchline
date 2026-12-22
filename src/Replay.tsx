@@ -314,6 +314,24 @@ export function Replay({
           </select>
         </div>
       )}
+      {d.frames.length > 1 && !lean && (
+        <div className="views">
+          {d.frames.map((_, i) => (
+            <button
+              key={i}
+              type="button"
+              aria-label={t("Кадр|Frame") + " " + (i + 1)}
+              onClick={() => {
+                run(false);
+                time.current = (seconds * i) / (d.frames.length - 1);
+                dirty.current = true;
+              }}
+            >
+              {i + 1}
+            </button>
+          ))}
+        </div>
+      )}
       <div className="views">
         {views.map(([label, on, go]) => (
           <button type="button" key={label} aria-pressed={on} onClick={go}>

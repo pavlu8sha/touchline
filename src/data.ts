@@ -89,6 +89,13 @@ const team = z.object({
 });
 const plan = z.object({
   attendance: attendance.optional(),
+  method: z
+    .object({
+      focus: z.int().min(0).max(4),
+      stage: z.int().min(0).max(2),
+      outcome: z.enum(["repeat", "ready"]).optional(),
+    })
+    .optional(),
   kickoff: z.string().optional(),
   design: z
     .object({

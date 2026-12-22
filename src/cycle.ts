@@ -76,6 +76,7 @@ export function snapshot(p: Plan): Plan {
     id: uid(),
     date: "",
     kickoff: undefined,
+    attendance: undefined,
     review: "",
   };
 }

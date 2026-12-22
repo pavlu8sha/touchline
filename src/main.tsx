@@ -67,6 +67,8 @@ import { library, paths, phases, template, weeks } from "./program";
 import { Field, Motion } from "./Field";
 import { Editor } from "./Editor";
 import { Compose } from "./Compose";
+import { Roll, RollCall, TeamPicker, Teams } from "./Teams";
+import { findTeam, present, rollFor } from "./teams.ts";
 import { Shared, ShareLink } from "./Share";
 import { decode, mark } from "./share.ts";
 import { Session, unlockSound } from "./Session";
@@ -105,6 +107,7 @@ const tabs = [
   "Мои данные|My data",
   "Витрина|Market",
   "Разбор видео|Video review",
+  "Группы|Teams",
 ];
 const icons = [
   LayoutGrid,
@@ -115,9 +118,10 @@ const icons = [
   Database,
   Store,
   Clapperboard,
+  Users,
 ];
 /** Everyday tabs first, then review and reference. */
-const order = [0, 1, 2, 3, 7, 4, 6, 5];
+const order = [0, 1, 2, 3, 8, 7, 4, 6, 5];
 const catalogue = [...library, ...methods, ...academy];
 const route = new URLSearchParams(location.search);
 function App() {
@@ -754,6 +758,10 @@ function App() {
       </>
     );
   }
+  const teams = data.teams ?? [],
+    squadOf = (q: Plan) => findTeam(teams, q.team);
+  const logged = modal === "log" ? squadOf(record) : undefined,
+    rolled = logged?.players.length ? logged : undefined;
   function rail() {
     let start = 0;
     return (
@@ -854,6 +862,21 @@ function App() {
             ))}
           </div>
         </div>
+        <TeamPicker
+          teams={teams}
+          p={p}
+          t={t}
+          choose={(g) =>
+            draft({
+              team: g.name,
+              age: g.age,
+              ...(g.players.length ? { players: g.players.length } : {}),
+              attendance: undefined,
+            })
+          }
+          roll={() => show("roll")}
+          manage={() => navigate(8)}
+        />
         <div className="flex">
           <b>
             {actual} / {p.time} {min}
@@ -1227,6 +1250,16 @@ function App() {
                 {done ? t("Проведено|Completed") : t("План|Plan")} ·{" "}
                 {q.date || t("Без даты|Undated")} · {q.team && q.team + " · "}
                 {total(q)} {min}
+                {q.attendance &&
+                  " · " +
+                    t("пришли|present") +
+                    " " +
+                    q.attendance.here.length +
+                    " " +
+                    t("из|of") +
+                    " " +
+                    q.attendance.of +
+                    (q.attendance.guests ? " + " + q.attendance.guests : "")}
               </small>
               <h2>
                 <button
@@ -1296,6 +1329,7 @@ function App() {
                       id: uid(),
                       date: "",
                       review: "",
+                      attendance: undefined,
                       title: q.title + t(" · копия| · copy"),
                     })
                   }
@@ -1607,19 +1641,21 @@ function App() {
             ? "Тактическая доска|Tactical board"
             : modal === "compose"
               ? t("План за минуту|Plan in a minute")
-              : modal === "share"
-                ? t("Поделиться планом|Share plan")
-                : modal === "shared"
-                  ? shared?.title || t("Тренировка|Session")
-                  : modal === "live"
-                    ? live?.plan.title || t("Тренировка|Session")
-                    : modal === "adapt"
-                      ? "Адаптация занятия|Adapt session"
-                      : modal === "log"
-                        ? "Проведённое занятие|Completed session"
-                        : isReport
-                          ? "Отчёт о занятии|Session report"
-                          : "План-конспект|Session outline",
+              : modal === "roll"
+                ? t("Кто пришёл|Who came") + " · " + p.team
+                : modal === "share"
+                  ? t("Поделиться планом|Share plan")
+                  : modal === "shared"
+                    ? shared?.title || t("Тренировка|Session")
+                    : modal === "live"
+                      ? live?.plan.title || t("Тренировка|Session")
+                      : modal === "adapt"
+                        ? "Адаптация занятия|Adapt session"
+                        : modal === "log"
+                          ? "Проведённое занятие|Completed session"
+                          : isReport
+                            ? "Отчёт о занятии|Session report"
+                            : "План-конспект|Session outline",
         );
   return (
     <>
@@ -1689,6 +1725,8 @@ function App() {
             catalog()
           ) : page === 6 ? (
             <Market {...{ data, t, open, commit }} />
+          ) : page === 8 ? (
+            <Teams {...{ data, t, commit, undoable }} />
           ) : page === 7 ? (
             <Analysis
               data={data}
@@ -1955,6 +1993,23 @@ function App() {
             }}
           />
         )}
+        {modal === "roll" && squadOf(p) && (
+          <Roll
+            team={squadOf(p)!}
+            p={p}
+            list={[...data.own, ...library, ...academy]}
+            t={t}
+            apply={(q) => {
+              close();
+              undoable(
+                { draft: q },
+                t("Состав отмечен|Squad marked") +
+                  " · " +
+                  present(q.attendance!),
+              );
+            }}
+          />
+        )}
         {modal === "share" && sending && (
           <ShareLink p={sending} catalogue={catalogue} en={en} t={t} />
         )}
@@ -1993,7 +2048,19 @@ function App() {
             onSubmit={(e) => {
               e.preventDefault();
               if (!times.some(Boolean) || !record.team.trim()) return;
-              if (!commit({ log: [completed(record, times), ...data.log] }))
+              /* Marks belong to one team; drop them if the team was changed. */
+              const marks =
+                rolled && record.attendance
+                  ? rollFor(rolled, record)
+                  : undefined;
+              const entry = {
+                ...record,
+                attendance: marks,
+                players: marks
+                  ? Math.min(100, Math.max(1, present(marks)))
+                  : record.players,
+              };
+              if (!commit({ log: [completed(entry, times), ...data.log] }))
                 return;
               if (live?.plan.id === record.id) run(undefined);
               close();
@@ -2016,6 +2083,27 @@ function App() {
               value={record.date}
               onChange={(e) => log({ ...record, date: e.target.value })}
             />
+            {rolled && (
+              <details open={!!record.attendance}>
+                <summary
+                  onClick={() => {
+                    if (!record.attendance)
+                      log({ ...record, attendance: rollFor(rolled, record) });
+                  }}
+                >
+                  {t("Кто был|Attendance")}
+                  {record.attendance ? " · " + present(record.attendance) : ""}
+                </summary>
+                {record.attendance && (
+                  <RollCall
+                    team={rolled}
+                    value={rollFor(rolled, record)}
+                    change={(attendance) => log({ ...record, attendance })}
+                    t={t}
+                  />
+                )}
+              </details>
+            )}
             <p>
               {t(
                 "Фактические минуты. 0 исключает блок.|Actual minutes. Enter 0 to skip.",

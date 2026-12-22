@@ -66,7 +66,29 @@ const stock = z.object({
   bibs: count,
   goals: count,
 });
+const attendance = z.object({
+  team: z.string(),
+  here: z.array(z.string()).max(100),
+  /** Squad size on the day, so later changes do not rewrite history. */
+  of: z.int().min(0).max(100),
+  guests: z.int().min(0).max(40),
+});
+const team = z.object({
+  id: z.string(),
+  name: z.string().trim().min(1).max(60),
+  age: num,
+  players: z
+    .array(
+      z.object({
+        id: z.string(),
+        name: z.string().trim().min(1).max(40),
+        added: z.iso.date().optional(),
+      }),
+    )
+    .max(60),
+});
 const plan = z.object({
+  attendance: attendance.optional(),
   kickoff: z.string().optional(),
   design: z
     .object({
@@ -103,6 +125,7 @@ const listing = z.object({
 });
 export type Listing = z.infer<typeof listing>;
 const schema = z.object({
+  teams: z.array(team).max(50).optional(),
   market: z.array(listing).optional(),
   reviews: z.array(review).optional(),
   version: z.literal(2),
@@ -116,6 +139,8 @@ const schema = z.object({
   draft: plan,
 });
 export type Data = z.infer<typeof schema>;
+export type Team = z.infer<typeof team>;
+export type Attendance = z.infer<typeof attendance>;
 export type Plan = z.infer<typeof plan>;
 export const readPlan = (value: unknown): Plan => plan.parse(value);
 export type Drill = z.infer<typeof drill>;
@@ -153,6 +178,7 @@ export function validate(value: unknown) {
     data.plans,
     data.log,
     data.market ?? [],
+    data.teams ?? [],
     data.reviews ?? [],
   ]) {
     if (new Set(group.map((x) => x.id)).size !== group.length)

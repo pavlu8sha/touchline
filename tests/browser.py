@@ -158,7 +158,7 @@ with sync_playwright() as pw:
     expect(first).to_have_value(str(before))
     capture("Touchline-phone-plan")
     click("More")
-    assert p.locator(".tabs button:visible").count() == 4
+    assert p.locator(".tabs button:visible").count() == 5
     click("Journal")
     assert p.locator("main").is_visible() and not p.locator(".tabs").is_visible()
     click("Drills")

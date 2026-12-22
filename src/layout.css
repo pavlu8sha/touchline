@@ -59,7 +59,7 @@
   nav .tabs button:last-child {
     margin-top: 0;
   }
-  nav .tabs button:nth-child(5) {
+  nav .tabs button:nth-child(6) {
     margin-top: 18px;
   }
   .head {
@@ -565,6 +565,167 @@
     color: var(--lime);
   }
 
+  /* Teams and attendance */
+  .teamPicker {
+    display: grid;
+    gap: 8px;
+  }
+  .teamPicker:empty {
+    display: none;
+  }
+  .rollButton {
+    width: 100%;
+    min-height: 46px;
+    justify-content: center;
+    font-weight: 700;
+    border-color: #24785b;
+    color: #14523f;
+    background: #e6f4ed;
+  }
+  .rollButton.done {
+    border-color: transparent;
+  }
+  .rollList {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+    gap: 6px;
+  }
+  .rollList button {
+    justify-content: flex-start;
+    gap: 10px;
+    min-width: 0;
+    min-height: 50px;
+    padding: 6px 10px;
+    font-size: 16px;
+    text-align: left;
+    overflow-wrap: anywhere;
+    color: var(--muted);
+    background: white;
+  }
+  .rollList button[aria-pressed="true"] {
+    color: var(--ink);
+    font-weight: 700;
+    border-color: transparent;
+    background: #dff2e8;
+  }
+  .rollList span {
+    flex: none;
+    display: grid;
+    place-items: center;
+    width: 26px;
+    height: 26px;
+    border: 2px solid #b9cbc4;
+    border-radius: 50%;
+  }
+  .rollList [aria-pressed="true"] span {
+    color: white;
+    border-color: #24785b;
+    background: #24785b;
+  }
+  .rollList span svg {
+    width: 15px;
+  }
+  .guests {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    margin: 12px 0;
+  }
+  .guests span {
+    flex: 1;
+  }
+  .guests b {
+    min-width: 28px;
+    text-align: center;
+    font-size: 18px;
+  }
+  .guests button {
+    width: 44px;
+    height: 44px;
+    padding: 0;
+    justify-content: center;
+    font-size: 20px;
+  }
+  .uneven {
+    padding: 4px 14px 14px;
+    border-radius: 16px;
+    background: #fff6e3;
+  }
+  .uneven h3 {
+    font-size: 16px;
+  }
+  .uneven .tools {
+    margin: 6px 0 12px;
+  }
+  .uneven button[aria-pressed="true"] {
+    color: var(--lime);
+    background: var(--ink);
+  }
+  .rollCall .actions button,
+  .teamForm > button {
+    width: 100%;
+    justify-content: center;
+  }
+  .team ul {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+  .team li {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    min-height: 44px;
+    border-top: 1px solid var(--edge);
+  }
+  .team li > span {
+    flex: 1;
+    min-width: 0;
+    overflow-wrap: anywhere;
+    font-weight: 650;
+  }
+  .team li > i {
+    width: 72px;
+    height: 6px;
+    border-radius: 3px;
+    overflow: hidden;
+    background: #e0e9e5;
+  }
+  .team li > i > i {
+    display: block;
+    height: 100%;
+    background: #2c9470;
+  }
+  .team li small {
+    min-width: 58px;
+    text-align: right;
+  }
+  .team li button {
+    width: 40px;
+    height: 40px;
+    padding: 0;
+    justify-content: center;
+    border: 0;
+    background: none;
+    color: var(--muted);
+  }
+  .addPlayer {
+    display: flex;
+    gap: 8px;
+    margin: 10px 0;
+  }
+  .addPlayer input {
+    flex: 1;
+    min-width: 0;
+  }
+  .teamForm {
+    display: grid;
+    gap: 12px;
+  }
+  .teamForm textarea {
+    width: 100%;
+  }
+
   /* Plan in a minute */
   dialog.compose,
   dialog.shared {
@@ -824,7 +985,7 @@
   .tabs {
     flex-flow: row wrap;
   }
-  nav .tabs button:nth-child(5) {
+  nav .tabs button:nth-child(6) {
     margin-top: 0;
   }
   nav > button:last-child {

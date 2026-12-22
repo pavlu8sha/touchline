@@ -523,7 +523,7 @@
   }
   .railActions {
     display: grid;
-    grid-template-columns: 1.1fr 1fr 1fr;
+    grid-template-columns: 1.1fr 1fr auto 1fr;
     gap: 8px;
   }
   .railActions button {
@@ -874,7 +874,8 @@
   .course .here {
     background: var(--ink);
   }
-  .session .stage {
+  .session .stage,
+  .show3 .stage {
     margin: 12px 0 0;
     font-size: 14px;
     font-weight: 650;
@@ -906,7 +907,8 @@
     font-size: 15px;
     font-weight: 700;
   }
-  .session .ask {
+  .session .ask,
+  .show3 .ask {
     padding: 12px 14px;
     border-radius: 14px;
     font-weight: 700;
@@ -926,6 +928,20 @@
     font-size: 13px;
     color: var(--muted);
     background: none;
+  }
+  .show3 .actions {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+  }
+  .show3 .actions button {
+    justify-content: center;
+  }
+  .session .switch {
+    align-self: flex-start;
+  }
+  dialog.cine {
+    width: 920px;
   }
   .session .actions small {
     display: block;
@@ -1091,6 +1107,12 @@
   }
   .railActions button {
     min-height: 46px;
+  }
+  .railActions .in3d svg {
+    display: none;
+  }
+  .railActions .in3d {
+    min-width: 46px;
   }
   .block button {
     min-width: 42px;

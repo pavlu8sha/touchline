@@ -3,6 +3,7 @@ import { Copy, Download, Share2 } from "lucide-react";
 import { type Drill, type Plan, total } from "./data";
 import { encode, mark, roomy } from "./share.ts";
 import { Field, Motion } from "./Field";
+import { Show } from "./Show";
 import type { T } from "./Editor";
 export function ShareLink({
   p,
@@ -109,7 +110,8 @@ export function ShareLink({
   );
 }
 export function Shared({ p, t, take }: { p: Plan; t: T; take: () => void }) {
-  const [moving, play] = useState(-1);
+  const [moving, play] = useState(-1),
+    [spatial, deepen] = useState(false);
   let from = 0;
   const min = t("мин|min");
   return (
@@ -127,38 +129,56 @@ export function Shared({ p, t, take }: { p: Plan; t: T; take: () => void }) {
           .join(" · ")}
       </p>
       {p.goal && <h3>{p.goal}</h3>}
-      {p.blocks.map((b, i) => {
-        const d = b.exercise,
-          at = from;
-        from += b.min;
-        return (
-          <article key={i}>
-            <small>
-              {at}–{from} {min}
-              {d && b.phase ? " · " + b.phase : ""}
-            </small>
-            <b>{d ? t(d.name) : b.phase || b.note || t("Пауза|Break")}</b>
-            {d &&
-              (moving === i ? (
-                <Motion d={d} />
-              ) : (
-                <Field d={d} frame={d.frames[d.cover ?? 0] ?? d.frames[0]} />
-              ))}
-            {d && d.frames.length > 1 && (
-              <button onClick={() => play(moving === i ? -1 : i)}>
-                {moving === i ? t("Стоп|Stop") : t("Анимация|Play")}
-              </button>
-            )}
-            {d && (
-              <>
-                <p>{t(d.rules)}</p>
-                {d.cue && <p className="ask">{t(d.cue)}</p>}
-              </>
-            )}
-            {b.note && (d || b.phase) && <p className="note">{b.note}</p>}
-          </article>
-        );
-      })}
+      {p.blocks.some((b) => b.exercise) && (
+        <div className="switch">
+          <button
+            className={spatial ? "" : "active"}
+            onClick={() => deepen(false)}
+          >
+            {t("Весь план|Full plan")}
+          </button>
+          <button
+            className={spatial ? "active" : ""}
+            onClick={() => deepen(true)}
+          >
+            {t("Показ в 3D|3D show")}
+          </button>
+        </div>
+      )}
+      {spatial && <Show plan={p} t={t} />}
+      {!spatial &&
+        p.blocks.map((b, i) => {
+          const d = b.exercise,
+            at = from;
+          from += b.min;
+          return (
+            <article key={i}>
+              <small>
+                {at}–{from} {min}
+                {d && b.phase ? " · " + b.phase : ""}
+              </small>
+              <b>{d ? t(d.name) : b.phase || b.note || t("Пауза|Break")}</b>
+              {d &&
+                (moving === i ? (
+                  <Motion d={d} />
+                ) : (
+                  <Field d={d} frame={d.frames[d.cover ?? 0] ?? d.frames[0]} />
+                ))}
+              {d && d.frames.length > 1 && (
+                <button onClick={() => play(moving === i ? -1 : i)}>
+                  {moving === i ? t("Стоп|Stop") : t("Анимация|Play")}
+                </button>
+              )}
+              {d && (
+                <>
+                  <p>{t(d.rules)}</p>
+                  {d.cue && <p className="ask">{t(d.cue)}</p>}
+                </>
+              )}
+              {b.note && (d || b.phase) && <p className="note">{b.note}</p>}
+            </article>
+          );
+        })}
       <div className="actions">
         <button className="lime" onClick={take}>
           <Download />

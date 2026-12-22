@@ -1074,51 +1074,91 @@ dialog:has(.cinema):not(.edit) {
 .cinema {
   background: #102d34;
   border-radius: 18px;
-  padding: 10px;
+  padding: 0 0 10px;
   color: white;
   min-width: 0;
   margin: 8px 0;
+  overflow: hidden;
+}
+.stage3 {
+  position: relative;
 }
 .cinema canvas {
   width: 100%;
   height: auto;
   aspect-ratio: 1.8;
   display: block;
-  touch-action: none;
+  /* A finger moving up or down still scrolls the page. */
+  touch-action: pan-y;
   cursor: grab;
 }
-.cinema .tools {
-  gap: 5px;
-  margin: 0;
+.cinema .corner {
+  position: absolute;
+  top: 10px;
+  right: 10px;
+  display: grid;
+  gap: 6px;
 }
 .cinema button,
 .cinema select {
   background: #23474e;
   color: white;
   border: 0;
-  padding: 8px;
+  padding: 8px 12px;
+  min-height: 44px;
 }
-.cinema label {
+.cinema .corner button {
+  width: 44px;
+  padding: 0;
+  justify-content: center;
+  background: #102d34b8;
+}
+.cinema .whose {
+  position: absolute;
+  top: 10px;
+  left: 10px;
+  margin: 0;
+  padding: 9px 14px;
+  border-radius: 12px;
+  font-weight: 700;
+  color: white;
+  background: #102d34b8;
+}
+.cinema .views {
   display: flex;
-  align-items: center;
-  gap: 5px;
-  margin: 2px;
+  gap: 6px;
+  padding: 0 10px;
+  overflow-x: auto;
+  scrollbar-width: none;
 }
-.cinema label input {
-  width: 100px;
+.cinema .views button {
+  flex: none;
+  white-space: nowrap;
+}
+.cinema .views button[aria-pressed="true"] {
+  color: #102d34;
+  background: #e4f7c0;
+}
+.cinema .videoExport {
+  margin: 10px 10px 0;
+  gap: 6px;
 }
 .cinema small {
   display: block;
   color: #cee1df;
-  margin-top: 8px;
+  margin: 10px 12px 0;
 }
 .transport {
   display: grid;
   grid-template-columns: auto 1fr auto;
-  gap: 8px;
-  margin-top: 8px;
+  align-items: center;
+  gap: 10px;
+  padding: 10px;
 }
 .transport button {
+  width: 48px;
+  padding: 0;
+  justify-content: center;
   background: #c2f857;
   color: #102d34;
 }
@@ -1128,16 +1168,41 @@ dialog:has(.cinema):not(.edit) {
   min-width: 0;
   width: 100%;
 }
+.cinema.full {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  padding-bottom: max(10px, env(safe-area-inset-bottom));
+  border-radius: 0;
+}
+.cinema.full .stage3 {
+  flex: 1;
+  min-height: 0;
+}
+.cinema.full canvas {
+  position: absolute;
+  inset: 0;
+  height: 100%;
+  aspect-ratio: auto;
+  touch-action: none;
+}
+.cinema.full .corner {
+  top: max(10px, env(safe-area-inset-top));
+}
 @media (max-width: 550px) {
   .cinema canvas {
-    aspect-ratio: 1.15;
+    aspect-ratio: 1.4;
+  }
+  /* Two fingers do this; the picture is small enough already. */
+  .cinema:not(.full) .corner button + button {
+    display: none;
   }
   .cinema button {
-    font-size: 12px;
+    font-size: 13px;
   }
-}
-.cinema label {
-  color: #e0ede9;
 }
 .videoExport select {
   max-width: 100%;

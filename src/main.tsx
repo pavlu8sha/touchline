@@ -8,6 +8,7 @@ import { Voice } from "./Voice";
 import { Video } from "./Video";
 import { Welcome } from "./Welcome";
 import { Replay } from "./Replay";
+import { Show } from "./Show";
 import { academy } from "./academy";
 import { Month, Workshop } from "./Workshop";
 import { methods, cycle, pathways } from "./cycle";
@@ -15,6 +16,7 @@ import { sample, sessions } from "./club";
 import { createRoot } from "react-dom/client";
 import { useState, useEffect, useRef } from "react";
 import {
+  Box,
   BookOpen,
   CalendarDays,
   ClipboardList,
@@ -1095,6 +1097,15 @@ function App() {
             {t("Сохранить|Save")}
           </button>
           <button
+            disabled={!p.blocks.some((b) => b.exercise)}
+            aria-label={t("Показать в 3D|Show in 3D")}
+            className="in3d"
+            onClick={() => show("cine")}
+          >
+            <Box />
+            3D
+          </button>
+          <button
             disabled={!p.blocks.length}
             onClick={() => {
               report(false);
@@ -1662,17 +1673,19 @@ function App() {
                 ? t("Кто пришёл|Who came") + " · " + p.team
                 : modal === "share"
                   ? t("Поделиться планом|Share plan")
-                  : modal === "shared"
-                    ? shared?.title || t("Тренировка|Session")
-                    : modal === "live"
-                      ? live?.plan.title || t("Тренировка|Session")
-                      : modal === "adapt"
-                        ? "Адаптация занятия|Adapt session"
-                        : modal === "log"
-                          ? "Проведённое занятие|Completed session"
-                          : isReport
-                            ? "Отчёт о занятии|Session report"
-                            : "План-конспект|Session outline",
+                  : modal === "cine"
+                    ? p.title || t("Тренировка|Session")
+                    : modal === "shared"
+                      ? shared?.title || t("Тренировка|Session")
+                      : modal === "live"
+                        ? live?.plan.title || t("Тренировка|Session")
+                        : modal === "adapt"
+                          ? "Адаптация занятия|Adapt session"
+                          : modal === "log"
+                            ? "Проведённое занятие|Completed session"
+                            : isReport
+                              ? "Отчёт о занятии|Session report"
+                              : "План-конспект|Session outline",
         );
   return (
     <>
@@ -2030,6 +2043,7 @@ function App() {
         {modal === "share" && sending && (
           <ShareLink p={sending} catalogue={catalogue} en={en} t={t} />
         )}
+        {modal === "cine" && <Show plan={p} t={t} />}
         {modal === "shared" && shared && (
           <Shared
             p={shared}

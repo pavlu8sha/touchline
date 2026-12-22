@@ -32,7 +32,8 @@ export function useMatching({
   previous?: Pitch;
   change: (p: Pitch) => void;
   close: () => void;
-  send: (pieces: Piece[], p: Pitch) => void;
+  /* Without it only the pitch is matched, no players go to the board. */
+  send?: (pieces: Piece[], p: Pitch) => void;
   t: T;
 }) {
   const [spot, pick] = useState(-1);
@@ -90,7 +91,9 @@ export function useMatching({
                   "м. Поправьте их или размер поля.|m. Correct them or the pitch size.",
                 )
               : t(
-                  "Поле найдено. Проверьте игроков на схеме.|Pitch found. Check the players on the diagram.",
+                  send
+                    ? "Поле найдено. Проверьте игроков на схеме.|Pitch found. Check the players on the diagram."
+                    : "Поле найдено. Жёлтые линии должны лечь на разметку.|Pitch found. The yellow lines should lie on the pitch lines.",
                 );
   const bad =
     spot < 0 && (f === "line" || f === "mixed" || (ready(f) && f.error > 3));
@@ -212,12 +215,14 @@ export function useMatching({
           </button>
         )}
       </div>
-      <small>
-        {t(
-          "Красные метки станут соперниками, остальные — вашей командой. Связки на кадре покажут метры. Точность зависит от точек и размера поля.|Red marks become opponents, the rest your team. Links on the frame show metres. Accuracy depends on the points and the pitch size.",
-        )}
-      </small>
-      {!players.length && (
+      {send && (
+        <small>
+          {t(
+            "Красные метки станут соперниками, остальные — вашей командой. Связки на кадре покажут метры. Точность зависит от точек и размера поля.|Red marks become opponents, the rest your team. Links on the frame show metres. Accuracy depends on the points and the pitch size.",
+          )}
+        </small>
+      )}
+      {send && !players.length && (
         <small className="warn">
           {t(
             "На кадре пока нет игроков. Вернитесь к рисунку и отметьте их.|No players on the frame yet. Go back to the drawing and mark them.",
@@ -235,17 +240,19 @@ export function useMatching({
       <div className="tools">
         <button type="button" onClick={close}>
           <Check />
-          {t("К рисунку|Back to drawing")}
+          {t(send ? "К рисунку|Back to drawing" : "Готово|Done")}
         </button>
-        <button
-          type="button"
-          className="lime"
-          disabled={!pieces.length || bad}
-          onClick={() => send(pieces, p)}
-        >
-          {t("Открыть на доске|Open on the board")}
-          <ArrowRight />
-        </button>
+        {send && (
+          <button
+            type="button"
+            className="lime"
+            disabled={!pieces.length || bad}
+            onClick={() => send(pieces, p)}
+          >
+            {t("Открыть на доске|Open on the board")}
+            <ArrowRight />
+          </button>
+        )}
       </div>
     </div>
   );

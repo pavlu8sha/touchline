@@ -50,6 +50,10 @@ export function sportswear(
   }
   geometry.computeVertexNormals();
   geometry.setAttribute("finish", surface);
+  return fabric();
+}
+/** Needs a "finish" attribute: roughness, cloth, skin and hair masks. */
+export function fabric() {
   const mat = new T.MeshStandardMaterial({
     vertexColors: true,
     side: T.DoubleSide,

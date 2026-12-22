@@ -43,6 +43,10 @@ function packDrill(d: Drill, catalogue: Drill[]): Exercise {
       const { start, end, curve, action } = o.motion;
       out.push(start, end, curve, actions.indexOf(action));
     }
+    if (o.look !== undefined) {
+      while (out.length < 11) out.push(null);
+      out.push(Math.round(o.look));
+    }
     return out;
   };
   const { id: _, frames, ...rest } = d;
@@ -63,16 +67,19 @@ function unpackDrill(e: Exercise, catalogue: Drill[]): Drill | undefined {
     ...e,
     id: uid(),
     frames: e.frames.map((f) =>
-      f.map(([type, id, x, y, x2, y2, bend, start, end, curve, action]) => ({
-        type: types[type!],
-        id: String(id),
-        x,
-        y,
-        ...(x2 == null ? {} : { x2, y2, bend }),
-        ...(start === undefined
-          ? {}
-          : { motion: { start, end, curve, action: actions[action!] } }),
-      })),
+      f.map(
+        ([type, id, x, y, x2, y2, bend, start, end, curve, action, look]) => ({
+          type: types[type!],
+          id: String(id),
+          x,
+          y,
+          ...(x2 == null ? {} : { x2, y2, bend }),
+          ...(look == null ? {} : { look }),
+          ...(start == null
+            ? {}
+            : { motion: { start, end, curve, action: actions[action!] } }),
+        }),
+      ),
     ),
   });
   // Compact links renumber piece IDs. Rebuild the roles for calculated scenes.

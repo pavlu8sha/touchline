@@ -10,6 +10,7 @@ import {
 } from "mediabunny";
 import { Field } from "./Field";
 import { Gif } from "./Gif";
+import { loadAthlete } from "./athlete";
 import { type Look, scene } from "./scene";
 import { playback } from "./spatial";
 import type { Drill } from "./data";
@@ -66,7 +67,10 @@ export function Video({
       });
       const source = new CanvasSource(canvas, { codec: "avc", bitrate });
       output.addVideoTrack(source, { frameRate: fps });
-      if (camera) engine = scene(layer, d, true);
+      if (camera) {
+        await loadAthlete().catch(() => {});
+        engine = scene(layer, d, true);
+      }
       await output.start();
       const count = Math.ceil((seconds + 1) * fps);
       for (let i = 0; i < count; i++) {

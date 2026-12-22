@@ -11,6 +11,7 @@ import {
 } from "lucide-react";
 import "./match.css";
 import { ask } from "./ask";
+import { png } from "./png";
 import type { Data, Team } from "./data";
 import type { T } from "./Editor";
 import {
@@ -331,12 +332,8 @@ export function MatchView({
       canvas.width = 1050;
       canvas.height = 1485;
       canvas.getContext("2d")!.drawImage(image, 0, 0);
-      const blob = await new Promise<Blob | null>((r) =>
-        canvas.toBlob(r, "image/png"),
-      );
-      if (!blob) throw Error("png");
       const a = document.createElement("a"),
-        url = URL.createObjectURL(blob);
+        url = URL.createObjectURL(png(canvas));
       a.href = url;
       a.download =
         [team.name, m.opponent, m.date]

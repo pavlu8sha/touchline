@@ -16,6 +16,7 @@ import {
 } from "lucide-react";
 import type { T } from "./Editor";
 import { uid } from "./data";
+import { png } from "./png";
 import {
   arrow,
   colors,
@@ -268,9 +269,7 @@ async function picture(media: Media, svg: SVGSVGElement) {
   const c = canvas.getContext("2d")!;
   c.drawImage(media, 0, 0, w, h);
   c.drawImage(image, 0, 0, w, h);
-  return new Promise<Blob>((resolve, reject) =>
-    canvas.toBlob((b) => (b ? resolve(b) : reject(Error("png"))), "image/png"),
-  );
+  return png(canvas);
 }
 
 /** Drawing over a frame. Without `change` it only shows the shapes. */

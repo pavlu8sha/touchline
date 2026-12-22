@@ -9,7 +9,7 @@ with sync_playwright() as pw:
     page.set_default_timeout(16000)
     errors = []
     page.on("pageerror", lambda e: errors.append(str(e)))
-    page.goto(os.getenv("TOUCHLINE_URL","http://127.0.0.1:43223/?studio=1"))
+    page.goto(os.getenv("TOUCHLINE_URL","http://127.0.0.1:43219/?studio=1"))
     def click(name):
         page.get_by_role("button", name=name,exact=True).first.click()
     click("Рондо 3×1")

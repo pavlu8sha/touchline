@@ -216,3 +216,6 @@ export function athlete(
     },
   };
 }
+
+/** A fresh copy of the model, once it has loaded. */
+export const rig = () => source && (clone(source) as T.Group);

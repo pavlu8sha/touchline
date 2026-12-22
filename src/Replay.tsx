@@ -3,6 +3,7 @@ import { Maximize2, Minimize2, Minus, Pause, Play, Plus } from "lucide-react";
 import { Video } from "./Video";
 import type { Drill } from "./data";
 import type { T } from "./Editor";
+import { loadAthlete } from "./athlete";
 import { type Look, scene } from "./scene";
 import { playback } from "./spatial";
 
@@ -59,8 +60,10 @@ export function Replay({
       last = performance.now(),
       seen = true,
       slow = 0,
-      frames = 0;
-    try {
+      frames = 0,
+      gone = false,
+      stop = () => {};
+    function start() {
       const engine = scene(el, d);
       view.current = engine;
       const resize = new ResizeObserver(() => {
@@ -96,7 +99,7 @@ export function Replay({
         dirty.current = engine.draw(progress, look, held.current ? dt * 3 : dt);
       };
       id = requestAnimationFrame(loop);
-      return () => {
+      stop = () => {
         cancelAnimationFrame(id);
         resize.disconnect();
         sight.disconnect();
@@ -104,9 +107,16 @@ export function Replay({
         engine.dispose();
         view.current = null;
       };
-    } catch {
-      fail(true);
     }
+    /* Without the model the scene draws simple figures. */
+    loadAthlete()
+      .catch(() => {})
+      .then(() => gone || start())
+      .catch(() => fail(true));
+    return () => {
+      gone = true;
+      stop();
+    };
   }, [d]);
   /* Safari zooms the page on a wheel or pinch unless the listener may cancel. */
   useEffect(() => {

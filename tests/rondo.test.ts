@@ -45,3 +45,29 @@ test("embedded GLB contains a complete weighted skeleton, with no external textu
     for (const side of ["L", "R"])
       assert.ok(mesh.skeleton.getBoneByName(part + side));
 });
+
+import { sportswear } from "../src/sportswear.ts";
+test("athlete variants keep boots and joints aligned, with distinct hair and finite normals", async () => {
+  const bytes = readFileSync(new URL("../src/athlete.glb", import.meta.url));
+  const gltf = await new GLTFLoader().parseAsync(Uint8Array.from(bytes).buffer, "");
+  const source = (gltf.scene.getObjectByName("Athlete") as SkinnedMesh).geometry;
+  const heights = new Set<number>();
+  for (const n of [1,2,3,4]) {
+    const geometry = source.clone();
+    const material = sportswear(geometry,n===4,n);
+    const {position,normal,finish} = geometry.attributes;
+    assert.ok(normal.array.every(Number.isFinite));
+    assert.ok(finish.array.every(Number.isFinite));
+    assert.ok(position.count < 20000);
+    let top = 0;
+    for(let i=0;i<position.count;i++){
+      const h=position.getY(i);
+      top=Math.max(top,h);
+      if(h<1.55) assert.equal(h,source.attributes.position.getY(i));
+    }
+    heights.add(top);
+    geometry.dispose();
+    material.dispose();
+  }
+  assert.equal(heights.size,4);
+});

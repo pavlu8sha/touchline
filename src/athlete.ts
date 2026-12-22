@@ -11,7 +11,6 @@ export async function loadAthlete() {
   const gltf = await new GLTFLoader().loadAsync(url);
   gltf.scene.traverse((o) => {
     if (o instanceof T.SkinnedMesh) {
-      o.geometry.computeVertexNormals();
       if (o.skeleton.bones.length !== 17) throw Error("Unexpected athlete rig");
     }
   });

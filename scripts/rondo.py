@@ -42,11 +42,17 @@ def vertex(x,y,z,color,b,second=None,blend=0):
 
 def shell(rows,material):
     # Ordered elliptical cross sections, with smooth joint transitions.
-    n=20
+    n=10 if rows[-1][0]-rows[0][0]<.03 else (36 if rows[-1][0]>1.25 else 20)
     for j,(y,x,z,w,d) in enumerate(rows):
         for i in range(n):
             a=i*2*np.pi/n
-            k=vertex(x+w*np.sin(a),y,z+d*np.cos(a),*material(y,i))
+            radius=1
+            if 1.01<y<1.48 and w>.1:
+                # Tension at the shoulders, compression creases at the waist.
+                radius+=.019*np.sin(9*a+5*y)+.034*np.sin(86*y+3*np.sin(3*a))*np.exp(-((y-1.11)/.12)**2)
+            elif .71<y<.94:
+                radius+=.038*np.sin(8*a+9*y)
+            k=vertex(x+w*radius*np.sin(a),y,z+d*radius*np.cos(a),*material(y,i))
             if j:
                 l=k+1 if i<n-1 else k-n+1
                 indices.extend([k-n,l-n,k,k,l-n,l])
@@ -67,14 +73,54 @@ kit='15458b'
 trim='f2f4ea'
 shorts='142039'
 hair='231a16'
+def hairline(a):
+    return 1.639+.072*np.cos(a)+.014*np.cos(2*a)-.009*np.cos(4*a)+.06*np.sin(a)**8
+
 def face(x,y,z):
     if y<5.65 or abs(x)>1.3:return
-    color=hair if y>7.62+.22*z-.33*abs(x) or (z<.04 and y>6.78) else skin
-    return x*.109,1.481+(y-5.65)*.102,(z-.28)*.105,color,neck,head,(y-6)*2
+    h=1.481+(y-5.65)*.102
+    u=x*.109
+    depth=(z-.28)*.105
+    angle=np.arctan2(u,depth-.029)
+    color=hair if h>hairline(angle)+.004 else skin
+    if depth>.118 and abs(u)<.025 and abs(h-1.579)<.007:
+        color='995442' if h>1.579 else 'ab6854'
+    return u,h,depth,color,neck,head,(y-6)*2
 section(face)
+
+# Hairline sweeps from the forehead around the temples to the nape.
+for row in range(18):
+    for col in range(80):
+        a=2*np.pi*col/80
+        edge=hairline(a)
+        theta=np.arcsin((edge-1.66)/.12)
+        theta+=(np.pi/2-theta)*row/17
+        lock=.003*np.sin(27*a+row*.55)+.002*np.cos(15*a-row)
+        r=np.cos(theta)
+        k=vertex((.09+lock)*r*np.sin(a),1.66+(.125+lock)*np.sin(theta),
+                 .029+(.113+lock)*r*np.cos(a),hair,head)
+        if row:
+            l=k+1 if col<79 else k-79
+            indices.extend([k-80,l-80,k,k,l-80,l])
+
+def oval(x,y,z,w,h,d,color,bone):
+    shell([(y+h*np.sin(a),x,z,w*np.cos(a),d*np.cos(a))
+           for a in np.linspace(-np.pi/2,np.pi/2,7)],lambda y,i:(color,bone))
+for side in [-1,1]:
+    x=side*.032
+    oval(x,1.643,.112,.014,.0059,.008,'c5b3a0',head)
+    oval(x,1.645,.119,.005,.0048,.002,'36261b',head)
+    oval(x,1.645,.121,.0026,.0029,.0007,'100f0e',head)
+    oval(x-.0015,1.647,.1217,.0008,.0008,.0003,'fff7ed',head)
+    for i in range(13):
+        a=(i-6)/6
+        oval(x+side*.017*a,1.659+.002*a-.003*a*a,
+             .123-.007*a-.004*a*a,.003,.0023-.001*a,.002,'32221c',head)
+    oval(side*.007,1.604,.139,.003,.0017,.002,'552f24',head)
 shell([(y,0,z,w,d) for y,w,d,z in [
     (.87,.178,.13,0),(.96,.18,.135,0),(1.01,.174,.12,0),(1.05,.185,.128,0),
-    (1.075,.173,.117,0),(1.11,.177,.12,0),(1.18,.166,.115,0),(1.28,.18,.122,.005),
+    (1.075,.173,.117,0),(1.11,.177,.12,0),
+    *[(y,.17,.117,0) for y in np.arange(1.12,1.27,.012)],(1.28,.18,.122,.005),
     (1.38,.209,.136,.009),(1.43,.223,.133,.008),(1.48,.227,.116,0),
     (1.514,.158,.094,0),(1.53,.084,.08,0),(1.544,.074,.069,0),(1.545,0,0,0)]],
     lambda y,i:(shorts if y<1.01 else kit,
@@ -90,7 +136,7 @@ for sign,name in [(1,'L'),(-1,'R')]:
         if sign*x<0 or y> -1.35 or y< -7.3 or abs(x)>2.95:return
         h=.497+(y+3.69)*.112
         center=1.58-(y+3.69)*.15
-        return (sign*.104+(x-sign*center)*.116,h,(z-.32+.08*max(0,-y-3.69))*.113,
+        return (sign*.104+(x-sign*center)*.116*(1+.09*np.exp(-((h-.64)/.09)**2)),h,(z-.32+.08*max(0,-y-3.69))*.113,
                 skin if h>.446 else trim,hip,knee,(.56-h)*8)
     section(leg)
     def arm(x,y,z):
@@ -100,7 +146,7 @@ for sign,name in [(1,'L'),(-1,'R')]:
         t=.66*a-.75*b
         if t< -1.65:return
         h=1.142-.135*t
-        radial=(.75*a+.66*b)*.118
+        radial=(.75*a+.66*b)*.118*(1+.1*np.exp(-((h-1.23)/.07)**2))
         depth=(z-.13-max(0,t)*.79)*.101
         if h<.99:
             amount=min(1,(.99-h)/.09)
@@ -120,8 +166,13 @@ for sign,name in [(1,'L'),(-1,'R')]:
         lambda y,i:(kit if .41<y<.435 else trim,knee))
     rings([(.01,.104,.058,0,0),(.014,.104,.058,.053,.133),(.028,.104,.058,.057,.136),(.055,.104,.055,.055,.13),(.079,.104,.01,.052,.083),(.103,.104,0,.047,.057),(.11,.104,0,0,0)],
         lambda y,i:('f8af34' if y<.028 else '161c24',ankle))
-    rings([(1.631,.033,.119,0,0),(1.64,.033,.119,.015,.012),(1.649,.033,.119,0,0)],lambda y,i:(hair,head))
+    for z in [-.034,.086,.146]:
+        for side in [-1,1]:
+            oval(sign*.104+side*.029,.012,z,.007,.007,.008,'302e29',ankle)
+    for i in range(5):
+        oval(sign*.104,.087-.005*i,.043+.012*i,.029,.003,.003,'d5d9dc',ankle)
 
+assert len(points)<65536
 buf=bytearray()
 views,attrs=[],[]
 def attr(values,dtype,shape,kind):

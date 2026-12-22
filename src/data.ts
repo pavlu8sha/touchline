@@ -350,9 +350,12 @@ export const issues = (d: Drill, p: Plan) => ({
   spare: p.players % d.size,
   age: d.age > p.age,
 });
+/** Games written for U5–U7 stop suiting players from U9 on. */
+export const suits = (d: Drill, age: number) =>
+  d.age <= age && !(d.id.startsWith("kids-v1-") && age > 8);
 export function alternatives(d: Drill, p: Plan, list: Drill[], limit = 3) {
   return list
-    .filter((a) => a.id !== d.id && a.topic === d.topic)
+    .filter((a) => a.id !== d.id && a.topic === d.topic && suits(a, p.age))
     .filter((a) => {
       const x = issues(a, p);
       return !x.spare && !x.age;

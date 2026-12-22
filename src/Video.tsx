@@ -9,11 +9,10 @@ import {
   canEncodeVideo,
 } from "mediabunny";
 import { Field } from "./Field";
-import { scene } from "./scene";
+import { type Look, scene } from "./scene";
 import { playback } from "./spatial";
 import type { Drill } from "./data";
 import type { T } from "./Editor";
-type Camera = { angle: number; tilt: number; zoom: number; paths: boolean };
 export function Video({
   d,
   t,
@@ -22,7 +21,7 @@ export function Video({
 }: {
   d: Drill;
   t: T;
-  camera?: Camera;
+  camera?: Look;
   speed?: number;
 }) {
   const [portrait, format] = useState(true),
@@ -75,7 +74,7 @@ export function Video({
         ctx.fillStyle = "#102d34";
         ctx.fillRect(0, 0, w, h);
         if (camera && engine) {
-          engine.draw(u, camera.angle, camera.tilt, camera.zoom, camera.paths);
+          engine.draw(u, camera);
           ctx.drawImage(layer, 0, (h - layer.height) / 2);
         } else {
           flushSync(() => root.render(<Field d={d} frame={play.at(u)} />));

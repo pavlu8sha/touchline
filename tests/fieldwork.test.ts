@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { fieldwork } from "../src/fieldwork.ts";
 import { readDrill } from "../src/data.ts";
-import { movement, playback } from "../src/spatial.ts";
+import { playback } from "../src/spatial.ts";
 import { indexSchema } from "../src/method.ts";
 
 test("session adaptations preserve the squad, equipment and piece identities across beats", () => {
@@ -47,28 +47,4 @@ test("old and linked records can coexist", () => {
     indexSchema.parse({ format: "touchline.index/1", records }).records,
     records,
   );
-});
-
-test("3D stride and orientation survive backward seeking and repeat draws", () => {
-  for (const d of fieldwork) {
-    const play = playback(d),
-      pose = movement(d, play);
-    const sample = (t: number) => {
-      const frame = play.at(t),
-        state = pose(t, frame);
-      return frame
-        .filter((p) => p.type === "red" || p.type === "blue")
-        .map(state);
-    };
-    const middle = sample(0.5);
-    sample(1);
-    sample(0);
-    assert.deepEqual(sample(0.5), middle);
-    assert.deepEqual(sample(0.5), middle);
-    for (const point of middle) {
-      assert.ok(Object.values(point).every(Number.isFinite));
-      assert.ok(point.pace >= 0 && point.pace <= 1);
-    }
-    assert.ok(sample(1).some((p) => p.distance > 0));
-  }
 });

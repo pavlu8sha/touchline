@@ -1,277 +1,808 @@
 import * as T from "three";
+import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import type { Drill, Piece } from "./data";
-import { dimensions, playback, movement } from "./spatial";
+import { choreography, ground, keyOf, type Pose } from "./motion";
+
+export type Look = {
+  angle: number;
+  tilt: number;
+  zoom: number;
+  paths: boolean;
+  badges?: boolean;
+  /** Keep the ball in the middle. */
+  follow?: boolean;
+  /** See through the eyes of this player. */
+  eyes?: string;
+};
+const SKY = 0xd9edf0,
+  WHITE = 0xffffff,
+  BLUE = 0x1c4f9c,
+  RED = 0xf0532f;
+const skins = [0xe0a884, 0xc68a62, 0x8d5a3c, 0xf0c3a0],
+  hairs = [0x2b1d18, 0x5a3820, 0x14110f, 0xb98848];
+
+function paint(
+  w: number,
+  h: number,
+  draw: (c: CanvasRenderingContext2D) => void,
+) {
+  const el = document.createElement("canvas");
+  el.width = w;
+  el.height = h;
+  draw(el.getContext("2d")!);
+  const map = new T.CanvasTexture(el);
+  map.colorSpace = T.SRGBColorSpace;
+  return map;
+}
+/** Same markings, in the same units, as the 2D board. */
+function turf(d: Drill) {
+  return paint(2048, 1024, (c) => {
+    c.scale(2048 / 300, 1024 / 150);
+    for (let i = 0; i < 12; i++) {
+      c.fillStyle = i % 2 ? "#3f9a57" : "#4aa862";
+      c.fillRect(i * 25, 0, 25.2, 150);
+    }
+    let seed = 7;
+    const random = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+    for (let i = 0; i < 9000; i++) {
+      c.fillStyle = i % 2 ? "#ffffff12" : "#0b3a1c16";
+      c.fillRect(random() * 300, random() * 150, 0.35, 0.9);
+    }
+    c.strokeStyle = "#fffffff0";
+    c.lineWidth = 1;
+    c.strokeRect(10, 9, 280, 132);
+    const line = (path: string) => c.stroke(new Path2D(path));
+    if (d.pitch === "full") {
+      line(
+        "M150 9V141M10 37H48V113H10M290 37H252V113H290M10 56H25V94H10M290 56H275V94H290",
+      );
+      line("M173 75A23 23 0 1 1 127 75A23 23 0 1 1 173 75");
+    }
+    if (d.pitch === "half")
+      line(
+        "M10 36A39 39 0 0 1 10 114M290 24H222V126H290M290 50H266V100H290M222 51Q190 75 222 99",
+      );
+  });
+}
+type Part = [
+  geometry: T.BufferGeometry,
+  color: number,
+  position: [number, number, number],
+  scale?: [number, number, number],
+  tilt?: number,
+];
+/** One mesh instead of a dozen keeps phones fast. */
+function bake(parts: Part[]) {
+  const tint = new T.Color(),
+    m = new T.Matrix4();
+  const ready = parts.map(([g, color, p, s = [1, 1, 1], tilt = 0]) => {
+    const copy = g
+      .clone()
+      .applyMatrix4(
+        m.compose(
+          new T.Vector3(...p),
+          new T.Quaternion().setFromEuler(new T.Euler(tilt, 0, 0)),
+          new T.Vector3(...s),
+        ),
+      );
+    tint.set(color);
+    const n = copy.attributes.position.count,
+      colors = new Float32Array(n * 3);
+    for (let i = 0; i < n; i++) tint.toArray(colors, i * 3);
+    copy.setAttribute("color", new T.BufferAttribute(colors, 3));
+    return copy;
+  });
+  const all = mergeGeometries(ready);
+  ready.forEach((g) => g.dispose());
+  return all;
+}
 
 export function scene(canvas: HTMLCanvasElement, d: Drill, output = false) {
-  const renderer = new T.WebGLRenderer({
-    canvas,
-    antialias: true,
-    alpha: false,
-  });
-  renderer.setPixelRatio(output ? 1 : Math.min(2, window.devicePixelRatio));
+  const renderer = new T.WebGLRenderer({ canvas, antialias: true });
+  let sharp = output ? 1 : Math.min(2, window.devicePixelRatio);
+  renderer.setPixelRatio(sharp);
+  renderer.shadowMap.enabled = true;
+  renderer.shadowMap.type = T.PCFSoftShadowMap;
+  const trash = new Set<{ dispose(): void }>();
+  const keep = <X extends { dispose(): void }>(x: X) => {
+    trash.add(x);
+    return x;
+  };
   const world = new T.Scene(),
-    camera = new T.PerspectiveCamera(39, 1, 0.1, 900);
-  world.background = new T.Color(0x102d34);
-  world.add(new T.HemisphereLight(0xfffaf2, 0x91b5c4, 1.9));
-  const sun = new T.DirectionalLight(0xfff6db, 2.15);
-  sun.position.set(-10, 18, 8);
-  world.add(sun);
-  const [w, h] = dimensions(d.field),
-    play = playback(d),
-    pose = movement(d, play);
-  const x = (n: number) => (n / 300 - 0.5) * w,
-    z = (n: number) => (n / 150 - 0.5) * h;
-  const box = new T.BoxGeometry(),
-    sphere = new T.SphereGeometry(1, 16, 12),
-    cone = new T.ConeGeometry(0.18, 0.35, 12);
-  const mats = new Map<number, T.MeshStandardMaterial>();
-  const resources = new Set<T.BufferGeometry>([box, sphere, cone]);
-  function part(
-    g: T.Object3D,
-    c: number,
-    px: number,
-    py: number,
-    pz: number,
-    a: number,
-    b: number,
-    k: number,
-    geom: T.BufferGeometry = box,
-  ) {
-    if (!mats.has(c))
-      mats.set(c, new T.MeshStandardMaterial({ color: c, roughness: 0.82 }));
-    const mesh = new T.Mesh(geom, mats.get(c));
-    mesh.scale.set(a, b, k);
-    mesh.position.set(px, py, pz);
-    g.add(mesh);
-    return mesh;
-  }
-  const white = 0xffffff,
-    dark = 0x142035;
-  part(world, 0x154e43, 0, -0.24, 0, w + 0.8, 0.4, h + 0.8);
-  for (let i = 0; i < 12; i++)
-    part(
-      world,
-      i % 2 ? 0x21845c : 0x258f64,
-      w * ((i + 0.5) / 12 - 0.5),
-      -0.04,
-      0,
-      w / 12,
-      0.08,
-      h,
-    );
-  for (const sign of [-1, 1]) {
-    part(world, white, 0, 0.012, (sign * h) / 2, w, 0.022, 0.055);
-    part(world, white, (sign * w) / 2, 0.012, 0, 0.055, 0.022, h);
-    if (d.pitch === "full" || (d.pitch === "half" && sign === 1)) {
-      part(world, white, sign * w * 0.34, 0.015, 0, 0.055, 0.02, h * 0.54);
-      for (const side of [-1, 1])
-        part(
-          world,
-          white,
-          sign * w * 0.42,
-          0.015,
-          side * h * 0.27,
-          w * 0.16,
-          0.02,
-          0.055,
-        );
-    }
-  }
-  if (d.pitch === "full") {
-    part(world, white, 0, 0.013, 0, 0.055, 0.02, h);
-    const ring = new T.TorusGeometry(h * 0.15, 0.032, 6, 64);
-    resources.add(ring);
-    part(world, white, 0, 0.02, 0, 1, 1, 1, ring).rotation.x = Math.PI / 2;
-  }
-  const shadow = new T.MeshBasicMaterial({
-    color: 0x001e18,
-    transparent: true,
-    opacity: 0.38,
+    camera = new T.PerspectiveCamera(39, 1, 0.1, 2000),
+    moves = choreography(d),
+    { w, h, x, z } = ground(d),
+    size = moves.size,
+    span = Math.max(w, h),
+    /* The painted plane reaches past the touchlines. */
+    [wide, deep] = [(w * 300) / 280, (h * 150) / 132],
+    edge = span * 2.4 + 24;
+  world.background = keep(
+    paint(4, 256, (c) => {
+      const g = c.createLinearGradient(0, 0, 0, 256);
+      g.addColorStop(0, "#69aede");
+      g.addColorStop(0.5, "#d9edf0");
+      g.addColorStop(1, "#d9edf0");
+      c.fillStyle = g;
+      c.fillRect(0, 0, 4, 256);
+    }),
+  );
+  const fog = new T.Fog(SKY, 10, 100);
+  world.fog = fog;
+  world.add(new T.HemisphereLight(0xf2faff, 0x6f9a6d, 1.75));
+  const sun = new T.DirectionalLight(0xfff1d0, 2.3),
+    cover = Math.hypot(wide, deep) / 2 + 2;
+  sun.position.set(-0.55 * cover * 2, cover * 2, 0.5 * cover * 2);
+  sun.castShadow = true;
+  sun.shadow.mapSize.set(2048, 2048);
+  sun.shadow.bias = -0.0006;
+  sun.shadow.normalBias = 0.02;
+  Object.assign(sun.shadow.camera, {
+    left: -cover,
+    right: cover,
+    top: cover,
+    bottom: -cover,
+    near: 0.1,
+    far: cover * 5,
   });
-  const actors = new Map<string, { g: T.Group; joints: T.Group[] }>();
-  const model = (p: Piece) => {
-    const g = new T.Group(),
-      joints: T.Group[] = [];
-    world.add(g);
-    const kit = p.type === "blue" ? 0x1654f2 : 0xee392c;
-    if (p.type === "blue" || p.type === "red") {
-      const skin = 0xca8a63;
-      part(g, kit, 0, 1.14, 0, 0.247, 0.37, 0.155, sphere);
-      part(g, dark, 0, 0.86, 0, 0.42, 0.2, 0.27);
-      part(g, skin, 0, 1.64, 0, 0.146, 0.182, 0.147, sphere);
-      part(g, 0x322325, 0, 1.74, -0.023, 0.154, 0.108, 0.143, sphere);
-      part(g, white, 0, 1.35, -0.124, 0.13, 0.032, 0.02);
-      for (const side of [-1, 1]) {
-        const leg = new T.Group(),
-          arm = new T.Group();
-        leg.position.set(side * 0.115, 0.84, 0);
-        arm.position.set(side * 0.239, 1.37, 0);
-        g.add(leg, arm);
-        const knee = new T.Group(),
-          elbow = new T.Group();
-        knee.position.y = -0.39;
-        leg.add(knee);
-        elbow.position.y = -0.31;
-        arm.add(elbow);
-        joints.push(leg, knee, arm, elbow);
-        part(leg, dark, 0, -0.105, 0, 0.101, 0.166, 0.12, sphere);
-        part(leg, skin, 0, -0.29, 0, 0.078, 0.17, 0.085, sphere);
-        part(knee, skin, 0, -0.04, 0, 0.07, 0.11, 0.072, sphere);
-        part(knee, white, 0, -0.21, 0, 0.072, 0.19, 0.073, sphere);
-        part(knee, 0x13233a, 0, -0.374, 0.048, 0.081, 0.071, 0.146, sphere);
-        part(arm, kit, 0, -0.09, 0, 0.092, 0.15, 0.105, sphere);
-        part(arm, skin, 0, -0.235, 0, 0.065, 0.127, 0.064, sphere);
-        part(elbow, skin, 0, -0.129, 0, 0.053, 0.181, 0.057, sphere);
-        part(elbow, skin, 0, -0.3, 0, 0.054, 0.073, 0.06, sphere);
-        arm.rotation.z = side * 0.13;
-      }
-      g.rotation.y = p.type === "blue" ? Math.PI / 2 : -Math.PI / 2;
-    } else if (p.type === "ball") {
-      part(g, white, 0, 0.165, 0, 0.165, 0.165, 0.165, sphere);
-      for (let i = 0; i < 6; i++) {
-        const a = (i * Math.PI) / 3;
-        part(
-          g,
-          dark,
-          0.138 * Math.sin(a),
-          0.165 + 0.138 * Math.cos(a),
-          0,
-          0.049,
-          0.05,
-          0.05,
-          sphere,
-        );
-      }
-      part(g, dark, 0, 0.165, 0.145, 0.06, 0.06, 0.04, sphere);
-    } else if (p.type === "cone") {
-      part(g, 0xff8618, 0, 0.175, 0, 1, 1, 1, cone);
-      part(g, white, 0, 0.16, 0, 0.105, 0.036, 0.105, sphere);
-    } else if (p.type === "goal") {
-      for (const side of [-1, 1])
-        part(g, white, 0, 0.75, side * 1.45, 0.09, 1.5, 0.09);
-      part(g, white, 0, 1.5, 0, 0.09, 0.09, 3);
-      for (let i = 0; i < 13; i++)
-        part(
-          g,
-          0xd6efee,
-          0.34,
-          0.74,
-          (i - 6) * 0.24,
-          0.022,
-          1.62,
-          0.022,
-        ).rotation.z = 0.43;
-      if (p.x < 150) g.rotation.y = Math.PI;
-    } else if (p.type === "ladder") {
-      for (let i = -4; i <= 4; i++)
-        part(g, 0xffbb22, i * 0.34, 0.03, 0, 0.045, 0.04, 0.72);
-      for (const side of [-1, 1])
-        part(g, dark, 0, 0.025, side * 0.36, 2.8, 0.04, 0.04);
-    } else if (p.type === "dummy") {
-      part(g, 0xf9b935, 0, 0.73, 0, 0.44, 1.45, 0.12);
-      part(g, 0xf9b935, 0, 1.56, 0, 0.16, 0.17, 0.15, sphere);
-    } else if (p.type === "zone") {
-      part(g, 0x52ae70, 0, 0.014, 0, 1, 0.014, 1);
-    } else {
-      const color = p.type === "run" ? 0xffea60 : white;
-      part(g, color, 0.47, 0.058, 0, 0.94, 0.022, 0.055);
-      for (const side of [-1, 1])
-        part(g, color, 0.93, 0.06, 0.12 * side, 0.18, 0.024, 0.06).rotation.y =
-          side * 0.55;
-    }
-    if (joints.length || p.type === "ball") {
-      const m = new T.Mesh(sphere, shadow);
-      m.scale.set(0.36, 0.012, 0.51);
-      m.position.set(0.08, 0.024, -0.14);
-      g.add(m);
-    }
-    return { g, joints };
+  world.add(sun);
+
+  const ball3 = keep(new T.SphereGeometry(1, 18, 14)),
+    tube = keep(new T.CylinderGeometry(1, 1, 1, 14)),
+    taper = keep(new T.CylinderGeometry(1, 0.8, 1, 16)),
+    flare = keep(new T.CylinderGeometry(0.86, 1, 1, 16)),
+    cube = keep(new T.BoxGeometry()),
+    flat = keep(new T.PlaneGeometry(1, 1).rotateX(-Math.PI / 2));
+  const cloth = keep(new T.MeshLambertMaterial({ vertexColors: true }));
+  const solid = (geometry: T.BufferGeometry) => {
+    const mesh = new T.Mesh(geometry, cloth);
+    mesh.castShadow = true;
+    return mesh;
   };
 
-  function draw(
-    progress: number,
-    yaw: number,
-    tilt: number,
-    zoom: number,
-    paths: boolean,
+  /* Ground, pitch and a line of trees far away. */
+  const meadow = new T.Mesh(
+    keep(new T.CircleGeometry(edge * 3, 48).rotateX(-Math.PI / 2)),
+    keep(new T.MeshLambertMaterial({ color: 0x3f8f52 })),
+  );
+  meadow.position.y = -0.03;
+  world.add(meadow);
+  const grass = keep(turf(d));
+  grass.anisotropy = renderer.capabilities.getMaxAnisotropy();
+  const pitch = new T.Mesh(
+    flat,
+    keep(new T.MeshLambertMaterial({ map: grass })),
+  );
+  pitch.scale.set(wide, 1, deep);
+  pitch.receiveShadow = true;
+  world.add(pitch);
+  const crown = keep(new T.IcosahedronGeometry(1, 1)),
+    trees = new T.InstancedMesh(
+      crown,
+      keep(new T.MeshLambertMaterial({ color: 0x4f8d5a, flatShading: true })),
+      84,
+    );
+  for (let i = 0; i < trees.count; i++) {
+    const a = (i / trees.count) * 2 * Math.PI,
+      odd = ((i * 37) % 11) / 11,
+      tall = edge * (0.055 + 0.045 * odd);
+    trees.setMatrixAt(
+      i,
+      new T.Matrix4().compose(
+        new T.Vector3(
+          Math.cos(a) * edge * (1.12 + odd * 0.18),
+          tall * 0.7,
+          Math.sin(a) * edge * (1.12 + odd * 0.18),
+        ),
+        new T.Quaternion(),
+        new T.Vector3(tall * 1.15, tall, tall * 1.15),
+      ),
+    );
+  }
+  world.add(trees);
+
+  /* Numbers follow the 2D board, so the coach can point at "blue 2". */
+  const numbers = new Map<string, number>();
+  for (const frame of d.frames) {
+    const count: Record<string, number> = { blue: 0, red: 0 };
+    for (const p of frame)
+      if (p.type in count) {
+        count[p.type]++;
+        if (!numbers.has(keyOf(p))) numbers.set(keyOf(p), count[p.type]);
+      }
+  }
+  type Actor = {
+    g: T.Object3D;
+    show(p: Piece, progress: number, look: Look): void;
+  };
+  const labels: T.Sprite[] = [];
+  function player(p: Piece): Actor {
+    const key = keyOf(p),
+      n = numbers.get(key) ?? 1,
+      red = p.type === "red",
+      kit = red ? RED : BLUE,
+      shorts = red ? 0x27303d : WHITE,
+      sock = red ? 0x27303d : WHITE,
+      pick = n + (red ? 2 : 0),
+      skin = skins[pick % 4],
+      hair = hairs[(pick * 3) % 4];
+    const g = new T.Group(),
+      body = new T.Group(),
+      hips = 0.86;
+    g.scale.setScalar(size);
+    body.position.y = hips;
+    g.add(body);
+    body.add(
+      solid(
+        keep(
+          bake([
+            [taper, kit, [0, 0.33, 0], [0.205, 0.46, 0.125]],
+            [ball3, kit, [0, 0.55, 0], [0.215, 0.085, 0.118]],
+            [flare, shorts, [0, 0.04, 0], [0.185, 0.2, 0.135]],
+            [tube, skin, [0, 0.64, 0.005], [0.052, 0.12, 0.052]],
+            [ball3, skin, [0, 0.785, 0.015], [0.098, 0.128, 0.112]],
+            [ball3, hair, [0, 0.822, -0.012], [0.106, 0.112, 0.118]],
+            [ball3, skin, [0, 0.775, 0.125], [0.016, 0.022, 0.02]],
+            [ball3, 0x1a1a1a, [0.036, 0.8, 0.117], [0.012, 0.016, 0.01]],
+            [ball3, 0x1a1a1a, [-0.036, 0.8, 0.117], [0.012, 0.016, 0.01]],
+          ]),
+        ),
+      ),
+    );
+    const print = keep(
+      paint(128, 128, (c) => {
+        c.fillStyle = "white";
+        c.font = "800 104px Manrope, sans-serif";
+        c.textAlign = "center";
+        c.fillText(String(n), 64, 102);
+      }),
+    );
+    const back = new T.Mesh(
+      keep(new T.PlaneGeometry(0.2, 0.2)),
+      keep(new T.MeshLambertMaterial({ map: print, transparent: true })),
+    );
+    back.position.set(0, 0.38, -0.129);
+    back.rotation.y = Math.PI;
+    body.add(back);
+    const thigh = keep(
+        bake([
+          [flare, shorts, [0, -0.1, 0], [0.098, 0.24, 0.108]],
+          [taper, skin, [0, -0.28, 0], [0.073, 0.24, 0.078]],
+          [ball3, skin, [0, -0.4, 0], [0.061, 0.066, 0.064]],
+        ]),
+      ),
+      shin = keep(
+        bake([
+          [taper, sock, [0, -0.19, -0.004], [0.066, 0.34, 0.069]],
+          [ball3, 0x161b22, [0, -0.395, 0.05], [0.056, 0.047, 0.125]],
+        ]),
+      ),
+      upper = keep(
+        bake([
+          [ball3, kit, [0, -0.01, 0], [0.074, 0.074, 0.074]],
+          [taper, kit, [0, -0.1, 0], [0.071, 0.18, 0.073]],
+          [taper, skin, [0, -0.215, 0], [0.047, 0.13, 0.049]],
+        ]),
+      ),
+      fore = keep(
+        bake([
+          [taper, skin, [0, -0.11, 0], [0.045, 0.23, 0.046]],
+          [ball3, skin, [0, -0.255, 0], [0.042, 0.056, 0.04]],
+        ]),
+      );
+    const limbs = [-1, 1].map((side) => {
+      const leg = new T.Group(),
+        knee = new T.Group(),
+        arm = new T.Group(),
+        elbow = new T.Group();
+      leg.position.set(side * 0.094, hips, 0);
+      knee.position.y = -0.41;
+      arm.position.set(side * 0.228, 0.52, 0);
+      elbow.position.y = -0.28;
+      leg.add(solid(thigh), knee);
+      knee.add(solid(shin));
+      arm.add(solid(upper), elbow);
+      elbow.add(solid(fore));
+      g.add(leg);
+      body.add(arm);
+      return { side, leg, knee, arm, elbow };
+    });
+    const badge = new T.Sprite(
+      keep(
+        new T.SpriteMaterial({
+          fog: false,
+          map: keep(
+            paint(128, 128, (c) => {
+              c.fillStyle = red ? "#f46441" : "#143457";
+              c.strokeStyle = "white";
+              c.lineWidth = 9;
+              c.beginPath();
+              c.arc(64, 64, 56, 0, 7);
+              c.fill();
+              c.stroke();
+              c.fillStyle = "white";
+              c.font = "800 70px Manrope, sans-serif";
+              c.textAlign = "center";
+              c.fillText(String(n), 64, 89);
+            }),
+          ),
+        }),
+      ),
+    );
+    const dot = Math.max(0.46, (span * 0.04) / size);
+    badge.userData.size = dot;
+    g.add(badge);
+    labels.push(badge);
+    return {
+      g,
+      show(_, progress, look) {
+        const at = moves.pose(key, progress)!;
+        g.position.set(at.x, 0, at.z);
+        g.rotation.y = at.turn;
+        g.visible = look.eyes !== key;
+        bend(at, red, body, limbs, hips);
+      },
+    };
+  }
+  type Limb = Record<"leg" | "knee" | "arm" | "elbow", T.Group> & {
+    side: number;
+  };
+  function bend(
+    { effort: e, stride, kick }: Pose,
+    guard: boolean,
+    body: T.Group,
+    limbs: Limb[],
+    hips: number,
   ) {
-    const points = play.at(progress),
-      motion = pose(progress, points);
+    const rest = 1 - e,
+      low = guard ? rest : rest * 0.25;
+    /* Swing back, strike at zero, follow through. */
+    const strike =
+      kick > -0.24 && kick < 0.5
+        ? Math.min(1, (kick + 0.24) / 0.12, (0.5 - kick) / 0.25)
+        : 0;
+    const swing = kick < 0 ? 0.75 : 0.75 - 1.75 * Math.min(1, kick / 0.14);
+    body.rotation.set(
+      0.05 + 0.17 * e + 0.2 * low - 0.12 * strike,
+      0.13 * e * Math.sin(stride) - 0.25 * strike * Math.sign(swing),
+      0,
+    );
+    const drop = 0.05 * low + 0.035 * e * Math.abs(Math.sin(stride));
+    body.position.y = hips - drop;
+    for (const { side, leg, knee, arm, elbow } of limbs) {
+      const phase = stride + (side > 0 ? Math.PI : 0);
+      leg.position.y = hips - drop;
+      let hip = -0.12 * e + 0.78 * e * Math.sin(phase) - 0.36 * low,
+        bent =
+          0.06 + 0.66 * low + e * (0.22 + 1.2 * Math.max(0, -Math.cos(phase)));
+      if (side > 0 && strike) {
+        hip += (swing - hip) * strike;
+        bent += ((kick < 0 ? 1.15 : 0.12) - bent) * strike;
+      }
+      leg.rotation.set(hip, 0, side * 0.09 * low);
+      knee.rotation.x = bent;
+      arm.rotation.set(
+        -0.8 * e * Math.sin(phase) - 0.25 * low,
+        0,
+        side * (0.12 + 0.3 * (guard ? low : 0) + 0.55 * strike),
+      );
+      elbow.rotation.x = -0.25 - 0.45 * low - 1.1 * e;
+    }
+  }
+  const leather = keep(new T.MeshLambertMaterial({ vertexColors: true }));
+  let hide: T.BufferGeometry | undefined;
+  /** White ball with the twelve dark patches everybody knows. */
+  function skinned() {
+    const g = keep(new T.IcosahedronGeometry(1, 9)),
+      spots = new T.IcosahedronGeometry(1, 0).attributes.position,
+      at = g.attributes.position,
+      colors = new Float32Array(at.count * 3),
+      a = new T.Vector3(),
+      b = new T.Vector3();
+    for (let i = 0; i < at.count; i++) {
+      a.fromBufferAttribute(at, i);
+      let close = -1;
+      for (let k = 0; k < spots.count; k++)
+        close = Math.max(close, a.dot(b.fromBufferAttribute(spots, k)));
+      colors.fill(close > 0.93 ? 0.02 : 0.95, i * 3, i * 3 + 3);
+    }
+    g.setAttribute("color", new T.BufferAttribute(colors, 3));
+    return g;
+  }
+  function football(p: Piece): Actor {
+    const radius = 0.15 * size,
+      g = new T.Mesh((hide ??= skinned()), leather),
+      line = moves.trail(keyOf(p)),
+      axis = new T.Vector3(),
+      step = new T.Quaternion();
+    g.scale.setScalar(radius);
+    g.castShadow = true;
+    const spins = [new T.Quaternion()];
+    line?.slice(1).forEach((q, i) => {
+      const dx = q.x - line[i].x,
+        dz = q.z - line[i].z,
+        m = Math.hypot(dx, dz);
+      const next = spins[i].clone();
+      if (m > 1e-6)
+        next.premultiply(
+          step.setFromAxisAngle(axis.set(dz / m, 0, -dx / m), m / radius),
+        );
+      spins.push(next);
+    });
+    return {
+      g,
+      show(p, progress) {
+        g.position.set(x(p.x), radius, z(p.y));
+        const at = Math.min(1, Math.max(0, progress)) * (spins.length - 1),
+          i = Math.min(spins.length - 1, Math.floor(at));
+        g.quaternion.copy(spins[i]);
+        if (spins[i + 1]) g.quaternion.slerp(spins[i + 1], at - i);
+      },
+    };
+  }
+  const still = (g: T.Object3D): Actor => ({
+    g,
+    show(p) {
+      g.position.set(x(p.x), 0, z(p.y));
+    },
+  });
+  const mesh = (parts: Part[]) => solid(keep(bake(parts)));
+  function goal(p: Piece) {
+    const g = new T.Group(),
+      wideness = Math.min(7.3, Math.max(1.8, h * 0.2)),
+      tall = Math.min(2.44, Math.max(1.1, wideness * 0.5)),
+      long = tall * 0.65,
+      r = 0.04 + wideness * 0.006,
+      half = wideness / 2;
+    g.add(
+      mesh([
+        [tube, WHITE, [0, tall / 2, half], [r, tall, r]],
+        [tube, WHITE, [0, tall / 2, -half], [r, tall, r]],
+        [cube, WHITE, [0, tall, 0], [r * 2, r * 2, wideness + r * 2]],
+        [cube, 0xd5dcde, [long, r, 0], [r, r, wideness]],
+        [cube, 0xd5dcde, [long / 2, r, half], [long, r, r]],
+        [cube, 0xd5dcde, [long / 2, r, -half], [long, r, r]],
+      ]),
+    );
+    const points: number[] = [],
+      shelf = long * 0.35,
+      rows = Math.ceil(tall / 0.2),
+      columns = Math.ceil(wideness / 0.2);
+    const depth = (v: number) => long + (shelf - long) * v;
+    for (let i = 0; i <= columns; i++) {
+      const s = -half + (wideness * i) / columns;
+      points.push(0, tall, s, shelf, tall, s, shelf, tall, s, long, 0, s);
+    }
+    for (let i = 0; i <= rows; i++) {
+      const v = i / rows,
+        y = v * tall;
+      points.push(depth(v), y, -half, depth(v), y, half);
+      for (const s of [-half, half]) points.push(0, y, s, depth(v), y, s);
+    }
+    const net = keep(new T.BufferGeometry());
+    net.setAttribute("position", new T.Float32BufferAttribute(points, 3));
+    g.add(
+      new T.LineSegments(
+        net,
+        keep(
+          new T.LineBasicMaterial({
+            color: WHITE,
+            transparent: true,
+            opacity: 0.55,
+          }),
+        ),
+      ),
+    );
+    if (p.x < 150) g.rotation.y = Math.PI;
+    return still(g);
+  }
+  function zone(): Actor {
+    const g = new T.Group(),
+      fill = new T.Mesh(
+        flat,
+        keep(
+          new T.MeshBasicMaterial({
+            color: 0xffe052,
+            transparent: true,
+            opacity: 0.3,
+            depthWrite: false,
+          }),
+        ),
+      ),
+      rim = keep(new T.MeshBasicMaterial({ color: 0xffeb7b })),
+      sides = [0, 1, 2, 3].map(() => new T.Mesh(flat, rim)),
+      thick = 0.05 + span * 0.0022;
+    fill.position.y = 0.012;
+    g.add(fill, ...sides);
+    return {
+      g,
+      show(p) {
+        const [a, b] = [x(p.x), x(p.x2 ?? p.x)],
+          [c, e] = [z(p.y), z(p.y2 ?? p.y)],
+          [m, n] = [Math.abs(b - a), Math.abs(e - c)];
+        g.position.set((a + b) / 2, 0, (c + e) / 2);
+        fill.scale.set(m || 0.01, 1, n || 0.01);
+        sides.forEach((s, i) => {
+          const sign = i % 2 ? 1 : -1;
+          s.position.set(
+            i < 2 ? 0 : (sign * m) / 2,
+            0.02,
+            i < 2 ? (sign * n) / 2 : 0,
+          );
+          s.scale.set(i < 2 ? m + thick : thick, 1, i < 2 ? thick : n + thick);
+        });
+      },
+    };
+  }
+  /** Ribbon on the grass with the bend, dashes and dots of the 2D arrow. */
+  function ribbon(p: Piece) {
+    const angle = Math.atan2(p.y2! - p.y, p.x2! - p.x),
+      k = p.bend || 0,
+      cx = (p.x + p.x2!) / 2 - Math.sin(angle) * k,
+      cy = (p.y + p.y2!) / 2 + Math.cos(angle) * k;
+    const at = (u: number) => {
+      const v = 1 - u;
+      return [
+        x(v * v * p.x + 2 * u * v * cx + u * u * p.x2!),
+        z(v * v * p.y + 2 * u * v * cy + u * u * p.y2!),
+      ];
+    };
+    const N = 160,
+      line = Array.from({ length: N + 1 }, (_, i) => at(i / N)),
+      half = 0.035 + span * 0.0022,
+      tip = half * 7,
+      far = [0];
+    for (let i = 1; i <= N; i++)
+      far.push(
+        far[i - 1] +
+          Math.hypot(line[i][0] - line[i - 1][0], line[i][1] - line[i - 1][1]),
+      );
+    const total = far[N],
+      [dash, gap] =
+        p.type === "run"
+          ? [half * 9, half * 6]
+          : p.type === "dribble"
+            ? [half * 2.6, half * 3.4]
+            : [Infinity, 0],
+      out: number[] = [];
+    const side = (i: number, s: number) => {
+      const a = line[Math.max(0, i - 1)],
+        b = line[Math.min(N, i + 1)],
+        m = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1;
+      return [
+        line[i][0] - ((b[1] - a[1]) / m) * s,
+        0.03,
+        line[i][1] + ((b[0] - a[0]) / m) * s,
+      ];
+    };
+    let neck = N;
+    while (neck > 1 && total - far[neck] < tip * 0.8) neck--;
+    for (let i = 0; i < neck; i++) {
+      if (gap && far[i] % (dash + gap) > dash) continue;
+      const [a, b, c, e] = [
+        side(i, half),
+        side(i, -half),
+        side(i + 1, half),
+        side(i + 1, -half),
+      ];
+      out.push(...a, ...c, ...b, ...b, ...c, ...e);
+    }
+    out.push(
+      ...side(neck, half * 3.2),
+      line[N][0],
+      0.03,
+      line[N][1],
+      ...side(neck, -half * 3.2),
+    );
+    const g = new T.BufferGeometry();
+    g.setAttribute("position", new T.Float32BufferAttribute(out, 3));
+    return g;
+  }
+  function arrow(p: Piece): Actor {
+    const g = new T.Mesh(
+      new T.BufferGeometry(),
+      keep(
+        new T.MeshBasicMaterial({
+          color: p.type === "run" ? 0xffe95c : WHITE,
+          side: T.DoubleSide,
+        }),
+      ),
+    );
+    let drawn = "";
+    trash.add({ dispose: () => g.geometry.dispose() });
+    return {
+      g,
+      show(p, _, look) {
+        g.visible = look.paths && !look.eyes;
+        const now = [p.x, p.y, p.x2, p.y2, p.bend].join();
+        if (now === drawn) return;
+        drawn = now;
+        g.geometry.dispose();
+        g.geometry = ribbon(p);
+      },
+    };
+  }
+  function model(p: Piece): Actor {
+    if (p.type === "blue" || p.type === "red") return player(p);
+    if (p.type === "ball") return football(p);
+    if (p.type === "goal") return goal(p);
+    if (p.type === "zone") return zone();
+    const s = Math.max(1, size);
+    if (p.type === "cone")
+      return still(
+        mesh([
+          [
+            keep(new T.CylinderGeometry(0.035, 0.15, 0.32, 18)),
+            0xff7a1a,
+            [0, 0.18 * s, 0],
+            [s, s, s],
+          ],
+          [
+            keep(new T.CylinderGeometry(0.085, 0.108, 0.065, 18)),
+            WHITE,
+            [0, 0.2 * s, 0],
+            [s, s, s],
+          ],
+          [cube, 0xe8650d, [0, 0.015, 0], [0.34 * s, 0.03, 0.34 * s]],
+        ]),
+      );
+    if (p.type === "ladder")
+      return still(
+        mesh([
+          ...[-4, -3, -2, -1, 0, 1, 2, 3, 4].map(
+            (i): Part => [
+              cube,
+              0xffc62e,
+              [i * 0.36 * s, 0.025, 0],
+              [0.07 * s, 0.025, 0.7 * s],
+            ],
+          ),
+          ...[-1, 1].map(
+            (i): Part => [
+              cube,
+              0x27303d,
+              [0, 0.02, i * 0.36 * s],
+              [2.95 * s, 0.025, 0.05 * s],
+            ],
+          ),
+        ]),
+      );
+    if (p.type === "dummy")
+      return still(
+        mesh([
+          [ball3, 0xffbc22, [0, 1.6 * s, 0], [0.12 * s, 0.15 * s, 0.05 * s]],
+          [taper, 0xffbc22, [0, 1.02 * s, 0], [0.26 * s, 0.86 * s, 0.05 * s]],
+          [tube, 0x27303d, [0, 0.3 * s, 0], [0.025 * s, 0.6 * s, 0.025 * s]],
+          [tube, 0x27303d, [0, 0.03, 0], [0.24 * s, 0.05, 0.24 * s]],
+        ]),
+      );
+    return arrow(p);
+  }
+
+  /* Camera */
+  const place = new T.Vector3(),
+    target = new T.Vector3(),
+    away = new T.Vector3(),
+    right = new T.Vector3(),
+    up = new T.Vector3(),
+    probe = new T.Vector3(),
+    aim = new T.PerspectiveCamera();
+  let settled = false;
+  function fit(tilt: number, angle: number) {
+    /* Closest point from which every corner of the pitch stays in view. */
+    const v = Math.tan((camera.fov * Math.PI) / 360) * 0.95,
+      s = v * camera.aspect,
+      best = { distance: Infinity, shift: 0, off: Infinity };
+    away.set(
+      Math.sin(angle) * Math.cos(tilt),
+      Math.sin(tilt),
+      Math.cos(angle) * Math.cos(tilt),
+    );
+    right.set(Math.cos(angle), 0, -Math.sin(angle));
+    up.crossVectors(away, right);
+    for (let shift = -0.3; shift <= 0.3; shift += 0.02) {
+      const corners: [across: number, height: number, depth: number][] = [];
+      for (const cx of [-w / 2, w / 2])
+        for (const cz of [-h / 2, h / 2])
+          for (const cy of [0, 1.9 * size]) {
+            probe.set(
+              cx - Math.sin(angle) * shift * span,
+              cy,
+              cz - Math.cos(angle) * shift * span,
+            );
+            corners.push([probe.dot(right), probe.dot(up), probe.dot(away)]);
+          }
+      const distance = Math.max(
+          ...corners.map(
+            ([a, b, c]) => c + Math.max(Math.abs(a) / s, Math.abs(b) / v),
+          ),
+        ),
+        heights = corners.map(([, b, c]) => b / (distance - c)),
+        off = Math.abs(Math.max(...heights) + Math.min(...heights));
+      /* As much room above the pitch as below it. */
+      if (off < best.off) Object.assign(best, { distance, shift, off });
+    }
+    return best;
+  }
+  function shoot(progress: number, look: Look, dt?: number) {
+    const angle = (look.angle * Math.PI) / 180,
+      tilt = (look.tilt * Math.PI) / 180,
+      eyes = look.eyes && moves.pose(look.eyes, progress);
+    const fov = eyes ? 68 : camera.aspect < 0.8 ? 50 : 39;
+    if (camera.fov !== fov) {
+      camera.fov = fov;
+      camera.updateProjectionMatrix();
+    }
+    if (eyes) {
+      const turn = eyes.turn - angle;
+      place.set(
+        eyes.x + Math.sin(turn) * 0.12 * size,
+        1.62 * size,
+        eyes.z + Math.cos(turn) * 0.12 * size,
+      );
+      target.set(
+        place.x + Math.sin(turn) * 10,
+        place.y - 2.2,
+        place.z + Math.cos(turn) * 10,
+      );
+    } else {
+      const { distance, shift } = fit(tilt, angle),
+        reach = Math.min(edge * 0.97, distance / look.zoom);
+      if (look.follow) {
+        const f = moves.focus(progress);
+        target.set(f.x, 0.6 * size, f.z);
+      } else {
+        /* Zooming in moves towards the middle of the pitch. */
+        const s = (shift * span) / Math.max(1, look.zoom);
+        target.set(Math.sin(angle) * s, 0, Math.cos(angle) * s);
+      }
+      away.set(
+        Math.sin(angle) * Math.cos(tilt),
+        Math.sin(tilt),
+        Math.cos(angle) * Math.cos(tilt),
+      );
+      place.copy(target).addScaledVector(away, reach);
+    }
+    aim.position.copy(place);
+    aim.lookAt(target);
+    const k = dt === undefined || !settled ? 1 : 1 - Math.exp(-dt * 9);
+    settled = true;
+    camera.position.lerp(aim.position, k);
+    camera.quaternion.slerp(aim.quaternion, k);
+    const m = camera.position.length();
+    fog.near = m + span * 0.8;
+    fog.far = m + edge * 2.2;
+    return (
+      camera.position.distanceTo(aim.position) > 0.01 ||
+      camera.quaternion.angleTo(aim.quaternion) > 0.001
+    );
+  }
+  const actors = new Map<string, Actor>();
+  /** Pass dt to glide towards the new view. Returns true while gliding. */
+  function draw(progress: number, look: Look, dt?: number) {
     for (const { g } of actors.values()) g.visible = false;
-    for (const p of points) {
-      const key = p.type + p.id;
+    for (const p of moves.at(progress)) {
+      const key = keyOf(p);
       let a = actors.get(key);
       if (!a) {
         a = model(p);
         actors.set(key, a);
+        world.add(a.g);
       }
-      const { g, joints } = a;
-      g.visible = true;
-      g.position.set(x(p.x), 0, z(p.y));
-      if (p.x2 !== undefined && p.y2 !== undefined) {
-        const dx = x(p.x2) - x(p.x),
-          dz = z(p.y2) - z(p.y);
-        if (p.type === "zone") {
-          g.position.x += dx / 2;
-          g.position.z += dz / 2;
-          g.scale.set(Math.abs(dx), 1, Math.abs(dz));
-        } else {
-          g.visible = paths;
-          const length = Math.hypot(dx, dz);
-          g.children[0].scale.x = length;
-          g.children[0].position.x = length / 2;
-          for (const tip of g.children.slice(1)) {
-            tip.position.x = length - 0.2;
-            tip.scale.x = 0.5;
-          }
-          g.rotation.y = -Math.atan2(dz, dx);
-        }
-      }
-      if (joints.length) {
-        const { distance, pace, yaw, touch } = motion(p);
-        g.rotation.y = yaw;
-        const phase = distance * 2.85;
-        for (const side of [0, 1]) {
-          const [leg, knee, arm, elbow] = joints.slice(side * 4);
-          const stride = pace * Math.sin(phase + side * Math.PI);
-          const back = pace * Math.max(0, Math.cos(phase + side * Math.PI));
-          leg.rotation.x = 0.43 * stride - (side ? touch * 0.76 : 0) - 0.09;
-          knee.rotation.x = 0.17 + back * 0.82 + (side ? touch * 0.18 : 0);
-          arm.rotation.x = -stride * 0.55 + 0.14;
-          elbow.rotation.x = -0.29 - 0.74 * pace;
-        }
-        g.position.y = pace * 0.034 * Math.abs(Math.sin(phase));
-      } else if (p.type === "ball") {
-        const origin = d.frames[0].find((o) => o.id === p.id) ?? p;
-        const dx = x(p.x) - x(origin.x),
-          dz = z(p.y) - z(origin.y);
-        const axis = new T.Vector3(dz, 0, -dx).normalize();
-        for (const dot of g.children.slice(1, -1)) {
-          dot.userData.rest ??= dot.position.clone();
-          dot.position.copy(dot.userData.rest);
-          dot.position.y -= 0.165;
-          dot.position.applyAxisAngle(axis, Math.hypot(dx, dz) / 0.165);
-          dot.position.y += 0.165;
-        }
-      }
+      a.g.visible = true;
+      a.show(p, progress, look);
     }
-    const a = (yaw * Math.PI) / 180,
-      b = (tilt * Math.PI) / 180;
-    const distance =
-      (Math.max(
-        (w * Math.abs(Math.cos(a)) + h * Math.abs(Math.sin(a))) / camera.aspect,
-        h * Math.abs(Math.cos(a)) + w * Math.abs(Math.sin(a)),
-      ) *
-        1.53 +
-        Math.max(w, h) * 0.32) /
-      zoom;
-    camera.position.set(
-      distance * Math.sin(a) * Math.cos(b),
-      distance * Math.sin(b),
-      distance * Math.cos(a) * Math.cos(b),
-    );
-    camera.lookAt(0, 0.45, 0);
+    const gliding = shoot(progress, look, dt);
+    for (const l of labels) {
+      l.visible = look.badges !== false && !look.eyes;
+      /* Big enough from the stand, modest in a close-up. */
+      const m = camera.position.distanceTo(l.parent!.position) / size;
+      const s = Math.min(l.userData.size, 0.035 * m);
+      l.scale.setScalar(s);
+      l.position.y = 1.86 + s / 2;
+    }
     renderer.render(world, camera);
+    return gliding;
   }
   function resize() {
     const width = output ? canvas.width : canvas.clientWidth,
@@ -280,15 +811,42 @@ export function scene(canvas: HTMLCanvasElement, d: Drill, output = false) {
     renderer.setSize(width, height, false);
     camera.aspect = width / height;
     camera.updateProjectionMatrix();
+    settled = false;
   }
   resize();
   return {
     draw,
     resize,
+    players: moves.players,
+    label: (key: string) => numbers.get(key) ?? 1,
+    /** The player under a finger, in CSS pixels of the canvas. */
+    pick(px: number, py: number) {
+      let found: string | undefined,
+        close = 34;
+      for (const key of moves.players) {
+        const a = actors.get(key);
+        if (!a?.g.visible) continue;
+        probe.copy(a.g.position).setY(size).project(camera);
+        const m = Math.hypot(
+          ((probe.x + 1) / 2) * canvas.clientWidth - px,
+          ((1 - probe.y) / 2) * canvas.clientHeight - py,
+        );
+        if (m < close) [found, close] = [key, m];
+      }
+      return found;
+    },
+    /** For slow phones: fewer pixels first, then no shadows. */
+    lighten() {
+      if (sharp > 1) {
+        sharp = 1;
+        renderer.setPixelRatio(1);
+        resize();
+      } else sun.castShadow = false;
+    },
     dispose() {
-      resources.forEach((g) => g.dispose());
-      mats.forEach((m) => m.dispose());
-      shadow.dispose();
+      trash.forEach((x) => x.dispose());
+      trees.dispose();
+      sun.shadow.map?.dispose();
       renderer.dispose();
     },
   };

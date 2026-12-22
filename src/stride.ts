@@ -1,3 +1,4 @@
+import { footwork } from "./footwork.ts";
 import { kicks } from "./kicks.ts";
 // Two 120 Hz CMU captures, decimated to 40 Hz around the strike.
 // Pitch/roll, shoulder yaw, both arms and striking ankle in hip space.
@@ -62,22 +63,31 @@ export function stride(
     const p = sample(t),
       yaw = heading(t),
       rate = red ? 3.5 : 2.5;
-    const phase = t * rate * Math.PI;
+
     const look = ball(bound(t + 0.07));
     const effort = p.effort;
     const twist = clamp(
       wrap(heading(bound(t + 0.12)) - heading(bound(t - 0.12))),
     );
+    const before = sample(bound(t - 0.1)),
+      after = sample(bound(t + 0.1));
+    const lateral = clamp(
+      ((after.x - before.x) * Math.cos(yaw) -
+        (after.z - before.z) * Math.sin(yaw)) /
+        0.55,
+    );
+    const gait = footwork(
+      (t * rate) / 2,
+      effort,
+      twist,
+      red ? lateral : 0,
+      red ? Infinity : p.receive,
+    );
     g.position.set(p.x, 0, p.z);
     g.rotation.y = yaw;
-    pelvis.position.y =
-      0.897 - 0.036 * effort + 0.021 * effort * Math.cos(phase * 2);
-    spine.rotation.set(
-      0.11 + 0.15 * effort,
-      0.12 * Math.sin(phase) * effort,
-      -0.09 * twist,
-    );
-    chest.rotation.set(0.035, 0.18 * twist, 0.035 * Math.cos(phase) * effort);
+    pelvis.position.y = 0.897 - 0.036 * effort + 0.5 * gait[3];
+    spine.rotation.set(gait[0], 0, gait[1] - 0.05 * twist);
+    chest.rotation.set(0.035, gait[2] + 0.12 * twist, 0);
     head.rotation.set(
       0.13,
       clamp(wrap(Math.atan2(look.x - p.x, look.z - p.z) - yaw)) * 0.76,
@@ -97,6 +107,9 @@ export function stride(
     const blend = strike
       ? smooth(Math.min(1, (0.25 - Math.abs(p.kick)) / 0.125))
       : 0;
+    const support = red
+      ? 0
+      : smooth(Math.max(0, Math.min(1, (0.25 - Math.abs(contact)) / 0.125)));
     const take = captureAt(Math.floor(bound(t - p.kick)), p.kick);
     const mirror = -foot;
     const mix = (a: number, b: number) => a + (b - a) * blend;
@@ -124,20 +137,21 @@ export function stride(
       const a = plant(start + 0.39 / rate),
         b = plant(start + 2.39 / rate);
       const lift =
-        Math.sin(Math.PI * u) * Math.min(0.19, a.distanceTo(b) * 0.19);
+        Math.sin(Math.PI * u) *
+        Math.min(0.19, a.distanceTo(b) * 0.11 + gait[side > 0 ? 11 : 7] * 0.35);
       a.lerp(b, smooth(u));
       a.y += lift;
       const strength =
         side === foot && !red ? Math.max(0, 1 - Math.abs(contact) / 0.27) : 0;
       const weight = smooth(strength);
-      if (strike && side !== foot) {
+      if (support && side !== foot) {
         const anchor = plant(time);
-        a.lerp(anchor, blend);
-        boot += wrap(facing - boot) * blend;
+        a.lerp(anchor, support);
+        boot += wrap(facing - boot) * support;
       }
       if (weight) {
         const angle = Math.atan2(hit.x - p.x, hit.z - p.z);
-        const reach = strike ? 0.18 : 0.18 - 0.07 * clamp(contact / 0.15);
+        const reach = strike ? 0.18 : 0.18 + 0.07 * clamp(contact / 0.15);
         boot += wrap(angle - boot) * weight;
         a.lerp(
           new T.Vector3(
@@ -189,18 +203,19 @@ export function stride(
         .multiply(
           new T.Quaternion().setFromEuler(
             new T.Euler(
-              lift * 1.65 * (1 - blend),
+              lift * 1.65 * (1 - support),
               boot - yaw + side * (0.13 + 0.48 * weight),
               0,
             ),
           ),
         );
+      const channel = side > 0 ? 8 : 4;
       arm.rotation.set(
-        side * Math.sin(phase) * effort * 0.69 - 0.12,
+        gait[channel],
         0.12 * side,
-        side * (0.21 + 0.14 * effort + 0.24 * weight),
+        side * (Math.max(0.18, side * gait[channel + 1]) + 0.14 * weight),
       );
-      elbow.rotation.x = -0.38 - 0.73 * effort;
+      elbow.rotation.x = -gait[channel + 2];
       const offset = side === foot ? 3 : 6;
       arm.rotation.x = mix(arm.rotation.x, take[offset]);
       arm.rotation.z = mix(arm.rotation.z, mirror * take[offset + 1]);

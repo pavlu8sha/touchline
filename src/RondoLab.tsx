@@ -68,12 +68,29 @@ export function RondoLab({ t, back }: { t: T; back: () => void }) {
               </button>
             ))}
           </div>
+          <div className="tools">
+            {[1, 2, 3, 4, 5].map((seconds) => (
+              <button
+                type="button"
+                key={seconds}
+                onClick={() => seek({ seconds })}
+              >
+                {t("Приём|First touch")} {seconds}
+              </button>
+            ))}
+            <button type="button" onClick={() => seek({ seconds: 1.2 })}>
+              {t("Прессинг|Pressing")}
+            </button>
+            <button type="button" onClick={() => seek({ seconds: 1.75 })}>
+              {t("Разворот|Turn")}
+            </button>
+          </div>
           <Replay d={rig ? rondo : classic} t={t} cue={cue} />
           {rig && (
             <p>
               <small>
                 {t(
-                  "Передачи используют записи ударов CMU 10_01 и 10_02. Бег и приём рассчитаны программно.|Passes use CMU kick captures 10_01 and 10_02. Running and receiving are procedural.",
+                  "В основе движений — записи CMU для удара, бега, поворота, шага в сторону и торможения. Контакт с мячом и траектория прессинга рассчитаны программно.|CMU captures drive kicks, running, turns, sidesteps and braking. Ball contact and pressing paths are procedural.",
                 )}
               </small>
             </p>

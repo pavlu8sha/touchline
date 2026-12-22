@@ -5,6 +5,7 @@
   "scripts": {
     "dev": "vite",
     "build": "tsc && vite build && node cache.mjs",
+    "build:file": "tsc && vite build --mode file --outDir dist-file",
     "test": "node --experimental-strip-types --test tests/*.test.ts studio/model.test.js",
     "preview": "vite preview"
   },

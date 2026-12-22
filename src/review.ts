@@ -17,6 +17,10 @@ const mark = z.object({
     .min(0)
     .max(tags.length - 1),
   note: z.string().max(2000),
+  /* The coach's own type. `tag` stays as its category. */
+  label: z.string().min(1).max(30).optional(),
+  /* Player id in the team list; the name is never copied here. */
+  player: z.string().optional(),
   /* Drawn over the frame at this moment. */
   draw: z.array(shape).max(60).optional(),
   /* Where the pitch lines are on this frame. */
@@ -35,7 +39,19 @@ const source = z.discriminatedUnion("kind", [
     image: z.literal(true).optional(),
   }),
 ]);
+/** A mark type made by the coach, inside one of the built-in categories. */
+export const label = z.object({
+  name: z.string().trim().min(1).max(30),
+  tag: z
+    .int()
+    .min(0)
+    .max(tags.length - 1),
+});
+export type Label = z.infer<typeof label>;
+const second = z.number().min(0).max(86400).optional();
 export const review = z.object({
+  /* Video seconds when each half starts. */
+  kickoff: z.object({ first: second, second }).optional(),
   id: z.string(),
   title: z.string().max(200),
   team: z.string().max(100),
@@ -119,17 +135,24 @@ export function link(r: Review, m?: Mark) {
     "https://youtu.be/" + r.source.video + (m ? "?t=" + Math.floor(m.at) : "")
   );
 }
-/** Plain text for the session plan or for messaging a colleague. */
-export function digest(r: Review, t: (s: string) => string, only?: number) {
+/** Plain text for the session plan or for messaging a colleague. Plans are
+    sent as links, so player names are left out. */
+export function digest(
+  r: Review,
+  t: (s: string) => string,
+  only?: number | ((m: Mark) => boolean),
+) {
   const marks = sorted(r.marks).filter(
-    (m) => only === undefined || m.tag === only,
+    (m) =>
+      only === undefined ||
+      (typeof only === "function" ? only(m) : m.tag === only),
   );
   return [
     r.summary.trim(),
     ...marks.map(
       (m) =>
         (still(r) ? "" : clock(m.at) + " · ") +
-        t(tags[m.tag]) +
+        (m.label ?? t(tags[m.tag])) +
         (m.note.trim() ? " · " + m.note.trim() : "") +
         (link(r, m) ? " · " + link(r, m) : ""),
     ),

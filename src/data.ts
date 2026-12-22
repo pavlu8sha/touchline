@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { review } from "./review.ts";
+import { label, review } from "./review.ts";
 import { drills, difficulty } from "../studio/catalog.js";
 import { decode, readWorkspace } from "../studio/model.js";
 export const types = [
@@ -145,6 +145,7 @@ const schema = z.object({
   teams: z.array(team).max(50).optional(),
   market: z.array(listing).optional(),
   reviews: z.array(review).optional(),
+  labels: z.array(label).max(24).optional(),
   version: z.literal(2),
   own: z.array(drill),
   favorites: z.array(z.string()),

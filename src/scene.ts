@@ -13,6 +13,7 @@ export type Look = {
   follow?: boolean;
   /** See through the eyes of this player. */
   eyes?: string;
+  track?: boolean;
 };
 const SKY = 0xd9edf0,
   WHITE = 0xffffff,
@@ -649,22 +650,18 @@ export function scene(canvas: HTMLCanvasElement, d: Drill, output = false) {
     if (p.type === "ladder")
       return still(
         mesh([
-          ...[-4, -3, -2, -1, 0, 1, 2, 3, 4].map(
-            (i): Part => [
-              cube,
-              0xffc62e,
-              [i * 0.36 * s, 0.025, 0],
-              [0.07 * s, 0.025, 0.7 * s],
-            ],
-          ),
-          ...[-1, 1].map(
-            (i): Part => [
-              cube,
-              0x27303d,
-              [0, 0.02, i * 0.36 * s],
-              [2.95 * s, 0.025, 0.05 * s],
-            ],
-          ),
+          ...[-4, -3, -2, -1, 0, 1, 2, 3, 4].map((i): Part => [
+            cube,
+            0xffc62e,
+            [i * 0.36 * s, 0.025, 0],
+            [0.07 * s, 0.025, 0.7 * s],
+          ]),
+          ...[-1, 1].map((i): Part => [
+            cube,
+            0x27303d,
+            [0, 0.02, i * 0.36 * s],
+            [2.95 * s, 0.025, 0.05 * s],
+          ]),
         ]),
       );
     if (p.type === "dummy")
@@ -734,7 +731,15 @@ export function scene(canvas: HTMLCanvasElement, d: Drill, output = false) {
       camera.updateProjectionMatrix();
     }
     if (eyes) {
-      const turn = eyes.turn - angle;
+      const balls =
+        look.track === false
+          ? []
+          : moves.at(progress).filter((p) => p.type === "ball");
+      const ball = balls.length === 1 ? balls[0] : undefined;
+      const dx = ball ? ground(d).x(ball.x) - eyes.x : 0,
+        dz = ball ? ground(d).z(ball.y) - eyes.z : 0;
+      const gap = Math.hypot(dx, dz);
+      const turn = (gap > 0.05 ? Math.atan2(dx, dz) : eyes.turn) - angle;
       place.set(
         eyes.x + Math.sin(turn) * 0.12 * size,
         1.62 * size,
@@ -742,7 +747,7 @@ export function scene(canvas: HTMLCanvasElement, d: Drill, output = false) {
       );
       target.set(
         place.x + Math.sin(turn) * 10,
-        place.y - 2.2,
+        place.y - (ball ? Math.min(13, (14 * size) / Math.max(0.1, gap)) : 2.2),
         place.z + Math.cos(turn) * 10,
       );
     } else {

@@ -14,6 +14,7 @@ export const mark = "#plan=";
 export const roomy = 3800;
 const longest = 200_000,
   biggest = 2_000_000;
+const actions = ["run", "pass", "shot", "carry"] as const;
 type Tuple = (number | null)[];
 type Packed = Omit<Drill, "id" | "frames"> & { frames: Tuple[][] };
 type Exercise = 0 | [id: string, min: number, cover?: number] | Packed;
@@ -34,6 +35,11 @@ function packDrill(d: Drill, catalogue: Drill[]): Exercise {
     out.push(Math.round(o.x), Math.round(o.y));
     if (o.x2 !== undefined && o.y2 !== undefined)
       out.push(Math.round(o.x2), Math.round(o.y2), Math.round(o.bend ?? 0));
+    if (o.motion) {
+      if (out.length === 4) out.push(null, null, null);
+      const { start, end, curve, action } = o.motion;
+      out.push(start, end, curve, actions.indexOf(action));
+    }
     return out;
   };
   const { id: _, frames, ...rest } = d;
@@ -54,12 +60,15 @@ function unpackDrill(e: Exercise, catalogue: Drill[]): Drill | undefined {
     ...e,
     id: uid(),
     frames: e.frames.map((f) =>
-      f.map(([type, id, x, y, x2, y2, bend]) => ({
+      f.map(([type, id, x, y, x2, y2, bend, start, end, curve, action]) => ({
         type: types[type!],
         id: String(id),
         x,
         y,
-        ...(x2 === undefined ? {} : { x2, y2, bend }),
+        ...(x2 == null ? {} : { x2, y2, bend }),
+        ...(start === undefined
+          ? {}
+          : { motion: { start, end, curve, action: actions[action!] } }),
       })),
     ),
   });

@@ -1,3 +1,4 @@
+import { trajectory } from "./spatial";
 import type { Drill } from "./data";
 const ns = "http://www.w3.org/2000/svg";
 // Each SVG group shows for one interval. Movers interpolate using the same IDs as playback.
@@ -32,12 +33,22 @@ export function exportMotion(d: Drill) {
       const move = document.createElementNS(ns, "animateTransform");
       move.setAttribute("attributeName", "transform");
       move.setAttribute("type", "translate");
+      const samples = q.motion ? 40 : 1;
+      const times = Array.from(
+        { length: samples + 1 },
+        (_, j) => i + j / samples,
+      );
+      if (i > 0) times.unshift(0);
+      if (i + 1 < n) times.push(n);
+      move.setAttribute("keyTimes", times.map((t) => t / n).join(";"));
       move.setAttribute(
         "values",
-        Array.from({ length: n + 1 }, (_, j) => {
-          const v = j <= i ? p : q;
-          return v.x + " " + v.y;
-        }).join(";"),
+        times
+          .map((t) => {
+            const v = trajectory(p, q, Math.max(0, Math.min(1, t - i)));
+            return v.x + " " + v.y;
+          })
+          .join(";"),
       );
       move.setAttribute("dur", n * (d.tempo ?? 1.4) + "s");
       move.setAttribute("repeatCount", "indefinite");

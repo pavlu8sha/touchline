@@ -353,6 +353,48 @@ export function Replay({
           {t("Номера|Numbers")}
         </button>
       </div>
+      {!lean && (
+        <div className="tools">
+          <select
+            aria-label="Camera"
+            value={look.eyes ?? ""}
+            onChange={(e) =>
+              aim({
+                ...look,
+                angle: 0,
+                follow: false,
+                eyes: e.target.value || undefined,
+              })
+            }
+          >
+            <option value="">{t("Общий вид|Overview")}</option>
+            {d.frames[0]
+              .filter(
+                (p) =>
+                  (p.type === "blue" || p.type === "red") &&
+                  d.frames.every((f) =>
+                    f.some((q) => q.id === p.id && q.type === p.type),
+                  ),
+              )
+              .map((p) => (
+                <option key={p.type + p.id} value={p.type + p.id}>
+                  {t(p.type === "blue" ? "Синий|Blue" : "Красный|Red")} №
+                  {d.frames[0].filter((q) => q.type === p.type).indexOf(p) + 1}
+                </option>
+              ))}
+          </select>
+          {look.eyes && (
+            <label>
+              <input
+                type="checkbox"
+                checked={look.track !== false}
+                onChange={(e) => aim({ ...look, track: e.target.checked })}
+              />
+              {t("Следить за мячом|Track ball")}
+            </label>
+          )}
+        </div>
+      )}
       {!lean && !full && (
         <>
           <Video {...{ d, t, speed }} camera={look} />{" "}

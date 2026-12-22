@@ -18,7 +18,17 @@ export const types = [
 const unit = z.number().min(0).max(300),
   height = unit.max(150),
   num = z.int().min(1).max(100);
+// Incoming transition, timed as percentages of one frame interval.
+const motion = z
+  .object({
+    start: z.int().min(0).max(99),
+    end: z.int().min(1).max(100),
+    curve: z.number().min(-45).max(45),
+    action: z.enum(["run", "pass", "shot", "carry"]),
+  })
+  .refine((v) => v.start < v.end);
 const item = z.object({
+  motion: motion.optional(),
   id: z.string(),
   type: z.enum(types),
   x: unit,

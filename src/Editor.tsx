@@ -1,3 +1,4 @@
+import { Studio } from "./Studio";
 import { ask } from "./ask";
 import { Video } from "./Video";
 import { Replay } from "./Replay";
@@ -582,7 +583,9 @@ export function Editor({
               remember();
               point(undefined);
               play(false);
-              change({ frames: [...d.frames, frame] });
+              change({
+                frames: [...d.frames, frame.map(({ motion, ...p }) => p)],
+              });
               go(d.frames.length);
               choose(11);
             }}
@@ -602,61 +605,84 @@ export function Editor({
           )}
         </div>
         {d.frames.length > 1 && (
-          <div className="timeline">
-            <label>
-              {t("Секунд на кадр|Seconds per frame")}
-              <input
-                type="range"
-                min="0.4"
-                max="5"
-                step="0.1"
-                value={d.tempo ?? 1.4}
-                onChange={(e) => change({ tempo: +e.target.value })}
-              />
-            </label>
-            <b>
-              {(d.tempo ?? 1.4).toFixed(1)} ·{" "}
-              {((d.tempo ?? 1.4) * d.frames.length).toFixed(1)}{" "}
-              {t("с всего|s total")}
-            </b>
-            <div className="tools">
-              {[-1, 1, 0].map((step) => (
-                <button
-                  type="button"
-                  key={step}
-                  disabled={index + step < 0 || index + step >= d.frames.length}
-                  onClick={async () => {
-                    if (
-                      !step &&
-                      !(await ask(
-                        t,
-                        "Удалить текущий кадр?|Delete current frame?",
-                        "Удалить|Delete",
-                        true,
-                      ))
-                    )
-                      return;
-                    remember();
-                    point(undefined);
-                    play(false);
-                    const frames = d.frames.slice();
-                    const [cur] = frames.splice(index, 1);
-                    if (step) frames.splice(index + step, 0, cur);
-                    go(Math.min(index + step, frames.length - 1));
-                    change({ frames });
-                  }}
-                >
-                  {t(
-                    step === 0
-                      ? "Удалить кадр|Delete frame"
-                      : step < 0
-                        ? "← Раньше|← Earlier"
-                        : "Позже →|Later →",
-                  )}
-                </button>
-              ))}
+          <>
+            <Studio
+              d={d}
+              t={t}
+              index={index}
+              picked={picked}
+              select={pick}
+              go={(i) => {
+                play(false);
+                go(i);
+              }}
+              apply={(i, p) => {
+                remember();
+                change({
+                  frames: d.frames.map((f, j) =>
+                    j === i ? f.map((q) => (q.id === p.id ? p : q)) : f,
+                  ),
+                });
+              }}
+            />
+            <div className="timeline">
+              <label>
+                {t("Секунд на кадр|Seconds per frame")}
+                <input
+                  type="range"
+                  min="0.4"
+                  max="5"
+                  step="0.1"
+                  value={d.tempo ?? 1.4}
+                  onChange={(e) => change({ tempo: +e.target.value })}
+                />
+              </label>
+              <b>
+                {(d.tempo ?? 1.4).toFixed(1)} ·{" "}
+                {((d.tempo ?? 1.4) * (d.frames.length - 1)).toFixed(1)}{" "}
+                {t("с всего|s total")}
+              </b>
+              <div className="tools">
+                {[-1, 1, 0].map((step) => (
+                  <button
+                    type="button"
+                    key={step}
+                    disabled={
+                      index + step < 0 || index + step >= d.frames.length
+                    }
+                    onClick={async () => {
+                      if (
+                        !step &&
+                        !(await ask(
+                          t,
+                          "Удалить текущий кадр?|Delete current frame?",
+                          "Удалить|Delete",
+                          true,
+                        ))
+                      )
+                        return;
+                      remember();
+                      point(undefined);
+                      play(false);
+                      const frames = d.frames.slice();
+                      const [cur] = frames.splice(index, 1);
+                      if (step) frames.splice(index + step, 0, cur);
+                      go(Math.min(index + step, frames.length - 1));
+                      change({ frames });
+                    }}
+                  >
+                    {t(
+                      step === 0
+                        ? "Удалить кадр|Delete frame"
+                        : step < 0
+                          ? "← Раньше|← Earlier"
+                          : "Позже →|Later →",
+                    )}
+                  </button>
+                ))}
+              </div>
             </div>
-          </div>
+          </>
         )}
         <details className="workshop">
           <summary>{t("Расстановка и сетка|Formations and grid")}</summary>

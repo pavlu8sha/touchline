@@ -57,7 +57,7 @@ const slots = (time: number): Slot[] => {
   ];
 };
 /** Academy variations of one drill count as the same drill. */
-const family = (d: Drill) =>
+export const family = (d: Drill) =>
   d.id.startsWith("academy-v1-") ? d.id.slice(0, -2) : d.id;
 function rank(d: Drill, role: Role, w: Wish, log: Plan[]) {
   const spare = issues(d, { players: w.players } as Plan).spare;

@@ -64,9 +64,16 @@ function unpackDrill(e: Exercise, catalogue: Drill[]): Drill | undefined {
     ),
   });
 }
-/** Leaves out the coach's own review and stock list. */
+/** Leaves out the coach's own review, stock list and attendance. */
 export function pack(p: Plan, catalogue: Drill[]) {
-  const { id: _, review: __, stock: ___, blocks, ...rest } = p;
+  const {
+    id: _,
+    review: __,
+    stock: ___,
+    attendance: ____,
+    blocks,
+    ...rest
+  } = p;
   return {
     v: 1,
     ...rest,
@@ -82,7 +89,7 @@ export function unpack(value: unknown, catalogue: Drill[]): Plan {
   const { v, blocks, ...rest } = value as ReturnType<typeof pack>;
   if (v !== 1 || !Array.isArray(blocks) || blocks.length > 100)
     throw Error("format");
-  return readPlan({
+  const plan = readPlan({
     ...rest,
     id: uid(),
     review: "",
@@ -96,6 +103,8 @@ export function unpack(value: unknown, catalogue: Drill[]): Plan {
       };
     }),
   });
+  delete plan.attendance;
+  return plan;
 }
 async function through(
   bytes: Uint8Array<ArrayBuffer>,

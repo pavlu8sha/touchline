@@ -1,3 +1,4 @@
+import { DuelLab } from "./DuelLab";
 import { kids } from "./kids";
 import { ask } from "./ask";
 import type { RecordIndex } from "./method";
@@ -610,6 +611,21 @@ function App() {
     );
   }
   function catalog() {
+    if (mode === 7)
+      return (
+        <DuelLab
+          t={t}
+          back={reset}
+          edit={draw}
+          add={(d) => add({ ...d, id: uid() })}
+          save={(d) => {
+            if (commit({ own: [{ ...d, id: uid() }, ...data.own] })) {
+              reset();
+              scope(1);
+            }
+          }}
+        />
+      );
     return (
       <>
         {!p.blocks.length && !query && (
@@ -634,6 +650,7 @@ function App() {
               "Академия|Academy",
               "Малыши U5–U7|U5–U7",
               "Из конспектов|From sessions",
+              "Дуэль у ворот|Goal duel",
             ].map((s, i) => (
               <button
                 key={i}
@@ -1986,7 +2003,9 @@ function App() {
                 }}
               >
                 <Pencil />
-                {t("Мой вариант|Adapt")}
+                {selected.duel
+                  ? t("Копия для доски|Board copy")
+                  : t("Мой вариант|Adapt")}
               </button>
               <button
                 className="lime"

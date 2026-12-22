@@ -1,3 +1,4 @@
+import { duelDrill } from "./duel.ts";
 import {
   type Drill,
   type Piece,
@@ -56,7 +57,7 @@ function unpackDrill(e: Exercise, catalogue: Drill[]): Drill | undefined {
       ...(e.length > 2 ? { cover: e[2] } : {}),
     });
   }
-  return readDrill({
+  const parsed = readDrill({
     ...e,
     id: uid(),
     frames: e.frames.map((f) =>
@@ -72,6 +73,10 @@ function unpackDrill(e: Exercise, catalogue: Drill[]): Drill | undefined {
       })),
     ),
   });
+  // Compact links renumber piece IDs. Rebuild the roles for calculated scenes.
+  return parsed.duel
+    ? { ...parsed, frames: duelDrill(parsed.duel, parsed.id).frames }
+    : parsed;
 }
 /** Leaves out the coach's own review, stock list and attendance. */
 export function pack(p: Plan, catalogue: Drill[]) {

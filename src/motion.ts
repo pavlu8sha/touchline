@@ -108,61 +108,69 @@ export function choreography(d: Drill) {
   const releases = new Map<string, Contact[]>(),
     catches = new Map<string, Contact[]>();
   const tempo = d.tempo ?? 1.4;
-  for (let i = 0; i < d.frames.length - 1; i++) {
-    for (const ball of d.frames[i]) {
-      if (ball.type !== "ball") continue;
-      const link = possession(d, i, ball);
-      if (!link || link.linked) continue;
-      const end = d.frames[i + 1].find((q) => q.id === ball.id)!;
-      const dx = x(end.x) - x(ball.x),
-        dz = z(end.y) - z(ball.y);
-      if (Math.hypot(dx, dz) < 0.65) continue;
-      const add = (
-        player: Piece | undefined,
-        point: Piece,
-        release: boolean,
-      ) => {
-        const map = release ? releases : catches;
-        const start = end.motion?.start ?? 0,
-          finish = end.motion?.end ?? 100;
-        const time = tempo * (i + (release ? start : finish) / 100);
-        // A delayed release or early arrival may have a different player in reach.
-        if ((release && start > 0) || (!release && finish < 100)) {
-          let gap = 1.15;
-          player = undefined;
-          for (const q of play.at(time / play.seconds)) {
-            if (!isPlayer(q)) continue;
-            const distance = Math.hypot(
-              x(point.x) - x(q.x),
-              z(point.y) - z(q.y),
-            );
-            if (distance < gap) {
-              player = q;
-              gap = distance;
+  if (d.duel) {
+    const hit =
+      "events" in play ? play.events.find((e) => e.type === "shot") : undefined;
+    if (hit)
+      releases.set("bluestriker", [
+        { time: hit.time, foot: 1, power: 1, turn: Math.PI / 2 },
+      ]);
+  } else
+    for (let i = 0; i < d.frames.length - 1; i++) {
+      for (const ball of d.frames[i]) {
+        if (ball.type !== "ball") continue;
+        const link = possession(d, i, ball);
+        if (!link || link.linked) continue;
+        const end = d.frames[i + 1].find((q) => q.id === ball.id)!;
+        const dx = x(end.x) - x(ball.x),
+          dz = z(end.y) - z(ball.y);
+        if (Math.hypot(dx, dz) < 0.65) continue;
+        const add = (
+          player: Piece | undefined,
+          point: Piece,
+          release: boolean,
+        ) => {
+          const map = release ? releases : catches;
+          const start = end.motion?.start ?? 0,
+            finish = end.motion?.end ?? 100;
+          const time = tempo * (i + (release ? start : finish) / 100);
+          // A delayed release or early arrival may have a different player in reach.
+          if ((release && start > 0) || (!release && finish < 100)) {
+            let gap = 1.15;
+            player = undefined;
+            for (const q of play.at(time / play.seconds)) {
+              if (!isPlayer(q)) continue;
+              const distance = Math.hypot(
+                x(point.x) - x(q.x),
+                z(point.y) - z(q.y),
+              );
+              if (distance < gap) {
+                player = q;
+                gap = distance;
+              }
             }
           }
-        }
-        if (!player) return;
-        const key = keyOf(player);
-        const turn = release ? Math.atan2(dx, dz) : Math.atan2(-dx, -dz);
-        const lateral =
-          (x(point.x) - x(player.x)) * Math.cos(turn) -
-          (z(point.y) - z(player.y)) * Math.sin(turn);
-        const power =
-          end.motion?.action === "shot"
-            ? 1
-            : end.motion?.action === "loft"
-              ? 0.88
-              : 0.68;
-        map.set(key, [
-          ...(map.get(key) ?? []),
-          { time, turn, foot: lateral < -0.02 ? -1 : 1, power },
-        ]);
-      };
-      add(link.first, ball, true);
-      add(link.last, end, false);
+          if (!player) return;
+          const key = keyOf(player);
+          const turn = release ? Math.atan2(dx, dz) : Math.atan2(-dx, -dz);
+          const lateral =
+            (x(point.x) - x(player.x)) * Math.cos(turn) -
+            (z(point.y) - z(player.y)) * Math.sin(turn);
+          const power =
+            end.motion?.action === "shot"
+              ? 1
+              : end.motion?.action === "loft"
+                ? 0.88
+                : 0.68;
+          map.set(key, [
+            ...(map.get(key) ?? []),
+            { time, turn, foot: lateral < -0.02 ? -1 : 1, power },
+          ]);
+        };
+        add(link.first, ball, true);
+        add(link.last, end, false);
+      }
     }
-  }
   // Static diagrams have inferred paths rather than authored contact times.
   /* A kick is the moment a ball at somebody's feet runs away from them. */
   const kicks = new Map<string, number[]>();

@@ -1,3 +1,4 @@
+import { simulate } from "./duel";
 import * as T from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import type { Drill, Piece } from "./data";
@@ -113,6 +114,7 @@ export function scene(canvas: HTMLCanvasElement, d: Drill, output = false) {
   const world = new T.Scene(),
     camera = new T.PerspectiveCamera(39, 1, 0.1, 2000),
     moves = choreography(d),
+    duel = d.duel ? simulate(d.duel) : undefined,
     { w, h, x, z } = ground(d),
     size = moves.size,
     span = Math.max(w, h),
@@ -222,7 +224,8 @@ export function scene(canvas: HTMLCanvasElement, d: Drill, output = false) {
     const key = keyOf(p),
       n = numbers.get(key) ?? 1,
       red = p.type === "red",
-      kit = red ? RED : BLUE,
+      keeper = !!duel && p.id === "keeper",
+      kit = keeper ? 0xffce23 : red ? RED : BLUE,
       shorts = red ? 0x27303d : WHITE,
       sock = red ? 0x27303d : WHITE,
       pick = n + (red ? 2 : 0),
@@ -310,6 +313,13 @@ export function scene(canvas: HTMLCanvasElement, d: Drill, output = false) {
       knee.add(solid(shin));
       arm.add(solid(upper), elbow);
       elbow.add(solid(fore));
+      if (keeper)
+        elbow.add(
+          mesh([
+            [ball3, WHITE, [0, -0.276, 0.01], [0.071, 0.108, 0.06]],
+            [ball3, 0x193759, [0, -0.214, 0], [0.061, 0.034, 0.056]],
+          ]),
+        );
       g.add(leg);
       body.add(arm);
       return { side, leg, knee, arm, elbow };
@@ -348,6 +358,69 @@ export function scene(canvas: HTMLCanvasElement, d: Drill, output = false) {
         g.rotation.y = at.turn;
         g.visible = look.eyes !== key;
         bend(at, red, body, limbs, hips);
+        if (duel) {
+          const { dive, reach, brace } = duel.pose(progress);
+          if (keeper) {
+            const amount = Math.abs(dive);
+            g.rotation.set(
+              0,
+              -Math.PI / 2,
+              -dive * (1.32 - 0.44 * reach),
+              "YXZ",
+            );
+            g.position.y = amount * (0.12 + Math.max(0, reach) * 0.5);
+            body.rotation.x = 0.35 - 0.32 * amount;
+            for (const limb of limbs) {
+              limb.arm.rotation.x = -0.72 - amount * 1.95;
+              limb.arm.rotation.z = limb.side * (0.58 - 0.3 * amount);
+              limb.elbow.rotation.x = -0.52 + 0.46 * amount;
+              limb.leg.rotation.z = limb.side * (0.25 - 0.14 * amount);
+              limb.knee.rotation.x = 0.86 - 0.57 * amount;
+              limb.leg.rotation.x = -0.46 + 0.38 * amount;
+            }
+            // Pivot about the hips during the dive. Close both gloves around
+            // the deflection point, then blend back into the recovery pose.
+            g.position.z -= size * 0.9 * Math.sin(-g.rotation.z);
+            if (duel.save !== undefined) {
+              const gap = Math.abs(progress * duel.seconds - duel.save);
+              const blend = Math.max(0, 1 - gap / 0.26);
+              if (blend > 0) {
+                const ball = duel
+                  .at(duel.save / duel.seconds)
+                  .find((q) => q.type === "ball")!;
+                const target = body.worldToLocal(
+                  new T.Vector3(
+                    x(ball.x),
+                    0.116 * size + (ball.altitude ?? 0),
+                    z(ball.y),
+                  ),
+                );
+                const down = new T.Vector3(0, -1, 0);
+                for (const { arm, elbow, side } of limbs) {
+                  const offset = target.clone().sub(arm.position);
+                  offset.x += side * 0.094;
+                  const angle = Math.acos(Math.min(1, offset.length() / 0.56));
+                  const aim = new T.Quaternion().setFromUnitVectors(
+                    down,
+                    offset.normalize(),
+                  );
+                  aim.multiply(
+                    new T.Quaternion().setFromAxisAngle(
+                      new T.Vector3(1, 0, 0),
+                      angle,
+                    ),
+                  );
+                  arm.quaternion.slerp(aim, blend);
+                  elbow.rotation.x += (-2 * angle - elbow.rotation.x) * blend;
+                }
+              }
+            }
+          } else {
+            body.rotation.z += (red ? -1 : 1) * 0.17 * brace;
+            for (const limb of limbs)
+              limb.arm.rotation.z += limb.side * 0.27 * brace;
+          }
+        }
       },
     };
   }
@@ -678,22 +751,18 @@ export function scene(canvas: HTMLCanvasElement, d: Drill, output = false) {
     if (p.type === "ladder")
       return still(
         mesh([
-          ...[-4, -3, -2, -1, 0, 1, 2, 3, 4].map(
-            (i): Part => [
-              cube,
-              0xffc62e,
-              [i * 0.36 * s, 0.025, 0],
-              [0.07 * s, 0.025, 0.7 * s],
-            ],
-          ),
-          ...[-1, 1].map(
-            (i): Part => [
-              cube,
-              0x27303d,
-              [0, 0.02, i * 0.36 * s],
-              [2.95 * s, 0.025, 0.05 * s],
-            ],
-          ),
+          ...[-4, -3, -2, -1, 0, 1, 2, 3, 4].map((i): Part => [
+            cube,
+            0xffc62e,
+            [i * 0.36 * s, 0.025, 0],
+            [0.07 * s, 0.025, 0.7 * s],
+          ]),
+          ...[-1, 1].map((i): Part => [
+            cube,
+            0x27303d,
+            [0, 0.02, i * 0.36 * s],
+            [2.95 * s, 0.025, 0.05 * s],
+          ]),
         ]),
       );
     if (p.type === "dummy")

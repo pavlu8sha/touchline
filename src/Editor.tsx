@@ -109,6 +109,7 @@ export function Editor({
     source
       ? {
           ...source,
+          duel: undefined,
           id: uid(),
           name: t(source.name),
           goal: t(source.goal),

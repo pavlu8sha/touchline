@@ -1,5 +1,6 @@
 import { rondo } from "./rondo";
-import { athlete } from "./athlete";
+import { athlete, rig } from "./athlete";
+import { squad, type Body, type Limb } from "./squad";
 import { framing, type Shot } from "./camera";
 import { simulate } from "./duel";
 import * as T from "three";
@@ -337,6 +338,9 @@ export function scene(canvas: HTMLCanvasElement, d: Drill, output = false) {
         if (!numbers.has(keyOf(p))) numbers.set(keyOf(p), count[p.type]);
       }
   }
+  const team =
+    d.id === "rondo-classic" ? undefined : squad(rig, d.age, numbers.size > 5);
+  if (team) trash.add(team);
   type Actor = {
     g: T.Object3D;
     show(p: Piece, progress: number, look: Look): void;
@@ -370,14 +374,14 @@ export function scene(canvas: HTMLCanvasElement, d: Drill, output = false) {
     g.add(badge);
     labels.push(badge);
   }
-  function player(p: Piece): Actor {
-    const key = keyOf(p),
-      n = numbers.get(key) ?? 1,
-      red = p.type === "red",
-      keeper = duel
-        ? p.id === "keeper"
-        : d.tactics?.[red ? "red" : "blue"].keeper === p.id,
-      kit = keeper ? 0xffce23 : red ? RED : BLUE,
+  /* Simple figure, drawn when the model is missing or for comparison. */
+  function blocks(
+    n: number,
+    red: boolean,
+    keeper: boolean,
+    print: T.Texture,
+  ): Body {
+    const kit = keeper ? 0xffce23 : red ? RED : BLUE,
       shorts = red ? 0x27303d : WHITE,
       sock = red ? 0x27303d : WHITE,
       pick = n + (red ? 2 : 0),
@@ -386,7 +390,6 @@ export function scene(canvas: HTMLCanvasElement, d: Drill, output = false) {
     const g = new T.Group(),
       body = new T.Group(),
       hips = 0.86;
-    g.scale.setScalar(size);
     body.position.y = hips;
     g.add(body);
     body.add(
@@ -428,14 +431,6 @@ export function scene(canvas: HTMLCanvasElement, d: Drill, output = false) {
           ]),
         ),
       ),
-    );
-    const print = keep(
-      paint(128, 128, (c) => {
-        c.fillStyle = "white";
-        c.font = "800 104px Manrope, sans-serif";
-        c.textAlign = "center";
-        c.fillText(String(n), 64, 102);
-      }),
     );
     const back = new T.Mesh(
       keep(new T.PlaneGeometry(0.2, 0.2)),
@@ -506,15 +501,52 @@ export function scene(canvas: HTMLCanvasElement, d: Drill, output = false) {
       body.add(arm);
       return { side, leg, knee, arm, elbow };
     });
+    return {
+      g,
+      body,
+      head,
+      limbs,
+      hips,
+      reach: 0.56,
+      settle(drop) {
+        body.position.y = hips - drop;
+        for (const { leg } of limbs) leg.position.y = hips - drop;
+      },
+    };
+  }
+  function player(p: Piece): Actor {
+    const key = keyOf(p),
+      n = numbers.get(key) ?? 1,
+      red = p.type === "red",
+      keeper = duel
+        ? p.id === "keeper"
+        : d.tactics?.[red ? "red" : "blue"].keeper === p.id,
+      print = keep(
+        paint(128, 128, (c) => {
+          c.fillStyle = keeper ? "#173049" : "white";
+          c.font = "800 104px Manrope, sans-serif";
+          c.textAlign = "center";
+          c.fillText(String(n), 64, 102);
+        }),
+      ),
+      pick = n + (red ? 2 : 0);
+    const { g, body, head, limbs, hips, reach, settle } =
+      team?.member({
+        shirt: keeper ? 0xf2bd16 : red ? 0xe53d1e : 0x1150af,
+        shorts: red ? 0x142039 : WHITE,
+        skin: skins[pick % 4],
+        hair: [0x2b1d18, 0x4a2d18, 0x14110f, 0x7d5426][(pick * 3) % 4],
+        keeper,
+        number: print,
+      }) ?? blocks(n, red, keeper, print);
+    g.scale.setScalar(size);
     function reachBall(bx: number, bz: number, height: number, blend: number) {
-      const target = body.worldToLocal(
-        new T.Vector3(bx, 0.116 * size + height, bz),
-      );
+      const ball = new T.Vector3(bx, 0.116 * size + height, bz);
       const down = new T.Vector3(0, -1, 0);
       for (const { arm, elbow, side } of limbs) {
-        const offset = target.clone().sub(arm.position);
+        const offset = arm.parent!.worldToLocal(ball.clone()).sub(arm.position);
         offset.x += side * 0.094;
-        const angle = Math.acos(Math.min(1, offset.length() / 0.56));
+        const angle = Math.acos(Math.min(1, offset.length() / reach));
         const aim = new T.Quaternion().setFromUnitVectors(
           down,
           offset.normalize(),
@@ -535,7 +567,9 @@ export function scene(canvas: HTMLCanvasElement, d: Drill, output = false) {
         g.rotation.set(0, at.turn, 0, "YXZ");
         head.rotation.y = at.glance ?? 0;
         g.visible = look.eyes !== key;
-        bend(at, red, body, limbs, hips);
+        const drop = bend(at, red, body, limbs);
+        let hold: (() => void) | undefined,
+          fallen = 0;
         if (keeper && !duel) {
           const ready = Math.max(0, 1 - Math.abs(at.receive) / 0.48);
           const stance = 0.25 * (1 - at.effort) + 0.65 * ready;
@@ -561,7 +595,7 @@ export function scene(canvas: HTMLCanvasElement, d: Drill, output = false) {
           g.position.y =
             size *
             (hips * (1 - Math.cos(g.rotation.z)) -
-              0.56 * amount * amount +
+              (hips - 0.3) * amount * amount +
               lift);
           body.rotation.x *= 1 - amount;
           for (const limb of limbs) {
@@ -569,19 +603,21 @@ export function scene(canvas: HTMLCanvasElement, d: Drill, output = false) {
             limb.leg.rotation.z *= 1 - amount;
             limb.knee.rotation.x += (0.34 - limb.knee.rotation.x) * amount;
           }
-          reachBall(bx, bz, 0, amount);
+          fallen = amount;
+          hold = () => reachBall(bx, bz, 0, amount);
         }
         if (duel) {
-          const { dive, reach, brace } = duel.pose(progress);
+          const { dive, reach: high, brace } = duel.pose(progress);
           if (keeper) {
             const amount = Math.abs(dive);
+            fallen = Math.min(1, amount);
             g.rotation.set(
               0,
               -Math.PI / 2,
-              -dive * (1.32 - 0.44 * reach),
+              -dive * (1.32 - 0.44 * high),
               "YXZ",
             );
-            g.position.y = amount * (0.12 + Math.max(0, reach) * 0.5);
+            g.position.y = amount * (0.12 + Math.max(0, high) * 0.5);
             body.rotation.x = 0.35 - 0.32 * amount;
             for (const limb of limbs) {
               limb.arm.rotation.x = -0.72 - amount * 1.95;
@@ -601,7 +637,8 @@ export function scene(canvas: HTMLCanvasElement, d: Drill, output = false) {
                 const ball = duel
                   .at(duel.save / duel.seconds)
                   .find((q) => q.type === "ball")!;
-                reachBall(x(ball.x), z(ball.y), ball.altitude ?? 0, blend);
+                hold = () =>
+                  reachBall(x(ball.x), z(ball.y), ball.altitude ?? 0, blend);
               }
             }
           } else {
@@ -610,18 +647,16 @@ export function scene(canvas: HTMLCanvasElement, d: Drill, output = false) {
               limb.arm.rotation.z += limb.side * 0.27 * brace;
           }
         }
+        settle(drop, fallen);
+        hold?.();
       },
     };
   }
-  type Limb = Record<"leg" | "knee" | "arm" | "elbow", T.Group> & {
-    side: number;
-  };
   function bend(
     { effort: e, stride, kick, receive, foot, power, surface }: Pose,
     guard: boolean,
-    body: T.Group,
+    body: T.Object3D,
     limbs: Limb[],
-    hips: number,
   ) {
     const rest = 1 - e,
       low = guard ? rest : rest * 0.25;
@@ -643,10 +678,8 @@ export function scene(canvas: HTMLCanvasElement, d: Drill, output = false) {
     );
     const drop =
       0.05 * low + 0.035 * control + 0.035 * e * Math.abs(Math.sin(stride));
-    body.position.y = hips - drop;
     for (const { side, leg, knee, arm, elbow } of limbs) {
       const phase = stride + (side > 0 ? Math.PI : 0);
-      leg.position.y = hips - drop;
       let hip = -0.12 * e + 0.78 * e * Math.sin(phase) - 0.36 * low,
         bent =
           0.06 + 0.66 * low + e * (0.22 + 1.2 * Math.max(0, -Math.cos(phase)));
@@ -687,6 +720,7 @@ export function scene(canvas: HTMLCanvasElement, d: Drill, output = false) {
       );
       elbow.rotation.x = -0.25 - 0.45 * low - 1.1 * e;
     }
+    return drop;
   }
   const leather = keep(new T.MeshLambertMaterial({ vertexColors: true }));
   let hide: T.BufferGeometry | undefined;
@@ -924,7 +958,7 @@ export function scene(canvas: HTMLCanvasElement, d: Drill, output = false) {
   function model(p: Piece): Actor {
     if (d === rondo && (p.type === "blue" || p.type === "red")) {
       const key = keyOf(p);
-      const rig = athlete(
+      const model = athlete(
         p.type === "red",
         numbers.get(key) ?? 1,
         moves.seconds,
@@ -936,13 +970,13 @@ export function scene(canvas: HTMLCanvasElement, d: Drill, output = false) {
           return { x: x(ball.x), z: z(ball.y) };
         },
       );
-      addNumber(rig.g, numbers.get(key) ?? 1, p.type === "red");
-      trash.add(rig);
+      addNumber(model.g, numbers.get(key) ?? 1, p.type === "red");
+      trash.add(model);
       return {
-        g: rig.g,
+        g: model.g,
         show(_, progress, look) {
-          rig.g.visible = look.eyes !== key;
-          rig.pose(progress * moves.seconds);
+          model.g.visible = look.eyes !== key;
+          model.pose(progress * moves.seconds);
         },
       };
     }
@@ -972,18 +1006,22 @@ export function scene(canvas: HTMLCanvasElement, d: Drill, output = false) {
     if (p.type === "ladder")
       return still(
         mesh([
-          ...[-4, -3, -2, -1, 0, 1, 2, 3, 4].map((i): Part => [
-            cube,
-            0xffc62e,
-            [i * 0.36 * s, 0.025, 0],
-            [0.07 * s, 0.025, 0.7 * s],
-          ]),
-          ...[-1, 1].map((i): Part => [
-            cube,
-            0x27303d,
-            [0, 0.02, i * 0.36 * s],
-            [2.95 * s, 0.025, 0.05 * s],
-          ]),
+          ...[-4, -3, -2, -1, 0, 1, 2, 3, 4].map(
+            (i): Part => [
+              cube,
+              0xffc62e,
+              [i * 0.36 * s, 0.025, 0],
+              [0.07 * s, 0.025, 0.7 * s],
+            ],
+          ),
+          ...[-1, 1].map(
+            (i): Part => [
+              cube,
+              0x27303d,
+              [0, 0.02, i * 0.36 * s],
+              [2.95 * s, 0.025, 0.05 * s],
+            ],
+          ),
         ]),
       );
     if (p.type === "dummy")

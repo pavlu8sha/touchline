@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { shape } from "./sketch.ts";
 import { pitch } from "./calibration.ts";
+import { track } from "./track.ts";
 export const tags = [
   "Удачно|Good",
   "Ошибка|Mistake",
@@ -58,6 +59,8 @@ export const review = z.object({
   date: z.union([z.literal(""), z.iso.date()]),
   source,
   marks: z.array(mark).max(1000),
+  /* Players followed through the video. */
+  tracks: z.array(track).max(22).optional(),
   summary: z.string().max(5000),
 });
 export type Review = z.infer<typeof review>;

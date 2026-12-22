@@ -2030,7 +2030,7 @@ function App() {
         {modal === "compose" && (
           <Compose
             from={p}
-            list={[...data.own, ...library, ...academy]}
+            list={[...data.own, ...library, ...academy, ...fieldwork]}
             log={data.log}
             t={t}
             apply={async (q) => {
@@ -2042,7 +2042,7 @@ function App() {
           <Roll
             team={squadOf(p)!}
             p={p}
-            list={[...data.own, ...library, ...academy]}
+            list={[...data.own, ...library, ...academy, ...fieldwork]}
             t={t}
             apply={(q) => {
               close();

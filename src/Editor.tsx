@@ -7,6 +7,7 @@ import { exportMotion } from "./export";
 import { useState, useRef, useEffect } from "react";
 import { type Piece, type Drill, uid, types } from "./data";
 import { Field, Motion } from "./Field";
+import { guides } from "./guides.ts";
 import { topics, levels } from "../studio/catalog";
 import {
   Undo2,
@@ -685,6 +686,32 @@ export function Editor({
             </div>
           </>
         )}
+        <div className="tools guideTools">
+          {guides.map((g) => {
+            const on = !!d.guides?.includes(g);
+            return (
+              <button
+                key={g}
+                type="button"
+                aria-pressed={on}
+                onClick={() =>
+                  change({
+                    guides: on
+                      ? d.guides!.filter((x) => x !== g)
+                      : [...(d.guides ?? []), g],
+                  })
+                }
+              >
+                {t(
+                  g === "thirds"
+                    ? "Трети поля|Pitch thirds"
+                    : "Коридоры и полуфланги|Lanes and half-spaces",
+                )}
+                {on ? " ✓" : ""}
+              </button>
+            );
+          })}
+        </div>
         <details className="workshop">
           <summary>{t("Расстановка и сетка|Formations and grid")}</summary>
           <div className="tools">

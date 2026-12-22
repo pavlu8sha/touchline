@@ -1,0 +1,148 @@
+.match {
+  display: grid;
+  gap: 14px;
+  min-width: 0;
+}
+.matchHead {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+  gap: 10px;
+}
+.matchHead label {
+  display: grid;
+  gap: 5px;
+  font-size: 12px;
+  min-width: 0;
+}
+.matchHead input[type="color"] {
+  height: 43px;
+  padding: 5px;
+  cursor: pointer;
+}
+.matchMain {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 18px;
+  align-items: start;
+}
+.lineup {
+  width: 100%;
+  display: block;
+  user-select: none;
+  -webkit-user-select: none;
+}
+.lineup .grip {
+  cursor: grab;
+  outline: none;
+  touch-action: none;
+}
+.lineup .grip:focus-visible {
+  stroke: #c2f857;
+  stroke-width: 5;
+}
+.squad {
+  display: grid;
+  gap: 10px;
+  min-width: 0;
+}
+.squad p,
+.squad h3 {
+  margin: 0;
+}
+.squad h3 {
+  font-size: 14px;
+}
+.squad label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+}
+.squad label input {
+  width: 76px;
+}
+.squad .chip b {
+  opacity: 0.65;
+}
+.subForm > input {
+  width: 72px;
+}
+.subForm > select {
+  flex: 1;
+  min-width: 110px;
+}
+.subs,
+.minutes ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 6px;
+}
+.subs li {
+  display: grid;
+  grid-template-columns: 42px minmax(0, 1fr) auto;
+  gap: 8px;
+  align-items: center;
+}
+.subs span {
+  overflow-wrap: anywhere;
+}
+.minutes {
+  border: 1px solid var(--edge);
+  border-radius: 14px;
+  padding: 12px;
+}
+.minutes summary {
+  font-weight: 700;
+}
+.minutes ul {
+  margin-top: 10px;
+}
+.minutes li {
+  display: grid;
+  grid-template-columns: minmax(80px, 1fr) minmax(0, 2fr) 34px;
+  gap: 10px;
+  align-items: center;
+}
+.minutes li > i {
+  height: 8px;
+  border-radius: 4px;
+  background: var(--edge);
+  overflow: hidden;
+}
+.minutes li > i > i {
+  display: block;
+  height: 100%;
+  background: #258060;
+}
+.minutes li b {
+  text-align: right;
+}
+.matchList {
+  margin: 12px 0;
+}
+.matchSheet {
+  display: none;
+}
+@media (max-width: 840px) {
+  .matchMain {
+    grid-template-columns: 1fr;
+  }
+}
+@media print {
+  .matchSheet {
+    display: block;
+    print-color-adjust: exact;
+    -webkit-print-color-adjust: exact;
+  }
+  .matchSheet svg {
+    display: block;
+    width: 100%;
+    max-height: 270mm;
+  }
+  /* A plan opened over the match prints itself. */
+  body:has(dialog[open]) .matchSheet {
+    display: none;
+  }
+}

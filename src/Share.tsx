@@ -1,20 +1,87 @@
 import { useEffect, useState } from "react";
 import { Copy, Download, Share2 } from "lucide-react";
 import { type Drill, type Plan, total } from "./data";
-import { drillMark, encode, encodeDrill, mark, roomy } from "./share.ts";
+import { plain, signed, theirs } from "./credit.ts";
+import {
+  drillMark,
+  encode,
+  encodeDrill,
+  mark,
+  roomy,
+  sign,
+  signDrill,
+} from "./share.ts";
 import { Field, Motion } from "./Field";
 import { Replay } from "./Replay";
 import { Show } from "./Show";
 import type { T } from "./Editor";
+/** Who made it, on what it is based and whether it may be changed. */
+export function Origin({ d, t }: { d: Drill; t: T }) {
+  const by = signed(d.credit),
+    from = d.credit?.from;
+  if (!by && !from) return null;
+  return (
+    <p className="origin">
+      {by && (
+        <span>
+          {t("Автор|Author")}: {by}
+        </span>
+      )}
+      {from && (
+        <span>
+          {t("На основе|Based on")}: {from}
+        </span>
+      )}
+      {theirs(d) && !d.credit!.remix && (
+        <span>
+          {t("Автор просит не менять|The author asks not to change it")}
+        </span>
+      )}
+    </p>
+  );
+}
+function Name({
+  author,
+  change,
+  t,
+}: {
+  author: string;
+  change: (s: string) => void;
+  t: T;
+}) {
+  return (
+    <label>
+      {t("Автор|Author")}
+      <input
+        value={author}
+        maxLength={60}
+        autoComplete="name"
+        placeholder={t("Имя или клуб|Name or club")}
+        onChange={(e) => change(e.target.value)}
+      />
+      <small>
+        {t(
+          "Это увидит каждый, кто откроет ссылку. Запомним для следующих.|Everyone who opens the link sees this. We keep it for the next ones.",
+        )}
+      </small>
+    </label>
+  );
+}
 function LinkTools({
   source,
   build,
+  stamp = "",
+  used,
   title,
   label,
   en,
   t,
 }: {
   source: Plan | Drill;
+  /** Rebuilds the link when it changes. */
+  stamp?: string;
+  /** The link has left the app. */
+  used?: () => void;
   /** The part of the address after the page itself, "#" included. */
   build: () => Promise<string>;
   title: string;
@@ -28,6 +95,7 @@ function LinkTools({
   /* Built before the tap: phones open their share sheet only right after one. */
   useEffect(() => {
     let live = true;
+    setLink("");
     build().then(
       (code) =>
         live &&
@@ -43,7 +111,7 @@ function LinkTools({
     return () => {
       live = false;
     };
-  }, [source, en]);
+  }, [source, en, stamp]);
   return (
     <>
       {error && (
@@ -65,10 +133,11 @@ function LinkTools({
           <button
             className="lime"
             disabled={!link}
-            onClick={() =>
+            onClick={() => {
               /* Closing the share sheet is not an error. */
-              navigator.share({ title, url: link }).catch(() => {})
-            }
+              navigator.share({ title, url: link }).catch(() => {});
+              used?.();
+            }}
           >
             <Share2 />
             {t("Отправить|Send")}
@@ -76,8 +145,9 @@ function LinkTools({
         )}
         <button
           disabled={!link}
-          onClick={() =>
-            navigator.clipboard.writeText(link).then(
+          onClick={() => {
+            used?.();
+            void navigator.clipboard.writeText(link).then(
               () => say(t("Ссылка скопирована|Link copied")),
               () =>
                 say(
@@ -85,8 +155,8 @@ function LinkTools({
                     "Скопируйте ссылку из поля ниже|Copy the link from the field below",
                   ),
                 ),
-            )
-          }
+            );
+          }}
         >
           <Copy />
           {t("Скопировать ссылку|Copy link")}
@@ -97,7 +167,10 @@ function LinkTools({
         readOnly
         aria-label={label}
         value={link}
-        onFocus={(e) => e.target.select()}
+        onFocus={(e) => {
+          e.target.select();
+          if (link) used?.();
+        }}
       />
     </>
   );
@@ -105,14 +178,21 @@ function LinkTools({
 export function ShareLink({
   p,
   catalogue,
+  author,
+  publish,
   en,
   t,
 }: {
   p: Plan;
   catalogue: Drill[];
+  /** The signature used last time. */
+  author: string;
+  publish: (author: string, credit: Plan["credit"]) => void;
   en: boolean;
   t: T;
 }) {
+  const [by, rename] = useState(author);
+  const ready = sign(p, by.trim(), catalogue);
   const title = p.title || t("Тренировка|Training session");
   return (
     <div className="shareBox">
@@ -127,13 +207,29 @@ export function ShareLink({
           "В ссылке есть ваши заметки, и открыть её может любой, кому она попадёт. Не указывайте в них имена детей.|The link carries your notes and anyone who gets it can open it. Keep children's names out of them.",
         )}
       </p>
-      <LinkTools
-        source={p}
-        build={async () => mark + (await encode(p, catalogue))}
-        title={title}
-        label={t("Ссылка на план|Plan link")}
-        {...{ en, t }}
-      />
+      <Name author={by} change={rename} t={t} />
+      {by.trim() ? (
+        <>
+          <p>
+            {t("Версия|Version")} {ready.credit!.version}
+          </p>
+          <LinkTools
+            source={p}
+            stamp={by}
+            used={() => publish(by.trim(), ready.credit)}
+            build={async () => mark + (await encode(ready, catalogue))}
+            title={title}
+            label={t("Ссылка на план|Plan link")}
+            {...{ en, t }}
+          />
+        </>
+      ) : (
+        <p role="status">
+          {t(
+            "Впишите автора, и появится ссылка.|Enter the author to get the link.",
+          )}
+        </p>
+      )}
     </div>
   );
 }
@@ -156,6 +252,18 @@ export function Shared({ p, t, take }: { p: Plan; t: T; take: () => void }) {
           .filter(Boolean)
           .join(" · ")}
       </p>
+      {signed(p.credit) && (
+        <p className="origin">
+          <span>
+            {t("Автор|Author")}: {signed(p.credit)}
+          </span>
+          {p.credit!.from && (
+            <span>
+              {t("На основе|Based on")}: {p.credit!.from}
+            </span>
+          )}
+        </p>
+      )}
       {p.goal && <h3>{p.goal}</h3>}
       {p.blocks.some((b) => b.exercise) && (
         <div className="switch">
@@ -200,6 +308,9 @@ export function Shared({ p, t, take }: { p: Plan; t: T; take: () => void }) {
               {d && (
                 <>
                   <p>{t(d.rules)}</p>
+                  {signed(d.credit) !== signed(p.credit) && (
+                    <Origin d={d} t={t} />
+                  )}
                   {d.cue && <p className="ask">{t(d.cue)}</p>}
                 </>
               )}
@@ -220,14 +331,25 @@ export function Shared({ p, t, take }: { p: Plan; t: T; take: () => void }) {
 export function ShareDrill({
   d,
   catalogue,
+  author,
+  publish,
   en,
   t,
 }: {
   d: Drill;
   catalogue: Drill[];
+  author: string;
+  publish: (d: Drill) => void;
   en: boolean;
   t: T;
 }) {
+  const mine = !theirs(d) && !catalogue.some((c) => c.id === d.id);
+  const [by, rename] = useState(d.credit?.author || author),
+    [remix, allow] = useState((d.credit ?? plain).remix);
+  const signedOff = signDrill(d, by.trim(), catalogue);
+  const ready = mine
+    ? { ...signedOff, credit: { ...signedOff.credit!, remix } }
+    : d;
   return (
     <div className="shareBox">
       <h3>{t(d.name)}</h3>
@@ -241,13 +363,56 @@ export function ShareDrill({
           "Открыть ссылку может любой, кому она попадёт. Не указывайте в схеме имена детей.|Anyone who gets the link can open it. Keep children's names out of the drawing.",
         )}
       </p>
-      <LinkTools
-        source={d}
-        build={async () => drillMark + (await encodeDrill(d, catalogue))}
-        title={t(d.name)}
-        label={t("Ссылка на схему|Drawing link")}
-        {...{ en, t }}
-      />
+      {mine ? (
+        <>
+          <Name author={by} change={rename} t={t} />
+          <label className="check">
+            <input
+              type="checkbox"
+              checked={remix}
+              onChange={(e) => allow(e.target.checked)}
+            />
+            {t(
+              "Можно менять и отправлять дальше|Others may change it and pass it on",
+            )}
+          </label>
+          {!remix && (
+            <small>
+              {t(
+                "Touchline уберёт у получателя кнопки изменения и отправки. От снимка экрана это не защищает.|Touchline hides the change and send buttons for the recipient. It does not stop a screenshot.",
+              )}
+            </small>
+          )}
+        </>
+      ) : (
+        <Origin d={d} t={t} />
+      )}
+      {!mine || by.trim() ? (
+        <>
+          {mine && (
+            <p>
+              {t("Версия|Version")} {ready.credit!.version}
+            </p>
+          )}
+          <LinkTools
+            source={d}
+            stamp={by + remix}
+            used={() => mine && publish(ready)}
+            build={async () =>
+              drillMark + (await encodeDrill(ready, catalogue))
+            }
+            title={t(d.name)}
+            label={t("Ссылка на схему|Drawing link")}
+            {...{ en, t }}
+          />
+        </>
+      ) : (
+        <p role="status">
+          {t(
+            "Впишите автора, и появится ссылка.|Enter the author to get the link.",
+          )}
+        </p>
+      )}
     </div>
   );
 }
@@ -296,6 +461,7 @@ export function SharedDrill({
             {moving ? t("Стоп|Stop") : t("Анимация|Play")}
           </button>
         )}
+        <Origin d={d} t={t} />
         <b>{t(d.goal)}</b>
         <p>{t(d.rules)}</p>
         {d.cue && <p className="ask">{t(d.cue)}</p>}

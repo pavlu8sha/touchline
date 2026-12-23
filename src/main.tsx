@@ -80,7 +80,8 @@ import { Editor } from "./Editor";
 import { Compose } from "./Compose";
 import { Roll, RollCall, TeamPicker, Teams } from "./Teams";
 import { findTeam, present, rollFor } from "./teams.ts";
-import { Shared, SharedDrill, ShareDrill, ShareLink } from "./Share";
+import { Origin, Shared, SharedDrill, ShareDrill, ShareLink } from "./Share";
+import { derive, locked, taken } from "./credit.ts";
 import { decode, decodeDrill, drillMark, mark } from "./share.ts";
 import { FolderBar, FolderPicker } from "./Folders";
 import { Session, unlockSound } from "./Session";
@@ -373,6 +374,12 @@ function App() {
     );
   }
   function draw(d?: Drill, i = -1) {
+    if (d && locked(d))
+      return say(
+        t(
+          "Автор просит не менять эту схему|The author asks not to change this drawing",
+        ),
+      );
     pick(d);
     edit(i);
     show("edit");
@@ -437,6 +444,7 @@ function App() {
             {d.field} {t("м|m")}
           </span>
         </div>
+        <Origin d={d} t={t} />
         <h3>{t(d.goal)}</h3>
         <p>{t(d.rules)}</p>
         <div className="gear">
@@ -1992,7 +2000,15 @@ function App() {
           <Editor
             source={selected}
             t={t}
-            save={(d, use) => {
+            save={(drawn, use) => {
+              const d = {
+                ...drawn,
+                credit: derive(
+                  selected && { ...selected, name: t(selected.name) },
+                  drawn.name,
+                  catalogue.some((c) => c.id === selected?.id),
+                ),
+              };
               const own = [d, ...data.own];
               if (use) add(d, { own }, slot);
               else commit({ own });
@@ -2061,10 +2077,12 @@ function App() {
               drill={selected.id}
               {...{ data, t, commit }}
             />
-            <button onClick={() => show("shareDrill")}>
-              <Share2 />
-              {t("Отправить ссылкой|Send as a link")}
-            </button>
+            {!locked(selected) && (
+              <button onClick={() => show("shareDrill")}>
+                <Share2 />
+                {t("Отправить ссылкой|Send as a link")}
+              </button>
+            )}
             <Voice d={selected} t={t} en={en} />
             {!spatial && <Video d={selected} t={t} />}
             {selected.id.startsWith("academy-v1-") && (
@@ -2101,18 +2119,14 @@ function App() {
               </small>
             )}
             <div className="pair actions">
-              <button
-                onClick={() => {
-                  pick(selected);
-                  edit(-1);
-                  show("edit");
-                }}
-              >
-                <Pencil />
-                {selected.duel
-                  ? t("Копия для доски|Board copy")
-                  : t("Мой вариант|Adapt")}
-              </button>
+              {!locked(selected) && (
+                <button onClick={() => draw(selected)}>
+                  <Pencil />
+                  {selected.duel
+                    ? t("Копия для доски|Board copy")
+                    : t("Мой вариант|Adapt")}
+                </button>
+              )}
               <button
                 className="lime"
                 onClick={() => {
@@ -2182,10 +2196,35 @@ function App() {
           />
         )}
         {modal === "share" && sending && (
-          <ShareLink p={sending} catalogue={catalogue} en={en} t={t} />
+          <ShareLink
+            p={sending}
+            author={data.author ?? ""}
+            publish={(author, credit) => {
+              const put = (q: Plan) =>
+                q.id === sending.id ? { ...q, credit } : q;
+              commit({
+                author,
+                draft: put(p),
+                plans: data.plans.map(put),
+              });
+            }}
+            {...{ catalogue, en, t }}
+          />
         )}
         {modal === "shareDrill" && selected && (
-          <ShareDrill d={selected} catalogue={catalogue} en={en} t={t} />
+          <ShareDrill
+            d={selected}
+            author={data.author ?? ""}
+            publish={(d) =>
+              commit({
+                author: d.credit!.author,
+                own: data.own.map((o) =>
+                  o.id === d.id ? { ...o, credit: d.credit } : o,
+                ),
+              })
+            }
+            {...{ catalogue, en, t }}
+          />
         )}
         {modal === "scheme" && scheme && (
           <SharedDrill
@@ -2208,7 +2247,14 @@ function App() {
             p={shared}
             t={t}
             take={() => {
-              if (!commit({ plans: [{ ...shared, id: uid() }, ...data.plans] }))
+              if (
+                !commit({
+                  plans: [
+                    { ...shared, id: uid(), credit: taken(shared.credit) },
+                    ...data.plans,
+                  ],
+                })
+              )
                 return;
               close();
               navigate(1);

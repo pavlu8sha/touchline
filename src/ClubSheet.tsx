@@ -1,3 +1,4 @@
+import { signed, theirs } from "./credit.ts";
 import { useState } from "react";
 import { Field } from "./Field";
 import { total, type Plan } from "./data";
@@ -162,6 +163,11 @@ export function ClubSheet({
                 {d && (
                   <>
                     <p>{t(d.rules)}</p>
+                    {theirs(d) && signed(d.credit) && (
+                      <small>
+                        {t("Автор|Author")}: {signed(d.credit)}
+                      </small>
+                    )}
                     {slides && (
                       <>
                         <p>

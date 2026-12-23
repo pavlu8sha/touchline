@@ -1,3 +1,4 @@
+import { signed, theirs } from "./credit.ts";
 import { ClubSheet, ExportDeck } from "./ClubSheet";
 import { Field } from "./Field";
 import { total, type Plan } from "./data";
@@ -239,6 +240,11 @@ export function SessionSheet({
                 <div>
                   <b>{t(d.goal)}</b>
                   <p>{t(d.rules)}</p>
+                  {theirs(d) && signed(d.credit) && (
+                    <small>
+                      {t("Автор|Author")}: {signed(d.credit)}
+                    </small>
+                  )}
                   {notes}
                   {cue}
                 </div>
@@ -252,6 +258,11 @@ export function SessionSheet({
             <div>
               {heading}
               {compact ? <p>{t(d.goal)}</p> : <p>{t(d.rules)}</p>}
+              {theirs(d) && signed(d.credit) && (
+                <small>
+                  {t("Автор|Author")}: {signed(d.credit)}
+                </small>
+              )}
               {notes}
             </div>
             <div>

@@ -43,8 +43,16 @@ function paint(
   return map;
 }
 /** Same markings, in the same units, as the 2D board. */
+const lawns = new Map<string, HTMLCanvasElement>();
 function turf(d: Drill) {
-  return paint(2048, 1024, (c) => {
+  /* Two million grass pixels take a phone a while, so each pitch grows once. */
+  const grown = lawns.get(d.pitch);
+  if (grown) {
+    const map = new T.CanvasTexture(grown);
+    map.colorSpace = T.SRGBColorSpace;
+    return map;
+  }
+  const map = paint(2048, 1024, (c) => {
     c.scale(2048 / 300, 1024 / 150);
     for (let i = 0; i < 12; i++) {
       c.fillStyle = i % 2 ? "#397f45" : "#468c4a";
@@ -88,6 +96,8 @@ function turf(d: Drill) {
         "M10 36A39 39 0 0 1 10 114M290 24H222V126H290M290 50H266V100H290M222 51Q190 75 222 99",
       );
   });
+  lawns.set(d.pitch, map.image);
+  return map;
 }
 type Part = [
   geometry: T.BufferGeometry,
@@ -122,10 +132,21 @@ function bake(parts: Part[]) {
   return all;
 }
 
+/** Sharpness and shadow detail, from a fast phone to a slow one. */
+const levels = [
+  [2, 2048],
+  [1.5, 2048],
+  [1.5, 1024],
+  [1, 1024],
+  [1, 0],
+];
+/** What this device managed last time; the next drill starts from there. */
+let level = 0;
+
 export function scene(canvas: HTMLCanvasElement, d: Drill, output = false) {
   const renderer = new T.WebGLRenderer({ canvas, antialias: true });
-  let sharp = output ? 1 : Math.min(2, window.devicePixelRatio);
-  renderer.setPixelRatio(sharp);
+  const [sharp, detail] = output ? [1, 2048] : levels[level];
+  renderer.setPixelRatio(Math.min(sharp, window.devicePixelRatio));
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = T.PCFSoftShadowMap;
   const trash = new Set<{ dispose(): void }>();
@@ -159,8 +180,8 @@ export function scene(canvas: HTMLCanvasElement, d: Drill, output = false) {
   const sun = new T.DirectionalLight(0xffe7c4, 2.65),
     cover = Math.hypot(wide, deep) / 2 + 2;
   sun.position.set(-1.9 * cover, cover * 1.65, 0.85 * cover);
-  sun.castShadow = true;
-  sun.shadow.mapSize.set(2048, 2048);
+  sun.castShadow = detail > 0;
+  sun.shadow.mapSize.setScalar(detail || 1024);
   sun.shadow.bias = -0.0006;
   sun.shadow.normalBias = 0.02;
   Object.assign(sun.shadow.camera, {
@@ -1230,13 +1251,25 @@ export function scene(canvas: HTMLCanvasElement, d: Drill, output = false) {
       }
       return found;
     },
-    /** For slow phones: fewer pixels first, then no shadows. */
+    /** For slow phones: one step down at a time, so the change is hard to see. */
     lighten() {
-      if (sharp > 1) {
-        sharp = 1;
-        renderer.setPixelRatio(1);
-        resize();
-      } else sun.castShadow = false;
+      const before = renderer.getPixelRatio();
+      while (level < levels.length - 1) {
+        const [sharp, detail] = levels[++level],
+          ratio = Math.min(sharp, window.devicePixelRatio);
+        if (ratio === before && detail === sun.shadow.mapSize.x) continue;
+        if (ratio !== before) {
+          renderer.setPixelRatio(ratio);
+          resize();
+        }
+        sun.castShadow = detail > 0;
+        if (detail && detail !== sun.shadow.mapSize.x) {
+          sun.shadow.mapSize.setScalar(detail);
+          sun.shadow.map?.dispose();
+          sun.shadow.map = null;
+        }
+        return;
+      }
     },
     dispose() {
       trash.forEach((x) => x.dispose());

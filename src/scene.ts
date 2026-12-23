@@ -1,3 +1,5 @@
+import {daylight,lawn} from "./daylight";
+import {blades} from "./trainingBase";
 import { trainingBase, turfMaps } from "./trainingBase";
 import { woodland } from "./surfaces";
 import { rondo } from "./rondo";
@@ -146,19 +148,10 @@ export function scene(canvas: HTMLCanvasElement, d: Drill, output = false) {
     /* The painted plane reaches past the touchlines. */
     [wide, deep] = [(w * 300) / 280, (h * 150) / 132],
     edge = span * 2.4 + 24;
-  world.background = keep(
-    paint(4, 256, (c) => {
-      const g = c.createLinearGradient(0, 0, 0, 256);
-      g.addColorStop(0, "#69aede");
-      g.addColorStop(0.5, "#d9edf0");
-      g.addColorStop(1, "#d9edf0");
-      c.fillStyle = g;
-      c.fillRect(0, 0, 4, 256);
-    }),
-  );
+  keep(daylight(world));
   const fog = new T.Fog(SKY, 10, 100);
   world.fog = fog;
-  world.add(new T.HemisphereLight(0xddeeff, 0xb8b791, 1.64));
+  world.add(new T.HemisphereLight(0xddeeff, 0xb8b791, 1.03));
   const sun = new T.DirectionalLight(0xffedcf, 2.85),
     cover = Math.hypot(wide, deep) / 2 + 2;
   sun.position.set(-1.9 * cover, cover * 1.48, 0.85 * cover);
@@ -255,11 +248,13 @@ export function scene(canvas: HTMLCanvasElement, d: Drill, output = false) {
   keep(maps.roughnessMap);
   const pitch = new T.Mesh(
     flat,
-    keep(new T.MeshStandardMaterial({map:grass,...maps,normalScale:new T.Vector2(.48,.48)})),
+    keep(lawn(grass,maps.normalMap,maps.roughnessMap,wide,deep)),
   );
   pitch.scale.set(wide, 1, deep);
   pitch.receiveShadow = true;
   world.add(pitch);
+  const tufts=keep(blades(wide,deep));
+  world.add(tufts.mesh);
   // Inward-facing boards keep the near touchline clear at low angles.
   const boards = new T.Group();
   const panel = keep(new T.PlaneGeometry());
@@ -1224,6 +1219,7 @@ export function scene(canvas: HTMLCanvasElement, d: Drill, output = false) {
     boards.visible = !!look.shot;
     const gliding = shoot(progress, look, dt);
     base.update(camera.position);
+    tufts.update(camera.position);
     for (const l of labels) {
       l.visible = look.badges !== false && !look.eyes;
       /* Big enough from the stand, modest in a close-up. */

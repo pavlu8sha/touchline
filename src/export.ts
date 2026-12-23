@@ -25,8 +25,10 @@ export function exportMotion(d: Drill) {
     g.setAttribute("opacity", i ? "0" : "1");
     g.append(show);
     const copy = field.cloneNode(true) as SVGSVGElement;
-    const points = d.frames[i].filter((p) => p.x2 === undefined);
-    copy.querySelectorAll("g[transform]").forEach((node, k) => {
+    const points = d.frames[i].filter(
+      (p) => p.x2 === undefined && p.type !== "zone",
+    );
+    copy.querySelectorAll("g[data-piece]").forEach((node, k) => {
       const p = points[k],
         q = d.frames[i + 1]?.find((a) => a.id === p.id);
       if (!q) return;

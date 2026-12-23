@@ -50,11 +50,11 @@ export function Gif({ d, t }: { d: Drill; t: T }) {
           "data:image/svg+xml;charset=utf-8," +
           encodeURIComponent(new XMLSerializer().serializeToString(svg));
         await image.decode();
-        ctx.fillStyle = "#102d34";
+        ctx.fillStyle = "#0b1d14";
         ctx.fillRect(0, 0, W, H);
         ctx.drawImage(image, 0, 0, W, PITCH);
         ctx.font = "bold 13px sans-serif";
-        ctx.fillStyle = "#c2f857";
+        ctx.fillStyle = "#ffe01b";
         ctx.textAlign = "right";
         ctx.fillText("TOUCHLINE", W - 14, H - 13);
         ctx.font = "bold 16px sans-serif";

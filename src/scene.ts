@@ -374,7 +374,7 @@ export function scene(canvas: HTMLCanvasElement, d: Drill, output = false) {
           fog: false,
           map: keep(
             paint(128, 128, (c) => {
-              c.fillStyle = red ? "#f46441" : "#143457";
+              c.fillStyle = red ? "#f04a23" : "#1b4fc4";
               c.strokeStyle = "white";
               c.lineWidth = 9;
               c.beginPath();

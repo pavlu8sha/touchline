@@ -548,7 +548,7 @@ export function useSketch({
         >
           <circle
             r="17"
-            fill={q.now ? "#c2f857" : "white"}
+            fill={q.now ? "#ffe01b" : "white"}
             fillOpacity=".9"
             stroke="#102922"
             strokeWidth="3"

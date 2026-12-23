@@ -146,7 +146,7 @@ export function Reel({
         c.fillRect(0, H - 52, W, 52);
         c.font = "bold 24px sans-serif";
         c.textBaseline = "middle";
-        c.fillStyle = "#c2f857";
+        c.fillStyle = "#ffe01b";
         const head = clock(m.at) + "  " + kindName(m, t);
         c.fillText(head, 24, H - 25, 400);
         if (!m.note.trim()) return;

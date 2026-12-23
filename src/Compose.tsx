@@ -108,7 +108,7 @@ export function Compose({
         {plan.blocks.map((b, i) => (
           <li key={i}>
             {b.exercise ? (
-              <Field d={b.exercise} />
+              <Field d={b.exercise} close="tiny" />
             ) : (
               <span className="pause">
                 <Clock3 />

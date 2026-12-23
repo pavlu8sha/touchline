@@ -13,19 +13,21 @@ export function Welcome() {
   return (
     <div className="welcome">
       <header>
-        <b>◩　Touchline</b>
+        <b>
+          <img src="./192.png" alt="" />
+          Touchline
+        </b>
         <button onClick={() => lang(!en)}>{en ? "Русский" : "English"}</button>
       </header>
       <div className="intro">
         <section>
-          <strong>FOOTBALL STUDIO　/　01</strong>
           <h1>{t("От замысла до поля|From idea to pitch")}</h1>
           <p>
             {t(
               "Нарисуйте упражнение, покажите игрокам движение в 3D и соберите конспект на поле.|Draw a drill, show the movement in 3D and build a pitchside plan.",
             )}
           </p>
-          <a href={open}>{t("Открыть студию|Open studio")}　↗</a>
+          <a href={open}>{t("Открыть студию|Open studio")}</a>
         </section>
         <div>
           <h3>{t("Стенка · 2 против 1|Wall pass · 2 v 1")}</h3>

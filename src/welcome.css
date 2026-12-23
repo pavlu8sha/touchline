@@ -1,74 +1,118 @@
 .welcome {
-  background: #09272c;
-  color: #f7fbff;
+  --display: "Sofia Sans Extra Condensed Variable", "Arial Narrow", sans-serif;
+  background: white;
+  color: #0b1d14;
   min-height: 100vh;
-  padding: 26px max(5vw, 16px) 70px;
+  padding: 0 0 70px;
+}
+.welcome > * {
+  margin-inline: max(5vw, 16px);
+}
+.welcome header,
+.intro {
+  margin-inline: 0;
+  padding-inline: max(5vw, 16px);
+  color: white;
+  background:
+    repeating-linear-gradient(90deg, #ffffff12 0 72px, transparent 72px 144px),
+    #237a3f;
 }
 .welcome header {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  font-size: 23px;
-  letter-spacing: -0.04em;
+  padding-block: 20px 0;
+}
+.welcome header b {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font: 850 31px/1 var(--display);
+}
+.welcome header img {
+  width: 34px;
+  border-radius: 7px;
 }
 .welcome header button {
-  background: none;
+  background: #0b1d1466;
   color: white;
-  border-color: #396368;
+  border: 0;
 }
-.intro,
-.tiers {
+.intro {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
   display: grid;
   grid-template-columns: 4fr 6fr;
   gap: 4vw;
   align-items: center;
-  margin: 58px 0;
+  padding-block: 44px 56px;
+}
+/* The centre circle, cut by the edge. */
+.intro::before {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  left: -150px;
+  bottom: -190px;
+  width: 420px;
+  height: 420px;
+  border: 3px solid #ffffff59;
+  border-radius: 50%;
 }
 .intro > *,
 .tiers > * {
   min-width: 0;
 }
 .welcome h1 {
-  font-size: clamp(46px, 6.1vw, 105px);
-  line-height: 1;
-  margin: 22px 0;
+  font-size: clamp(64px, 8vw, 132px);
+  line-height: 0.88;
+  margin: 0 0 22px;
 }
-.welcome strong,
-.tiers b {
-  color: #c2f857;
-  letter-spacing: 0.09em;
-  font-size: 13px;
-}
-.welcome section p {
+.intro section p {
+  color: white;
+  max-width: 34em;
   font-size: 18px;
-  color: #c3d8d9;
-  margin: 18px 0;
+  margin: 18px 0 24px;
 }
 .welcome a {
   display: inline-block;
   text-decoration: none;
-  border-radius: 14px;
-  padding: 14px 19px;
-  background: #c2f857;
-  color: #102922;
+  border-radius: 12px;
+  padding: 15px 22px;
+  background: #ffe01b;
+  color: #0b1d14;
   font-weight: 800;
+}
+.welcome a:hover {
+  background: #ffd400;
 }
 .intro h3 {
   margin: 0 0 14px;
 }
+.welcome > h2 {
+  margin-top: 44px;
+}
 .tiers {
+  display: grid;
   grid-template-columns: 1fr 1fr;
-  align-items: stretch;
-  gap: 22px;
-  margin: 22px 0;
+  gap: 18px;
+  margin-block: 18px;
 }
 .tiers section {
-  background: #12383c;
+  background: #f3f5ee;
   padding: 26px;
-  border-radius: 20px;
+  border-radius: 16px;
+}
+.tiers b {
+  color: #1d6b37;
+}
+.tiers p {
+  max-width: 44em;
+  margin: 12px 0 20px;
 }
 .tiers small {
-  color: #bed8d5;
+  color: #55645a;
 }
 @media (max-width: 880px) {
   .intro,
@@ -76,7 +120,7 @@
     grid-template-columns: 100%;
   }
   .intro {
-    gap: 34px;
-    margin: 36px 0;
+    gap: 30px;
+    padding-block: 32px 36px;
   }
 }

@@ -280,7 +280,7 @@ export function SessionSheet({
       )}
       <div className="foot">
         {t(
-          "Сплошная стрелка — пас / штрих — рывок / точки — ведение|Solid arrow — pass / dashes — run / dots — dribble",
+          "Сплошная стрелка — пас / штрих — рывок / волна — ведение|Solid arrow — pass / dashes — run / wave — dribble",
         )}
       </div>
     </div>

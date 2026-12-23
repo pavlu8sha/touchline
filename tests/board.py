@@ -27,7 +27,7 @@ with sync_playwright() as pw:
         p.mouse.move(*at(*z))
         p.mouse.up()
 
-    circles = p.locator(".board svg circle[fill='#143457']")
+    circles = p.locator(".board svg [data-piece=blue]")
     p.mouse.click(*at(0.3, 0.5))
     p.mouse.click(*at(0.5, 0.3))
     expect(circles).to_have_count(2)
@@ -57,7 +57,7 @@ with sync_playwright() as pw:
     p.mouse.click(*at(0.8, 0.6))
     expect(lines).to_have_count(1)
     active = p.locator(".palette [aria-pressed=true]")
-    expect(active).to_have_css("background-color", "rgb(16, 44, 48)")
+    expect(active).to_have_css("background-color", "rgb(11, 29, 20)")
     p.screenshot(path="/tmp/board.png")
     # Closing by accident keeps the drawing.
     p.go_back()

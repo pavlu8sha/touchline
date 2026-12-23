@@ -48,7 +48,12 @@ with sync_playwright() as pw:
     assert sum(x["min"] for x in plan["blocks"]) == 65
 
     coach.locator("aside .shareButton").click()
+    # Every link names its author; the plan has not left the device before that.
+    expect(coach.get_by_label("Ссылка на план")).to_have_count(0)
+    coach.get_by_label("Автор").fill("Тренер Тест")
+    expect(coach.get_by_label("Ссылка на план")).not_to_have_value("")
     click(coach, "Отправить")
+    assert saved(coach)["draft"]["credit"]["version"] == 1
     link = coach.evaluate("window.sent.url")
     assert coach.evaluate("window.sent.title") == plan["title"]
     assert len(link) < 1500, len(link)
@@ -67,6 +72,7 @@ with sync_playwright() as pw:
     expect(helper.locator("dialog h2").first).to_have_text(plan["title"])
     helper.wait_for_timeout(300)
     helper.screenshot(path="/tmp/shared.png")
+    expect(helper.locator("dialog .origin").first).to_contain_text("Тренер Тест · v1")
     assert fits(helper)
     # Still there after a reload, and offline once the app is cached.
     helper.wait_for_function("navigator.serviceWorker.controller")
@@ -79,6 +85,7 @@ with sync_playwright() as pw:
     assert "#" not in helper.url, helper.url
     mine = saved(helper)["plans"][0]
     assert mine["id"] != plan["id"]
+    assert mine["credit"] == {"author": "", "version": 0, "from": "Тренер Тест · v1"}
     assert [x["exercise"]["name"] for x in mine["blocks"] if "exercise" in x] == [
         x["exercise"]["name"] for x in plan["blocks"] if "exercise" in x]
     # Closing without keeping leaves nothing behind.

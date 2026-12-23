@@ -2,6 +2,7 @@ import { z } from "zod";
 import { label, review } from "./review.ts";
 import { match } from "./match.ts";
 import { folder } from "./folders.ts";
+import { credit, planCredit, signature } from "./credit.ts";
 import { guides } from "./guides.ts";
 import { drills, difficulty } from "../studio/catalog.js";
 import { decode, readWorkspace } from "../studio/model.js";
@@ -61,6 +62,7 @@ const behaviour = z.object({
   defence: z.enum(["press", "cover", "mark"]),
 });
 const drill = z.object({
+  credit: credit.optional(),
   tactics: z
     .object({
       blue: behaviour,
@@ -167,6 +169,7 @@ const plan = z.object({
   time: z.int().min(1).max(360),
   goal: z.string(),
   blocks: z.array(block),
+  credit: planCredit.optional(),
   review: z.string(),
   stock: stock.optional(),
 });
@@ -182,6 +185,8 @@ const listing = z.object({
 });
 export type Listing = z.infer<typeof listing>;
 const schema = z.object({
+  /** How the coach signs links. */
+  author: signature,
   teams: z.array(team).max(50).optional(),
   market: z.array(listing).optional(),
   reviews: z.array(review).optional(),

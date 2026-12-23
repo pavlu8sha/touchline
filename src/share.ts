@@ -1,3 +1,4 @@
+import { fingerprint, plain, publish, theirs } from "./credit.ts";
 import { duelDrill } from "./duel.ts";
 import {
   type Drill,
@@ -49,8 +50,9 @@ function packDrill(d: Drill, catalogue: Drill[]): Exercise {
     }
     return out;
   };
-  const { id: _, frames, ...rest } = d;
-  return { ...rest, frames: frames.map((f) => f.map(piece)) };
+  const { id: _, frames, credit, ...rest } = d;
+  const by = credit && { ...credit, got: undefined };
+  return { ...rest, credit: by, frames: frames.map((f) => f.map(piece)) };
 }
 function unpackDrill(e: Exercise, catalogue: Drill[]): Drill | undefined {
   if (!e) return undefined;
@@ -66,6 +68,7 @@ function unpackDrill(e: Exercise, catalogue: Drill[]): Drill | undefined {
   const parsed = readDrill({
     ...e,
     id: uid(),
+    credit: e.credit && { ...e.credit, got: true },
     frames: e.frames.map((f) =>
       f.map(
         ([type, id, x, y, x2, y2, bend, start, end, curve, action, look]) => ({
@@ -94,12 +97,14 @@ export function pack(p: Plan, catalogue: Drill[]) {
     review: __,
     stock: ___,
     attendance: ____,
+    credit,
     blocks,
     ...rest
   } = p;
   return {
     v: 1,
     ...rest,
+    credit: credit && { ...credit, mark: undefined },
     blocks: blocks.map((b) => [
       b.min,
       b.note,
@@ -171,6 +176,28 @@ async function expand(code: string): Promise<unknown> {
   );
   return JSON.parse(new TextDecoder().decode(bytes));
 }
+/** The plan as it leaves the device: the coach's own drawings carry a name. */
+export const sign = (p: Plan, author: string, catalogue: Drill[]): Plan => ({
+  ...p,
+  credit: publish(
+    p.credit,
+    author,
+    fingerprint(pack({ ...p, credit: undefined }, [])),
+  ),
+  blocks: p.blocks.map((b) =>
+    b.exercise
+      ? { ...b, exercise: signDrill(b.exercise, author, catalogue) }
+      : b,
+  ),
+});
+export const signDrill = (
+  d: Drill,
+  author: string,
+  catalogue: Drill[],
+): Drill =>
+  theirs(d) || catalogue.some((c) => c.id === d.id)
+    ? d
+    : { ...d, credit: { ...(d.credit ?? plain), author } };
 export const encode = (p: Plan, catalogue: Drill[]) =>
   squeeze(pack(p, catalogue));
 export const decode = async (code: string, catalogue: Drill[]) =>

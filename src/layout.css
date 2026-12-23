@@ -848,6 +848,28 @@
     width: 100%;
     color: var(--muted);
   }
+  .shareBox label {
+    display: grid;
+    gap: 6px;
+  }
+  .shareBox .check {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    min-height: 44px;
+  }
+  .shareBox .check input {
+    flex: none;
+    width: 20px;
+    min-height: 0;
+    height: 20px;
+  }
+  .origin {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 2px 16px;
+    font-size: 14px;
+  }
   .shared article {
     display: grid;
     gap: 8px;

@@ -31,6 +31,7 @@
 }
 .welcome header img {
   width: 34px;
+  outline: 2px solid white;
   border-radius: 7px;
 }
 .welcome header button {
@@ -80,12 +81,12 @@
   text-decoration: none;
   border-radius: 12px;
   padding: 15px 22px;
-  background: #ffe01b;
-  color: #0b1d14;
+  background: var(--accent);
+  color: var(--on);
   font-weight: 800;
 }
 .welcome a:hover {
-  background: #ffd400;
+  background: var(--accent-2);
 }
 .intro h3 {
   margin: 0 0 14px;

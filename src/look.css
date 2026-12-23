@@ -1,9 +1,10 @@
-/* The look of the app on screen: mown grass, chalk lines and the yellow of a
-   training bib. Loaded last. Printing keeps its own styles. */
+/* The look of the app on screen: mown grass, chalk lines and white kit. Loaded last. Printing keeps its own styles. */
 @media screen {
   body {
     --ink: #0b1d14;
-    --lime: #ffe01b;
+    --accent: #14733a;
+    --accent-2: #0f5c2e;
+    --on: white;
     --edge: #dfe4da;
     --muted: #55645a;
     --grass: #237a3f;
@@ -17,6 +18,18 @@
     );
     background: white;
     color: var(--ink);
+  }
+  /* On grass and on ink the main action is white. */
+  nav,
+  .head,
+  .hero,
+  .labs,
+  .cinema,
+  .academy,
+  .intro {
+    --accent: white;
+    --accent-2: #e3ece5;
+    --on: var(--ink);
   }
   h1,
   h2,
@@ -52,15 +65,15 @@
   }
   .lime,
   .plus {
-    background: var(--lime);
-    color: var(--ink);
+    background: var(--accent);
+    color: var(--on);
   }
   .lime:hover,
   .plus:hover {
-    background: #ffd400;
+    background: var(--accent-2);
   }
   :focus-visible {
-    outline: 3px solid #1b4fc4;
+    outline: 3px solid #1d4ed8;
     outline-offset: 2px;
   }
 
@@ -69,8 +82,8 @@
     background: var(--ink);
   }
   nav i {
-    color: var(--ink);
-    background: var(--lime);
+    color: var(--on);
+    background: var(--accent);
     border-radius: 7px;
   }
   nav strong {
@@ -85,8 +98,8 @@
   }
   nav .current,
   nav .current:hover {
-    color: var(--ink);
-    background: var(--lime);
+    color: var(--on);
+    background: var(--accent);
   }
 
   /* Every page opens on the grass. */
@@ -167,8 +180,8 @@
   }
   .themePick .selected,
   .themePick .selected:hover {
-    color: var(--ink);
-    background: var(--lime);
+    color: var(--on);
+    background: var(--accent);
   }
   .themePick .pitch {
     aspect-ratio: 1.5;
@@ -191,11 +204,11 @@
     align-items: flex-start;
     padding: 18px;
     border-radius: 14px;
-    color: var(--ink);
-    background: var(--lime);
+    color: var(--on);
+    background: var(--accent);
   }
   .quick:hover {
-    background: #ffd400;
+    background: var(--accent-2);
   }
   .quick b,
   .labs b {
@@ -207,7 +220,7 @@
     color: inherit;
   }
   .quick svg:first-child {
-    color: var(--ink);
+    color: inherit;
   }
   .labs {
     gap: 12px;
@@ -381,8 +394,8 @@
     background: var(--ink);
   }
   .cinema .views button[aria-pressed="true"] {
-    color: var(--ink);
-    background: var(--lime);
+    color: var(--on);
+    background: var(--accent);
   }
   .tags span {
     border-radius: 8px;

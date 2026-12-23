@@ -11,7 +11,7 @@ function cone(look: number) {
   return `M0 0L${at(-35)}A42 42 0 0 1 ${at(35)}Z`;
 }
 /** Colours of the two squads, shared with the board tools. */
-export const kits = { blue: "#1b4fc4", red: "#f04a23" };
+export const kits = { blue: "#1d4ed8", red: "#e5383b" };
 type Point = { x: number; y: number };
 /** The arrow as a quadratic curve, cut where it would run under a player. */
 function route(o: Piece, all: Piece[], big: number) {
@@ -73,20 +73,19 @@ function wave({ at, from, to }: ReturnType<typeof route>) {
     })
     .join("");
 }
-/** Degrees clockwise from the right: along an own arrow, else at the ball. */
-function facing(o: Piece, all: Piece[]) {
-  if (o.look !== undefined) return o.look;
-  const near = (p: Piece) => Math.hypot(p.x - o.x, p.y - o.y),
-    own = all.find(
-      (p) => p.x2 !== undefined && p.type !== "zone" && near(p) < 9,
-    ),
-    ball = all
-      .filter((p) => p.type === "ball")
-      .sort((a, b) => near(a) - near(b))[0];
-  const to = own ? { x: own.x2!, y: own.y2! } : ball;
-  if (to && Math.hypot(to.x - o.x, to.y - o.y) > 2)
-    return (Math.atan2(to.y - o.y, to.x - o.x) * 180) / Math.PI;
-  return o.type === "blue" ? 0 : 180;
+/** In small pictures a ball at the feet must not hide the number. */
+function beside(o: Piece, all: Piece[], big: number) {
+  const room = 12 * big,
+    owner =
+      o.type === "ball" &&
+      all.find(
+        (p) =>
+          (p.type === "blue" || p.type === "red") &&
+          Math.hypot(p.x - o.x, p.y - o.y) < room,
+      );
+  if (!owner) return `${o.x},${o.y}`;
+  const a = Math.atan2(o.y - owner.y, o.x - owner.x);
+  return `${n1(owner.x + Math.cos(a) * room)},${n1(owner.y + Math.sin(a) * room)}`;
 }
 /** The part of the pitch where the drill happens, for small pictures. */
 export function closeUp(d: Drill, ratio = 4 / 3) {
@@ -105,64 +104,49 @@ export function closeUp(d: Drill, ratio = 4 / 3) {
     .join(" ");
 }
 const shade = "#06281459";
-/** A player from above: shoulders, head to the front, number on the back. */
-function Player({
-  o,
-  turn,
-  label,
-}: {
-  o: Piece;
-  turn: number;
-  label?: number;
-}) {
-  const a = (turn * Math.PI) / 180,
-    front = (n: number) => ({
-      cx: n1(Math.cos(a) * n),
-      cy: n1(Math.sin(a) * n),
-    }),
-    spin = `rotate(${n1(turn)})`,
-    side = o.type === "blue" ? "blue" : "red";
+/** A player is a team shirt with a number. */
+export function Shirt({ side }: { side: "blue" | "red" }) {
+  return (
+    <>
+      <path
+        className={"kit " + side}
+        d="M-3.4 -9.6L-6.6 -8.4L-12 -3.6L-8.6 .6L-6.6 -.9V9.2Q0 10.6 6.6 9.2V-.9L8.6 .6L12 -3.6L6.6 -8.4L3.4 -9.6Q0 -6.6 -3.4 -9.6Z"
+        fill={kits[side]}
+        stroke="white"
+        strokeWidth="1.2"
+        strokeLinejoin="round"
+      />
+      <path
+        className="trim"
+        d="M-12 -3.6L-8.6 .6L-7.6 -.2L-10.9 -4.6ZM12 -3.6L8.6 .6L7.6 -.2L10.9 -4.6Z"
+        fill="white"
+      />
+      <path
+        className="trim"
+        d="M-3.4 -9.6Q0 -6.6 3.4 -9.6"
+        fill="none"
+        stroke="white"
+        strokeWidth="1.6"
+      />
+    </>
+  );
+}
+function Player({ o, label }: { o: Piece; label?: number }) {
+  const side = o.type === "blue" ? "blue" : "red";
   return (
     <>
       {o.look !== undefined && (
         <path className="look" d={cone(o.look)} fill="#ffffff52" />
       )}
-      <ellipse
-        className="shade"
-        cx="1.6"
-        cy="2.6"
-        rx="8.6"
-        ry="10.6"
-        transform={spin}
-        fill={shade}
-      />
-      <path
-        className="arms"
-        transform={spin}
-        d="M1 -9.4Q6.5 -10 7.6 -6.2M1 9.4Q6.5 10 7.6 6.2"
-        fill="none"
-        stroke="#d99b72"
-        strokeWidth="3"
-        strokeLinecap="round"
-      />
-      <path
-        className={"kit " + side}
-        transform={spin}
-        d="M-6.8 -5.5Q-6.6 -11 -.6 -11.2Q4.4 -11 4.9 -7.4Q5.6 0 4.9 7.4Q4.4 11 -.6 11.2Q-6.6 11 -6.8 5.5Q-7.9 0 -6.8 -5.5Z"
-        fill={kits[side]}
-        stroke="white"
-        strokeWidth="1.1"
-      />
-      <circle className="head" {...front(6)} r="3.9" fill="#3a2418" />
-      <circle className="face" {...front(7.6)} r="2.5" fill="#d99b72" />
+      <ellipse className="shade" cy="10.6" rx="7.5" ry="2" fill={shade} />
+      <Shirt side={side} />
       {label !== undefined && (
         <text
           className={side}
-          x={n1(-Math.cos(a) * 1.7)}
-          y={n1(-Math.sin(a) * 1.7 + 3.5)}
+          y="5.4"
           textAnchor="middle"
           fill="white"
-          fontSize="10"
+          fontSize={label > 9 ? 8.5 : 10}
           fontWeight="800"
         >
           {label}
@@ -204,8 +188,8 @@ function Thing({ o }: { o: Piece }) {
     return (
       <>
         <circle cx=".9" cy="1.5" r="4.6" className="shade" fill={shade} />
-        <circle r="4.6" fill="#ff9d0a" />
-        <circle r="3.2" fill="none" stroke="#ffd27a" strokeWidth=".9" />
+        <circle r="4.6" fill="#ff7a1a" />
+        <circle r="3.2" fill="none" stroke="#ffb98a" strokeWidth=".9" />
         <circle r="1.5" className="hole" fill="#1c6a38" />
       </>
     );
@@ -252,7 +236,7 @@ function Thing({ o }: { o: Piece }) {
         />
         <path
           d="M-3.4 -6.4A3.7 3.7 0 1 1 3.4 -6.4Q7 -5.4 7 -1.6V4.4Q7 6.4 5 6.4H-5Q-7 6.4 -7 4.4V-1.6Q-7 -5.4 -3.4 -6.4Z"
-          fill="#ffd21a"
+          fill="#ff8a1f"
         />
         <path d="M0 6.4V10M-4.4 10H4.4" stroke="#10241a" strokeWidth="1.5" />
         <path d="M-7 -.4H7M-7 2.4H7" stroke="#10241a40" strokeWidth=".9" />
@@ -267,7 +251,7 @@ function Thing({ o }: { o: Piece }) {
       />
       <path
         fill="none"
-        stroke="#ffd21a"
+        stroke="white"
         strokeWidth="1.7"
         d="M-16 -5V5M-9.6 -5V5M-3.2 -5V5M3.2 -5V5M9.6 -5V5M16 -5V5"
       />
@@ -333,8 +317,8 @@ export function Field({
           width={Math.abs(x2 - x)}
           height={Math.abs(y2 - y)}
           rx="1.5"
-          fill="#ffe14d3d"
-          stroke="#ffe14d"
+          fill="#ffffff2e"
+          stroke="white"
           strokeWidth="1.1"
           strokeDasharray="4 2.5"
         />
@@ -351,11 +335,11 @@ export function Field({
             ? wave(way)
             : `M${n1(start.x)} ${n1(start.y)}Q${n1(middle.x)} ${n1(middle.y)} ${n1(end.x)} ${n1(end.y)}`
         }
-        stroke={run ? "#ffe14d" : "white"}
+        stroke="white"
         strokeWidth={(type === "pass" ? 2.2 : 1.9) * big}
         fill="none"
         strokeLinejoin="round"
-        markerEnd={`url(#${id}${run ? "run" : "pass"})`}
+        markerEnd={`url(#${id}pass)`}
         strokeDasharray={run ? `${n1(5.5 * big)} ${n1(3.5 * big)}` : undefined}
       />
     );
@@ -367,10 +351,7 @@ export function Field({
       aria-label={d.name}
       role="img"
     >
-      <defs>
-        {head("pass", "white")}
-        {head("run", "#ffe14d")}
-      </defs>
+      <defs>{head("pass", "white")}</defs>
       <rect
         x={close ? -300 : 0}
         y={close ? -300 : 0}
@@ -406,7 +387,7 @@ export function Field({
         )}
       </g>
       {!!d.guides?.length && (
-        <g className="guides" stroke="#ffe14d" strokeWidth="1" fill="none">
+        <g className="guides" stroke="#cfe8ff" strokeWidth="1" fill="none">
           {lines.tint.map((v) => (
             <rect
               key={v.y}
@@ -414,7 +395,7 @@ export function Field({
               y={v.y}
               width={lines.right - lines.left}
               height={v.height}
-              fill="#ffe14d2e"
+              fill="#cfe8ff2e"
               stroke="none"
             />
           ))}
@@ -439,13 +420,13 @@ export function Field({
             key={o.id}
             data-piece={o.type}
             transform={
-              `translate(${o.x},${o.y})` + (big > 1 ? ` scale(${big})` : "")
+              `translate(${close ? beside(o, all, big) : `${o.x},${o.y}`})` +
+              (big > 1 ? ` scale(${big})` : "")
             }
           >
             {o.type === "blue" || o.type === "red" ? (
               <Player
                 o={o}
-                turn={facing(o, all)}
                 label={numbered ? ++count[o.type as "blue" | "red"] : undefined}
               />
             ) : (

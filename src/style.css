@@ -8,7 +8,9 @@ body {
   background: #f5f6f2;
   color: #152923;
   --ink: #0b1d14;
-  --lime: #ffe01b;
+  --accent: #14733a;
+  --accent-2: #0f5c2e;
+  --on: white;
   --edge: #dfe4dd;
   --muted: #61736b;
 }
@@ -133,8 +135,8 @@ nav strong {
 nav i {
   font: 900 25px/33px Arial;
   text-align: center;
-  color: var(--ink);
-  background: var(--lime);
+  color: var(--on);
+  background: var(--accent);
   border-radius: 9px;
   width: 33px;
   transform: skew(-7deg);
@@ -152,7 +154,7 @@ nav button:hover {
   background: #ffffff14;
 }
 nav .current {
-  color: var(--lime);
+  color: white;
   background: #ffffff12;
 }
 nav button:last-child {
@@ -187,7 +189,7 @@ main > * + * {
 }
 .lime,
 .plus {
-  background: var(--lime);
+  background: var(--accent);
   border-color: transparent;
   color: #0b1d14;
 }
@@ -385,7 +387,7 @@ input[type="checkbox"] {
   font-size: 20px;
 }
 .week .active small {
-  color: var(--lime);
+  color: white;
 }
 .tools input[type="date"] {
   width: auto;
@@ -942,7 +944,9 @@ fieldset {
   body {
     --ink: #0b1d14;
     --edge: #dfe4da;
-    --lime: #ffe01b;
+    --accent: #14733a;
+    --accent-2: #0f5c2e;
+    --on: white;
     background: #ffffff;
     color: #0b1d14;
   }
@@ -1002,7 +1006,7 @@ fieldset {
   }
   .academy b {
     letter-spacing: 0.12em;
-    color: var(--lime);
+    color: white;
     text-transform: uppercase;
     font-size: 11px;
   }
@@ -1139,8 +1143,8 @@ dialog:has(.cinema):not(.edit) {
   white-space: nowrap;
 }
 .cinema .views button[aria-pressed="true"] {
-  color: #0b1d14;
-  background: #ffe01b;
+  color: var(--on);
+  background: var(--accent);
 }
 .cinema .views {
   align-items: center;
@@ -1197,12 +1201,12 @@ dialog:has(.cinema):not(.edit) {
   width: 48px;
   padding: 0;
   justify-content: center;
-  background: #ffe01b;
-  color: #0b1d14;
+  background: var(--accent);
+  color: var(--on);
 }
 .cinema input {
   padding: 0;
-  accent-color: #ffe01b;
+  accent-color: white;
   min-width: 0;
   width: 100%;
 }
@@ -1403,7 +1407,7 @@ dialog:has(.cinema):not(.edit) {
   color: var(--muted);
 }
 .kickoff .set {
-  background: #fff7c2;
+  background: #e6f1e9;
 }
 .oneTap {
   display: inline-flex;
@@ -1490,10 +1494,10 @@ dialog:has(.cinema):not(.edit) {
   stroke-width: 0.5;
 }
 .matching .place.set circle {
-  fill: #ffeb7b;
+  fill: #bfe6ff;
 }
 .matching .place.now circle {
-  fill: var(--lime);
+  fill: #4cc3ff;
   stroke-width: 1;
 }
 .matching .place:focus-visible circle {
@@ -1523,7 +1527,8 @@ dialog:has(.cinema):not(.edit) {
   border-radius: 11px;
 }
 .analysis .marks .sketched {
-  background: var(--lime);
+  background: var(--accent);
+  color: var(--on);
 }
 @media (max-width: 640px) {
   .analysis .marks li {

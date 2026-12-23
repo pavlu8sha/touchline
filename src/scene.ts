@@ -24,8 +24,8 @@ export type Look = {
 };
 const SKY = 0xd9edf0,
   WHITE = 0xffffff,
-  BLUE = 0x1c4f9c,
-  RED = 0xf0532f;
+  BLUE = 0x1d4ed8,
+  RED = 0xe5383b;
 const skins = [0xe0a884, 0xc68a62, 0x8d5a3c, 0xf0c3a0],
   hairs = [0x2b1d18, 0x5a3820, 0x14110f, 0xb98848];
 
@@ -374,7 +374,7 @@ export function scene(canvas: HTMLCanvasElement, d: Drill, output = false) {
           fog: false,
           map: keep(
             paint(128, 128, (c) => {
-              c.fillStyle = red ? "#f04a23" : "#1b4fc4";
+              c.fillStyle = red ? "#e5383b" : "#1d4ed8";
               c.strokeStyle = "white";
               c.lineWidth = 9;
               c.beginPath();
@@ -402,7 +402,7 @@ export function scene(canvas: HTMLCanvasElement, d: Drill, output = false) {
     keeper: boolean,
     print: T.Texture,
   ): Body {
-    const kit = keeper ? 0xffce23 : red ? RED : BLUE,
+    const kit = keeper ? 0xff8a1f : red ? RED : BLUE,
       shorts = red ? 0x27303d : WHITE,
       sock = red ? 0x27303d : WHITE,
       pick = n + (red ? 2 : 0),
@@ -856,14 +856,14 @@ export function scene(canvas: HTMLCanvasElement, d: Drill, output = false) {
         flat,
         keep(
           new T.MeshBasicMaterial({
-            color: 0xffe052,
+            color: 0xffffff,
             transparent: true,
-            opacity: 0.3,
+            opacity: 0.2,
             depthWrite: false,
           }),
         ),
       ),
-      rim = keep(new T.MeshBasicMaterial({ color: 0xffeb7b })),
+      rim = keep(new T.MeshBasicMaterial({ color: 0xffffff })),
       sides = [0, 1, 2, 3].map(() => new T.Mesh(flat, rim)),
       thick = 0.05 + span * 0.0022;
     fill.position.y = 0.012;
@@ -957,7 +957,7 @@ export function scene(canvas: HTMLCanvasElement, d: Drill, output = false) {
       new T.BufferGeometry(),
       keep(
         new T.MeshBasicMaterial({
-          color: p.type === "run" ? 0xffe95c : WHITE,
+          color: WHITE,
           side: T.DoubleSide,
         }),
       ),
@@ -1030,7 +1030,7 @@ export function scene(canvas: HTMLCanvasElement, d: Drill, output = false) {
           ...[-4, -3, -2, -1, 0, 1, 2, 3, 4].map(
             (i): Part => [
               cube,
-              0xffc62e,
+              0xffffff,
               [i * 0.36 * s, 0.025, 0],
               [0.07 * s, 0.025, 0.7 * s],
             ],
@@ -1048,8 +1048,8 @@ export function scene(canvas: HTMLCanvasElement, d: Drill, output = false) {
     if (p.type === "dummy")
       return still(
         mesh([
-          [ball3, 0xffbc22, [0, 1.6 * s, 0], [0.12 * s, 0.15 * s, 0.05 * s]],
-          [taper, 0xffbc22, [0, 1.02 * s, 0], [0.26 * s, 0.86 * s, 0.05 * s]],
+          [ball3, 0xff8a1f, [0, 1.6 * s, 0], [0.12 * s, 0.15 * s, 0.05 * s]],
+          [taper, 0xff8a1f, [0, 1.02 * s, 0], [0.26 * s, 0.86 * s, 0.05 * s]],
           [tube, 0x27303d, [0, 0.3 * s, 0], [0.025 * s, 0.6 * s, 0.025 * s]],
           [tube, 0x27303d, [0, 0.03, 0], [0.24 * s, 0.05, 0.24 * s]],
         ]),

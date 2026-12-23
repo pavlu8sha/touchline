@@ -97,7 +97,7 @@ export function Video({
           ctx.drawImage(image, 0, (h - w / 2) / 2, w, w / 2);
         }
         ctx.textAlign = "center";
-        ctx.fillStyle = "#ffe01b";
+        ctx.fillStyle = "#ffffff";
         ctx.font = "bold 24px sans-serif";
         ctx.fillText(
           "TOUCHLINE   /   " + (camera ? "3D" : "2D"),
@@ -111,7 +111,7 @@ export function Video({
           ctx.font = "28px sans-serif";
           ctx.fillText(t(d.cue || d.goal), w / 2, 1045, w - 84);
         }
-        ctx.fillStyle = "#ffe01b";
+        ctx.fillStyle = "#ffffff";
         ctx.fillRect(0, h - 5, w * u, 5);
         await source.add(i / fps, 1 / fps);
         if (i % 5 === 0) {

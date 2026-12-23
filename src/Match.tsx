@@ -79,7 +79,7 @@ function Pitch({
             transform={`translate(${s.x * W} ${s.y * H})`}
           >
             {s.player && s.player === chosen && (
-              <circle r="42" fill="#ffe01b" />
+              <circle r="42" fill="#ffffff" />
             )}
             <circle
               r="31"

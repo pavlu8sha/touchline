@@ -54,7 +54,7 @@ export function Gif({ d, t }: { d: Drill; t: T }) {
         ctx.fillRect(0, 0, W, H);
         ctx.drawImage(image, 0, 0, W, PITCH);
         ctx.font = "bold 13px sans-serif";
-        ctx.fillStyle = "#ffe01b";
+        ctx.fillStyle = "#ffffff";
         ctx.textAlign = "right";
         ctx.fillText("TOUCHLINE", W - 14, H - 13);
         ctx.font = "bold 16px sans-serif";

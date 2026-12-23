@@ -135,7 +135,7 @@
   }
   .card .plus.used {
     background: var(--ink);
-    color: var(--lime);
+    color: white;
   }
   .empty {
     padding: 40px 20px;
@@ -167,10 +167,10 @@
     background: #2c9470;
   }
   .week .active .dots i {
-    border-color: var(--lime);
+    border-color: white;
   }
   .week .active .dots .done {
-    background: var(--lime);
+    background: var(--accent);
   }
   .legend {
     justify-content: flex-start;
@@ -421,7 +421,7 @@
     font-weight: 750;
   }
   .editor button[aria-pressed="true"] {
-    color: var(--lime);
+    color: white;
     background: var(--ink);
     border-color: var(--ink);
   }
@@ -433,7 +433,7 @@
     height: auto;
     aspect-ratio: 1;
     background: none;
-    border: 2px solid var(--lime);
+    border: 2px solid white;
     box-shadow: 0 0 0 1px #0b302680;
     pointer-events: none;
   }
@@ -516,7 +516,7 @@
     flex: none;
     margin: -8px -6px -8px 0;
     padding: 8px 10px;
-    color: var(--lime);
+    color: white;
     background: none;
     border: 0;
     font-weight: 750;
@@ -557,12 +557,12 @@
   .quick b {
     display: block;
     font-size: 16px;
-    color: var(--lime);
+    color: white;
   }
   .quick svg:first-child {
     width: 24px;
     height: 24px;
-    color: var(--lime);
+    color: white;
   }
 
   /* Live 3D scenes above the catalogue */
@@ -586,8 +586,8 @@
     height: 34px;
     padding: 9px;
     border-radius: 50%;
-    color: var(--ink);
-    background: var(--lime);
+    color: var(--on);
+    background: var(--accent);
   }
   .labs span {
     min-width: 0;
@@ -695,7 +695,7 @@
     margin: 6px 0 12px;
   }
   .uneven button[aria-pressed="true"] {
-    color: var(--lime);
+    color: white;
     background: var(--ink);
   }
   .rollCall .actions button,
@@ -888,7 +888,7 @@
     padding: 10px 14px;
     border-radius: 14px;
     font-weight: 700;
-    background: #fff7c2;
+    background: #e6f1e9;
   }
   .shared .note {
     white-space: pre-wrap;
@@ -973,7 +973,7 @@
     padding: 12px 14px;
     border-radius: 14px;
     font-weight: 700;
-    background: #fff7c2;
+    background: #e6f1e9;
   }
   .session .note {
     white-space: pre-wrap;
@@ -1235,8 +1235,8 @@
     gap: 0;
     margin: 0 4px;
     border-radius: 18px;
-    color: #0b1d14;
-    background: var(--lime);
+    color: var(--on);
+    background: var(--accent);
   }
   .planTab b {
     font-size: 19px;
@@ -1248,7 +1248,7 @@
     color: inherit;
   }
   .mobile .planTab.current {
-    color: var(--lime);
+    color: white;
     background: var(--ink);
   }
 

@@ -163,7 +163,7 @@ function Layer({
           className="lines"
           d={path(p)}
           fill="none"
-          stroke="#ffeb7b"
+          stroke="#4cc3ff"
           strokeWidth="2"
           strokeDasharray="7 5"
           opacity=".8"
@@ -225,7 +225,7 @@ function Layer({
         >
           <circle
             r="14"
-            fill={q.now ? "#ffe01b" : "white"}
+            fill={q.now ? "#4cc3ff" : "white"}
             fillOpacity=".9"
             stroke="#102922"
             strokeWidth="3"
@@ -477,7 +477,7 @@ export function useTracking({
       <small className={note ? "warn" : ""}>
         {note ||
           t(
-            "Коснитесь ног игрока, видео само шагнёт вперёд. Метры считаются, если отмечена разметка и камера не двигалась. Жёлтые линии должны лежать на линиях поля до конца пути.|Tap the player's feet, the video steps forward by itself. Metres need the pitch lines and a still camera. The yellow lines must stay on the pitch lines until the end.",
+            "Коснитесь ног игрока, видео само шагнёт вперёд. Метры считаются, если отмечена разметка и камера не двигалась. Голубые линии должны лежать на линиях поля до конца пути.|Tap the player's feet, the video steps forward by itself. Metres need the pitch lines and a still camera. The blue lines must stay on the pitch lines until the end.",
           )}
       </small>
     </div>

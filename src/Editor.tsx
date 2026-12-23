@@ -7,7 +7,7 @@ import { mirror, formation } from "./board";
 import { exportMotion } from "./export";
 import { useState, useRef, useEffect } from "react";
 import { type Piece, type Drill, uid, types } from "./data";
-import { Field, kits, Motion } from "./Field";
+import { Field, Shirt, Motion } from "./Field";
 import { guides } from "./guides.ts";
 import { topics, levels } from "../studio/catalog";
 import {
@@ -55,7 +55,9 @@ function ToolIcon({ tool }: { tool: number }) {
       strokeLinejoin="round"
     >
       {tool < 2 && (
-        <circle r="9" fill={tool ? kits.red : kits.blue} stroke="white" />
+        <g stroke="none">
+          <Shirt side={tool ? "red" : "blue"} />
+        </g>
       )}
       {tool === 2 && (
         <>
@@ -65,13 +67,13 @@ function ToolIcon({ tool }: { tool: number }) {
       )}
       {tool === 3 && (
         <>
-          <circle r="8" fill="#ff9d0a" stroke="none" />
+          <circle r="8" fill="#ff7a1a" stroke="none" />
           <circle r="2.8" fill="white" stroke="none" />
         </>
       )}
       {tool === 4 && <path d="M-10 7V-7H10V7M-10 0H10M-4 -7V7M4 -7V7" />}
       {tool === 5 && (
-        <g fill="#ffd21a" stroke="none">
+        <g fill="#ff8a1f" stroke="none">
           <circle cy="-6" r="4.4" />
           <rect x="-6" y="-1" width="12" height="11" rx="3" />
         </g>
@@ -84,7 +86,7 @@ function ToolIcon({ tool }: { tool: number }) {
           width="18"
           height="14"
           rx="1"
-          fill="#fce05280"
+          fill="#2b874733"
           strokeDasharray="4 3"
         />
       )}

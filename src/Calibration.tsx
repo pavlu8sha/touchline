@@ -93,7 +93,7 @@ export function useMatching({
               : t(
                   send
                     ? "Поле найдено. Проверьте игроков на схеме.|Pitch found. Check the players on the diagram."
-                    : "Поле найдено. Жёлтые линии должны лечь на разметку.|Pitch found. The yellow lines should lie on the pitch lines.",
+                    : "Поле найдено. Голубые линии должны лечь на разметку.|Pitch found. The blue lines should lie on the pitch lines.",
                 );
   const bad =
     spot < 0 && (f === "line" || f === "mixed" || (ready(f) && f.error > 3));
@@ -158,7 +158,7 @@ export function useMatching({
                 cx={x}
                 cy={y}
                 r="2.6"
-                fill={side(s) === "red" ? "#f04a23" : "#1b4fc4"}
+                fill={side(s) === "red" ? "#e5383b" : "#1d4ed8"}
                 stroke="white"
                 strokeWidth=".6"
               />

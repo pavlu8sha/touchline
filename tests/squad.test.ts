@@ -54,6 +54,9 @@ test("a crowd is drawn with far fewer triangles and the same colours", () => {
     small = shape(squad(copy, 12, true)!.member(kit).g);
   assert.ok(small.index!.count < full.index!.count / 3);
   for (const g of [full, small]) {
+    const finish = g.getAttribute("finish");
+    assert.equal(finish.itemSize, 4);
+    assert.ok(finish.array.includes(1));
     const seen = new Set<string>(),
       c = g.getAttribute("color");
     for (let i = 0; i < c.count; i++)

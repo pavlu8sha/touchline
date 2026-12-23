@@ -53,6 +53,9 @@ import {
 import "@fontsource-variable/manrope/index.css";
 import "./style.css";
 import "./layout.css";
+import "@fontsource-variable/sofia-sans-extra-condensed/index.css";
+import "./look.css";
+import { scenes } from "./scenes";
 import { SessionSheet, SheetTools } from "./SessionSheet";
 import { topics, levels } from "../studio/catalog";
 import {
@@ -530,6 +533,7 @@ function App() {
     [variant, variantSet] = useState(-1),
     [visible, more] = useState(24),
     [compact, density] = useState(false),
+    [sifting, sift] = useState(false),
     [folder, openFolder] = useState("");
   const filed = data.folders?.find((f) => f.id === folder);
   useEffect(
@@ -598,7 +602,7 @@ function App() {
     return (
       <article className="card" key={d.id}>
         <button className="view" onClick={() => inspect(d)}>
-          <Field d={d} />
+          <Field d={d} close />
           <div className="caption">
             <div className="eyebrow">
               {t(topics[d.topic])} · U{d.age}+ {d.frames.length > 1 && <Play />}
@@ -676,36 +680,56 @@ function App() {
       );
     return (
       <>
-        {!p.blocks.length && !query && (
-          <button className="quick" onClick={() => show("compose")}>
-            <Sparkles />
-            <span>
-              <b>{t("План за минуту|Plan in a minute")}</b>
-              {t(
-                "Возраст, состав, время и тема. Остальное подберём.|Age, squad, time and theme. We pick the rest.",
-              )}
-            </span>
-            <ChevronRight />
-          </button>
-        )}
-        {!mode && !folder && shown.length > 0 && (
-          <div className="labs">
-            {shown.map(([target, name, about]) => (
+        <div className="hero">
+          {searchbar}
+          <div className="themePick">
+            {topics.map((s, i) => (
               <button
-                key={target}
-                aria-label={t(name)}
-                title={t(about)}
-                onClick={() => scope(target)}
+                key={i}
+                className={topic === i ? "selected" : ""}
+                aria-pressed={topic === i}
+                onClick={() => filter(i)}
               >
-                <Play />
-                <span>
-                  <b>{t(name)}</b>
-                  {t(about)}
+                <span aria-hidden="true">
+                  <Field d={scenes[i]} close numbered={false} />
                 </span>
+                {t(s)}
               </button>
             ))}
           </div>
-        )}
+        </div>
+        <div className="starts">
+          {!p.blocks.length && !query && (
+            <button className="quick" onClick={() => show("compose")}>
+              <Sparkles />
+              <span>
+                <b>{t("План за минуту|Plan in a minute")}</b>
+                {t(
+                  "Возраст, состав, время и тема. Остальное подберём.|Age, squad, time and theme. We pick the rest.",
+                )}
+              </span>
+              <ChevronRight />
+            </button>
+          )}
+          {!mode && !folder && shown.length > 0 && (
+            <div className="labs">
+              {shown.map(([target, name, about]) => (
+                <button
+                  key={target}
+                  aria-label={t(name)}
+                  title={t(about)}
+                  onClick={() => scope(target)}
+                >
+                  <Play />
+                  <span>
+                    <b>{t(name)}</b>
+                    {t(about)}
+                  </span>
+                </button>
+              ))}
+            </div>
+          )}
+        </div>
         <div className="tools">
           <div className="switch">
             {[
@@ -726,7 +750,6 @@ function App() {
               </button>
             ))}
           </div>
-          {searchbar}
         </div>
         <FolderBar
           current={folder}
@@ -736,17 +759,6 @@ function App() {
           }}
           {...{ data, list, t, commit, undoable }}
         />
-        <div className="tools chips">
-          {topics.map((s, i) => (
-            <button
-              key={i}
-              className={topic === i ? "chip selected" : "chip"}
-              onClick={() => filter(i)}
-            >
-              {t(s)}
-            </button>
-          ))}
-        </div>
         {mode === 3 && (
           <article className="row">
             <div className="tools">
@@ -802,7 +814,15 @@ function App() {
             </label>
           </section>
         )}
-        <div className="tools filters">
+        <div className={sifting ? "tools filters open" : "tools filters"}>
+          <button
+            className={level || duration || fits ? "sift on" : "sift"}
+            aria-expanded={sifting}
+            onClick={() => sift(!sifting)}
+          >
+            <SlidersHorizontal />
+            {t("Фильтры|Filters")}
+          </button>
           <select
             aria-label="Level"
             value={level}
@@ -1048,7 +1068,7 @@ function App() {
             <div className="block" key={i}>
               <div className="blockHead">
                 {d ? (
-                  <Field d={d} frame={d.frames[d.cover ?? 0]} />
+                  <Field d={d} frame={d.frames[d.cover ?? 0]} close="tiny" />
                 ) : (
                   <span className="pause">
                     <Clock3 />

@@ -77,7 +77,7 @@ export function Video({
       for (let i = 0; i < count; i++) {
         job.signal.throwIfAborted();
         const u = Math.min(1, Math.max(0, (i / fps - 0.4) / seconds));
-        ctx.fillStyle = "#102d34";
+        ctx.fillStyle = "#0b1d14";
         ctx.fillRect(0, 0, w, h);
         if (camera && engine) {
           engine.draw(u, camera);
@@ -92,12 +92,12 @@ export function Video({
             "data:image/svg+xml;charset=utf-8," +
             encodeURIComponent(new XMLSerializer().serializeToString(svg));
           await image.decode();
-          ctx.fillStyle = "#258060";
+          ctx.fillStyle = "#2b8747";
           ctx.fillRect(0, (h - w / 2) / 2, w, w / 2);
           ctx.drawImage(image, 0, (h - w / 2) / 2, w, w / 2);
         }
         ctx.textAlign = "center";
-        ctx.fillStyle = "#c2f857";
+        ctx.fillStyle = "#ffe01b";
         ctx.font = "bold 24px sans-serif";
         ctx.fillText(
           "TOUCHLINE   /   " + (camera ? "3D" : "2D"),
@@ -111,7 +111,7 @@ export function Video({
           ctx.font = "28px sans-serif";
           ctx.fillText(t(d.cue || d.goal), w / 2, 1045, w - 84);
         }
-        ctx.fillStyle = "#c2f857";
+        ctx.fillStyle = "#ffe01b";
         ctx.fillRect(0, h - 5, w * u, 5);
         await source.add(i / fps, 1 / fps);
         if (i % 5 === 0) {

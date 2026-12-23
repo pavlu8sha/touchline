@@ -367,7 +367,7 @@ export function MethodPlanner({
               </strong>
               {b.exercise && (
                 <div className="drillPreview">
-                  <Field d={b.exercise} />
+                  <Field d={b.exercise} close="tiny" />
                   <div>
                     <b>{t(b.exercise.name)}</b>
                     <p>{t(b.exercise.rules)}</p>

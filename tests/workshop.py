@@ -22,7 +22,7 @@ with sync_playwright() as pw:
     click("Привязка к сетке")
     click("↔ Все кадры")
     assert p.locator(".snapGrid").count()==1
-    assert p.locator(".snapGrid circle[fill]").count()==14
+    assert p.locator(".snapGrid .kit").count()==14
     p.go_back()
     p.wait_for_selector("dialog",state="hidden")
     click("Ещё")

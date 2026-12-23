@@ -37,7 +37,7 @@
   touch-action: none;
 }
 .lineup .grip:focus-visible {
-  stroke: #c2f857;
+  stroke: #ffe01b;
   stroke-width: 5;
 }
 .squad {
@@ -114,7 +114,7 @@
 .minutes li > i > i {
   display: block;
   height: 100%;
-  background: #258060;
+  background: #2b8747;
 }
 .minutes li b {
   text-align: right;

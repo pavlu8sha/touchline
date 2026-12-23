@@ -1,0 +1,556 @@
+/* The look of the app on screen: mown grass, chalk lines and the yellow of a
+   training bib. Loaded last. Printing keeps its own styles. */
+@media screen {
+  body {
+    --ink: #0b1d14;
+    --lime: #ffe01b;
+    --edge: #dfe4da;
+    --muted: #55645a;
+    --grass: #237a3f;
+    --soft: #f3f5ee;
+    --display:
+      "Sofia Sans Extra Condensed Variable", "Arial Narrow", sans-serif;
+    --mown: repeating-linear-gradient(
+      90deg,
+      #ffffff12 0 48px,
+      transparent 48px 96px
+    );
+    background: white;
+    color: var(--ink);
+  }
+  h1,
+  h2,
+  h3,
+  .planTab b,
+  .stepper input,
+  .week b,
+  .themePick button {
+    font-family: var(--display);
+    letter-spacing: 0;
+  }
+  h1 {
+    font-size: clamp(52px, 5.4vw, 88px);
+    font-weight: 850;
+    line-height: 0.92;
+  }
+  h2 {
+    font-size: 30px;
+    font-weight: 800;
+    line-height: 1.02;
+  }
+  h3 {
+    font-size: 23px;
+    font-weight: 750;
+    line-height: 1.08;
+  }
+  button {
+    border-radius: 10px;
+  }
+  button:hover {
+    filter: none;
+    border-color: #8b9a8f;
+  }
+  .lime,
+  .plus {
+    background: var(--lime);
+    color: var(--ink);
+  }
+  .lime:hover,
+  .plus:hover {
+    background: #ffd400;
+  }
+  :focus-visible {
+    outline: 3px solid #1b4fc4;
+    outline-offset: 2px;
+  }
+
+  /* Sidebar */
+  nav {
+    background: var(--ink);
+  }
+  nav i {
+    color: var(--ink);
+    background: var(--lime);
+    border-radius: 7px;
+  }
+  nav strong {
+    font-family: var(--display);
+    font-size: 31px;
+    font-weight: 850;
+    letter-spacing: 0;
+  }
+  nav button {
+    color: #cfdad2;
+    border-radius: 10px;
+  }
+  nav .current,
+  nav .current:hover {
+    color: var(--ink);
+    background: var(--lime);
+  }
+
+  /* Every page opens on the grass. */
+  .head {
+    position: relative;
+    isolation: isolate;
+    overflow: hidden;
+    align-items: flex-end;
+    min-height: 190px;
+    margin: -28px calc(-1 * clamp(18px, 2.4vw, 44px)) 0;
+    padding: 34px clamp(18px, 2.4vw, 44px) 24px;
+    color: white;
+    background: var(--mown), var(--grass);
+  }
+  .head::before,
+  .head::after {
+    content: "";
+    position: absolute;
+    z-index: -1;
+    border: 3px solid #ffffff59;
+  }
+  /* The centre circle and the halfway line, cut by the edge. */
+  .head::before {
+    right: clamp(20px, 12%, 150px);
+    top: -118px;
+    width: 236px;
+    height: 236px;
+    border-radius: 50%;
+  }
+  .head::after {
+    inset: -3px 0 auto;
+    border-width: 0 0 3px;
+    height: 24px;
+  }
+  .head + * {
+    margin-top: 22px;
+  }
+  .hero {
+    display: grid;
+    gap: 16px;
+    margin: 0 calc(-1 * clamp(18px, 2.4vw, 44px));
+    padding: 0 clamp(18px, 2.4vw, 44px) 26px;
+    background: var(--mown), var(--grass);
+  }
+  .head + .hero {
+    margin-top: 0;
+  }
+  .hero .search {
+    border: 0;
+    border-radius: 12px;
+    color: var(--ink);
+  }
+  .hero .search input {
+    min-height: 48px;
+    font-size: 16px;
+  }
+  .themePick {
+    display: grid;
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+    gap: 10px;
+  }
+  .themePick button {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 0;
+    padding: 0;
+    overflow: hidden;
+    border: 0;
+    border-radius: 12px;
+    font-size: 21px;
+    font-weight: 750;
+    line-height: 38px;
+    color: white;
+    background: #0b1d1466;
+  }
+  .themePick button:hover {
+    background: #0b1d14a6;
+  }
+  .themePick .selected,
+  .themePick .selected:hover {
+    color: var(--ink);
+    background: var(--lime);
+  }
+  .themePick .pitch {
+    aspect-ratio: 1.5;
+    object-fit: cover;
+  }
+
+  /* Ways to start */
+  .starts:empty {
+    display: none;
+  }
+  .starts {
+    display: grid;
+    grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr);
+    gap: 12px;
+  }
+  .starts > :only-child {
+    grid-column: 1 / -1;
+  }
+  .quick {
+    align-items: flex-start;
+    padding: 18px;
+    border-radius: 14px;
+    color: var(--ink);
+    background: var(--lime);
+  }
+  .quick:hover {
+    background: #ffd400;
+  }
+  .quick b,
+  .labs b {
+    font-family: var(--display);
+    font-size: 27px;
+    font-weight: 800;
+    line-height: 1;
+    margin-bottom: 5px;
+    color: inherit;
+  }
+  .quick svg:first-child {
+    color: var(--ink);
+  }
+  .labs {
+    gap: 12px;
+  }
+  .labs button {
+    justify-content: flex-start;
+    border: 0;
+    border-radius: 14px;
+    color: white;
+    background: var(--ink);
+  }
+  .labs button:hover {
+    background: #17402b;
+  }
+  .labs span {
+    color: #cfdad2;
+  }
+  .labs b {
+    font-size: 23px;
+    color: white;
+  }
+
+  /* Collections and filters */
+  .switch {
+    padding: 0;
+    gap: 6px;
+    background: none;
+  }
+  .switch button {
+    padding: 8px 14px;
+    border-radius: 20px;
+    color: var(--ink);
+    background: var(--soft);
+  }
+  .switch .active,
+  .chip.selected {
+    color: white;
+    background: var(--ink);
+    box-shadow: none;
+  }
+  .filters .sift {
+    display: none;
+  }
+  .filters small {
+    color: var(--muted);
+  }
+
+  /* A drill is its picture; the words stand on the page, not in a box. */
+  .cards {
+    gap: 26px 18px;
+  }
+  .card,
+  .card:hover {
+    border: 0;
+    border-radius: 0;
+    box-shadow: none;
+    background: none;
+    overflow: visible;
+  }
+  .card .view {
+    padding: 0;
+    border-radius: 14px;
+    background: none;
+  }
+  .card .pitch {
+    aspect-ratio: 4 / 3;
+    max-height: none;
+    border-radius: 14px;
+    transition: transform 0.2s;
+  }
+  .card .view:hover .pitch {
+    transform: scale(1.015);
+  }
+  .card .caption {
+    padding: 11px 2px 0;
+  }
+  .eyebrow {
+    font-size: 13px;
+    font-weight: 700;
+    text-transform: none;
+    letter-spacing: 0;
+    color: #1d6b37;
+  }
+  .card .caption h3 {
+    margin: 2px 0 4px;
+    font-size: 24px;
+  }
+  .card .caption .pitchInfo {
+    margin: 0 0 6px;
+  }
+  .card .plus {
+    width: 44px;
+    height: 44px;
+    box-shadow: 0 2px 8px #0b1d1433;
+  }
+  .card .like {
+    width: 40px;
+    height: 40px;
+    background: #0b1d1480;
+  }
+
+  /* Panels are fields of tone without outlines. */
+  .row,
+  .workshop,
+  fieldset {
+    border: 0;
+    border-radius: 16px;
+    background: var(--soft);
+  }
+  .empty {
+    border: 0;
+    border-radius: 16px;
+    background: var(--soft);
+  }
+  .empty > svg {
+    color: #1d6b37;
+  }
+  .academy {
+    border-radius: 14px;
+    background: var(--ink);
+  }
+  .academy b {
+    text-transform: none;
+    letter-spacing: 0;
+    font-size: 14px;
+  }
+
+  /* Plan */
+  aside {
+    border-left: 0;
+    background: var(--soft);
+  }
+  .railActions {
+    background: var(--soft);
+  }
+  .block {
+    border: 0;
+    background: white;
+  }
+  .load i {
+    background: #2b8747;
+  }
+  .blockHead .pitch,
+  .pause {
+    border-radius: 8px;
+  }
+  .blockHead b {
+    font-family: var(--display);
+    font-size: 20px;
+    font-weight: 750;
+    line-height: 1.05;
+  }
+  .stepper input {
+    font-size: 20px;
+  }
+  .railActions {
+    display: flex;
+    gap: 6px;
+  }
+  .railActions button {
+    flex: 1 1 auto;
+    gap: 5px;
+    white-space: nowrap;
+  }
+
+  /* Dialogs */
+  dialog {
+    border-radius: 18px;
+  }
+  .cinema {
+    background: var(--ink);
+  }
+  .cinema .views button[aria-pressed="true"] {
+    color: var(--ink);
+    background: var(--lime);
+  }
+  .tags span {
+    border-radius: 8px;
+    color: var(--ink);
+    background: var(--soft);
+  }
+  .tags span:first-child {
+    color: white;
+    background: #1d6b37;
+  }
+}
+
+/* On a tablet the sections stay in one row and slide. */
+@media screen and (min-width: 761px) and (max-width: 960px) {
+  nav {
+    flex-wrap: nowrap;
+  }
+  .tabs {
+    flex: 1;
+    flex-flow: row nowrap;
+    min-width: 0;
+    overflow-x: auto;
+    scrollbar-width: none;
+    padding-right: 28px;
+    mask-image: linear-gradient(90deg, #000 calc(100% - 36px), transparent);
+  }
+  nav .tabs button {
+    flex: none;
+    font-size: 14px;
+  }
+}
+@media screen and (max-width: 960px) {
+  .themePick {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+@media screen and (max-width: 760px) {
+  h1,
+  .head h1 {
+    font-size: 58px;
+  }
+  h2 {
+    font-size: 28px;
+  }
+  nav {
+    background: var(--mown), var(--grass);
+  }
+  nav > button:last-child {
+    color: white;
+  }
+  .tabs.open {
+    background: var(--ink);
+  }
+  .head {
+    min-height: 92px;
+    margin: -18px -16px 0;
+    padding: 14px 16px 14px;
+  }
+  .head::before {
+    right: -46px;
+    top: -86px;
+    width: 180px;
+    height: 180px;
+  }
+  .head::after {
+    height: 4px;
+  }
+  .head .lime {
+    padding: 0 14px;
+    min-height: 44px;
+  }
+  .hero {
+    gap: 12px;
+    margin: 0 -16px;
+    padding: 0 16px 16px;
+  }
+  .themePick {
+    display: flex;
+    gap: 8px;
+    margin-inline: -16px;
+    padding-inline: 16px;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+  .themePick button {
+    flex: none;
+    width: 104px;
+    font-size: 20px;
+    line-height: 32px;
+  }
+  .starts {
+    gap: 8px;
+  }
+  .quick {
+    padding: 14px;
+  }
+  .quick svg:first-child {
+    display: none;
+  }
+  .quick b {
+    font-size: 26px;
+  }
+  .quick svg:last-child {
+    display: none;
+  }
+  .labs {
+    grid-template-columns: 1fr;
+    gap: 8px;
+  }
+  .labs button {
+    min-height: 56px;
+    padding: 8px 12px;
+    font-size: 0;
+  }
+  .labs span {
+    font-size: 0;
+  }
+  .labs b {
+    font-size: 21px;
+    margin-bottom: 2px;
+  }
+  .filters:not(.open) > :is(select, label, button:not(.sift)) {
+    display: none;
+  }
+  .filters .sift {
+    display: inline-flex;
+    height: 40px;
+  }
+  .filters.open {
+    flex-wrap: wrap;
+  }
+  .cards {
+    gap: 22px 12px;
+  }
+  .card .caption h3 {
+    font-size: 22px;
+  }
+  .mobile {
+    border-top: 0;
+    box-shadow: 0 -1px 0 var(--edge);
+  }
+  .mobile .planTab {
+    border-radius: 14px;
+  }
+  .planTab b {
+    font-size: 26px;
+    line-height: 0.95;
+  }
+  aside {
+    background: white;
+  }
+  .railActions {
+    background: white;
+  }
+  .block {
+    background: var(--soft);
+  }
+  .block > input,
+  .block > textarea {
+    background: white;
+  }
+}
+@media screen and (max-width: 370px) {
+  h1,
+  .head h1 {
+    font-size: 48px;
+  }
+  .head .lime {
+    white-space: nowrap;
+  }
+}

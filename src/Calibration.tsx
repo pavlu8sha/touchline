@@ -137,7 +137,7 @@ export function useMatching({
           if (near.d < 8) pick(near.i === spot ? -1 : near.i);
         }}
       >
-        <rect x="-6" y="-6" width={L + 12} height={W + 12} fill="#258060" />
+        <rect x="-6" y="-6" width={L + 12} height={W + 12} fill="#2b8747" />
         <g fill="none" stroke="#ffffffb0" strokeWidth=".5">
           <rect width={L} height={W} />
           <path
@@ -158,7 +158,7 @@ export function useMatching({
                 cx={x}
                 cy={y}
                 r="2.6"
-                fill={side(s) === "red" ? "#f46441" : "#143457"}
+                fill={side(s) === "red" ? "#f04a23" : "#1b4fc4"}
                 stroke="white"
                 strokeWidth=".6"
               />

@@ -52,7 +52,7 @@ function Pitch({
 }) {
   return (
     <>
-      <rect width={W} height={H} rx="18" fill="#258060" />
+      <rect width={W} height={H} rx="18" fill="#2b8747" />
       {[0, 2, 4, 6].map((i) => (
         <rect
           key={i}
@@ -79,7 +79,7 @@ function Pitch({
             transform={`translate(${s.x * W} ${s.y * H})`}
           >
             {s.player && s.player === chosen && (
-              <circle r="42" fill="#c2f857" />
+              <circle r="42" fill="#ffe01b" />
             )}
             <circle
               r="31"

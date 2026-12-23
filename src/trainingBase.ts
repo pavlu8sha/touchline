@@ -45,6 +45,8 @@ export function trainingBase(wide:number,deep:number){
     part(0,.005,0,length+5,.05,2.6,0x737e79);
     for(const s of [-1,1]){
       const x=s*(length/2+1);
+      part(x,.32,-.9,.44,.58,.44,0x77807d);
+      for(let y=1;y<7;y+=.38) part(x,y,-.79,.28,.026,.07,steel);
       part(x,4,-.9,.12,8,.12,steel);
       part(x,7.9,-.9,1.6,.78,.2,steel);
       for(let j=-2;j<=2;j++)for(const y of [7.73,8.07])
@@ -57,12 +59,20 @@ export function trainingBase(wide:number,deep:number){
         part(s*1.6,.08,.2,.07,.08,1.45,white);
         part(s*1.6,1,-.5,.04,1.9,.04,steel);
       }
+      for(const s of [-1,1]){
+        for(let i=0;i<=12;i++) part(s*1.6,.04+i*.16,.2,.014,.014,1.4,0xacbdb8);
+        for(let i=1;i<9;i++) part(s*1.6,1,-.5+i*.16,.014,1.92,.014,0xacbdb8);
+      }
       part(0,2.04,.9,3.28,.09,.09,white);
       for(let i=-10;i<=10;i++) part(i*.16,1,-.5,.012,1.92,.012,0xacbdb8);
       for(let i=0;i<=12;i++) part(0,.04+i*.16,-.5,3.2,.012,.012,0xacbdb8);
     }else{
       for(const s of [-1,1]){
         const x=s*Math.min(6,length*.28+1);
+        // Ribbed canopy, internal braces and contrasting seat caps.
+        for(let i=-8;i<=8;i++) part(x+i*.29,2.32,0,.035,.045,2.1,steel);
+        for(let i=-2;i<=2;i++) part(x+i*1.1,1.1,-.77,.058,2.14,.09,teal);
+        part(x,1.45,-.74,4.8,.065,.09,white);
         part(x,1.1,-.85,4.8,2.14,.08,steel);
         part(x,2.23,0,5,.14,2.1,teal);
         part(x,2.16,1.04,5,.08,.06,white);
@@ -72,6 +82,8 @@ export function trainingBase(wide:number,deep:number){
         }
         part(x,.48,0,4.4,.08,.48,steel);
         for(let i=-4;i<=4;i++){
+          part(x+i*.47,1.1,-.18,.43,.055,.1,white);
+          part(x+i*.47+.21,.7,.02,.035,.045,.42,steel);
           part(x+i*.47,.56,.04,.43,.09,.45,teal);
           part(x+i*.47,.84,-.18,.43,.53,.08,0x247989);
         }
@@ -94,4 +106,45 @@ export function trainingBase(wide:number,deep:number){
     finish.dispose();
     box.dispose();
   }};
+}
+
+// Repeat a fixed patch near low cameras only. World-aligned tiles keep
+// individual blades still on seek and avoid allocating a full stadium mesh.
+export function blades(width:number,depth:number){
+  const vertices:number[]=[], colors:number[]=[];
+  let seed=227;
+  const random=()=> (seed=seed*16807%2147483647)/2147483647;
+  for(let i=0;i<900;i++){
+    const x=random()*2,z=random()*2,h=.014+random()*.021;
+    const a=random()*Math.PI, dx=Math.cos(a)*.004,dz=Math.sin(a)*.004;
+    vertices.push(x-dx,0,z-dz,x+dx,0,z+dz,x+.009,h,z+.005);
+    const k=.7+.6*random();
+    colors.push(.034*k,.129*k,.032*k,.034*k,.129*k,.032*k,.14*k,.32*k,.066*k);
+  }
+  const geo=new T.BufferGeometry();
+  geo.setAttribute("position",new T.Float32BufferAttribute(vertices,3));
+  geo.setAttribute("color",new T.Float32BufferAttribute(colors,3));
+  const mat=new T.MeshBasicMaterial({vertexColors:true,side:T.DoubleSide});
+  mat.onBeforeCompile=s=>{
+    s.vertexShader=s.vertexShader.replace("#include <begin_vertex>",`
+      #include <begin_vertex>
+      vec3 wp=(instanceMatrix*vec4(position,1.)).xyz;
+      transformed.y*=1.-smoothstep(3.,6.,distance(wp,cameraPosition));
+    `);
+  };
+  const mesh=new T.InstancedMesh(geo,mat,49);
+  mesh.frustumCulled=false;
+  const matrix=new T.Matrix4();
+  return {mesh,update(camera:T.Vector3){
+    let n=0;
+    const cx=Math.floor(camera.x/2),cz=Math.floor(camera.z/2);
+    if(camera.y<6) for(let i=cx-3;i<=cx+3;i++)for(let j=cz-3;j<=cz+3;j++){
+      if(Math.abs(i*2+1)+1>width/2||Math.abs(j*2+1)+1>depth/2)continue;
+      if(Math.hypot(i*2+1-camera.x,j*2+1-camera.z)>7.5)continue;
+      mesh.setMatrixAt(n++,matrix.makeTranslation(i*2,0,j*2));
+    }
+    mesh.count=n;
+    mesh.visible=n>0;
+    mesh.instanceMatrix.needsUpdate=true;
+  },dispose(){mesh.dispose();geo.dispose();mat.dispose();}};
 }

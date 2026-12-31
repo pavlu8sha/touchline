@@ -29,3 +29,30 @@ test("turf remains at metre scale and repeats deterministically",()=>{
     b[key].dispose();
   }
 });
+
+import { blades } from "../src/trainingBase.ts";
+test("grass tiles are bounded, reproducible on rewind and culled overhead",()=>{
+  const patch=blades(105,68);
+  const low=new Vector3(2,1,3);
+  patch.update(low);
+  assert.ok(patch.mesh.count>0 && patch.mesh.count<=49);
+  const first=patch.mesh.instanceMatrix.array.slice(0,patch.mesh.count*16);
+  patch.update(new Vector3(0,12,0));
+  assert.equal(patch.mesh.visible,false);
+  patch.update(new Vector3(100,1,0));
+  assert.equal(patch.mesh.count,0);
+  patch.update(low);
+  assert.deepEqual(patch.mesh.instanceMatrix.array.slice(0,patch.mesh.count*16),first);
+  patch.dispose();
+});
+
+import { probe } from "../src/probe.ts";
+import { DataUtils } from "three";
+test("uniform sky delivers equal diffuse light from every direction",()=>{
+  const sky=new Uint16Array(128*64*4).fill(DataUtils.toHalfFloat(1));
+  const sh=probe(sky,128,64);
+  for(const direction of [new Vector3(0,1,0),new Vector3(1,0,0),new Vector3(0,-1,0)]){
+    const light=sh.getIrradianceAt(direction,new Vector3());
+    assert.ok(Math.abs(light.x-Math.PI)<.005);
+  }
+});

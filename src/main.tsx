@@ -563,7 +563,7 @@ function App() {
               : mode === 4
                 ? (variant === -1 && pilot.some(x => x.id === d.id)) || d.id.startsWith("academy-v1-") &&
                   (variant === -1 || d.id.endsWith("-" + variant))
-                : mode === 7 ? pilot.some(x => x.id === d.id) : mode === 6
+                : mode === 9 ? pilot.some(x => x.id === d.id) : mode === 6
                   ? fieldwork.some((x) => x.id === d.id)
                   : data.favorites.includes(d.id))) &&
       (!filed || filed.drills.includes(d.id)) &&
@@ -750,7 +750,6 @@ function App() {
               "Академия|Academy",
               "Малыши U5–U7|U5–U7",
               "Из конспектов|From sessions",
-              ...(pilot.length ? ["На проверке U7–U13|Review U7–U13"] : []),
             ].map((s, i) => (
               <button
                 key={i}
@@ -760,6 +759,11 @@ function App() {
                 {t(s)}
               </button>
             ))}
+            {pilot.length > 0 && (
+              <button className={mode === 9 ? "active" : ""} onClick={() => scope(9)}>
+                {t("На проверке U7–U13|Review U7–U13")}
+              </button>
+            )}
           </div>
         </div>
         <FolderBar

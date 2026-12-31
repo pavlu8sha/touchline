@@ -45,6 +45,9 @@ jobs:
           INTEGRATE: ${{ inputs.integrate }}
         run: |
           test "$(git rev-parse HEAD)" = "$EXPECTED"
+          # A manually selected PR may predate the CI helper. Keep the runner
+          # from the workflow revision and run it against the selected tree.
+          git show "$EXPECTED:scripts/ci-browser.sh" > "$RUNNER_TEMP/ci-browser.sh"
           echo "Event $GITHUB_EVENT_NAME · checkout $EXPECTED" | tee -a "$GITHUB_STEP_SUMMARY"
           if [[ "$INTEGRATE" == true ]]; then
             test -z "$PR" && test "$GITHUB_REF" = refs/heads/main || exit 1
@@ -65,7 +68,6 @@ jobs:
       - uses: actions/setup-node@v6
         with:
           node-version: 24
-          cache: npm
       - run: npm ci
       - name: Node and PGlite tests
         id: tests
@@ -85,14 +87,14 @@ jobs:
           echo "$RUNNER_TEMP/ci-bin" >> "$GITHUB_PATH"
       - name: Mobile RU/EN, planner, persistence and export
         id: browser
-        run: bash scripts/ci-browser.sh
+        run: bash "$RUNNER_TEMP/ci-browser.sh"
       - name: Optional 3D and video
         if: inputs.media
         id: media
         run: |
           sudo apt-get update
           sudo apt-get install -y ffmpeg
-          bash scripts/ci-browser.sh media
+          bash "$RUNNER_TEMP/ci-browser.sh" media
       - name: Results
         if: always()
         run: |

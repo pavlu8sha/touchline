@@ -3,7 +3,7 @@ import { ask } from "./ask";
 import { Profile } from "./Profile";
 import { Sync } from "./Sync";
 import { createClient } from "@supabase/supabase-js";
-import { useState, useEffect, useRef } from "react";
+import { useState, useEffect, useRef, useCallback } from "react";
 import { validate, type Data } from "./data";
 import type { T } from "./Editor";
 /* Written out in full, so a build without these settings drops the library. */
@@ -22,21 +22,23 @@ export function Cloud({
   apply,
   blocked,
   reportCloud,
+  invalidateRestore,
 }: {
   data: Data;
   t: T;
   reportCloud: (s: string) => void;
   apply: (d: Data) => boolean;
   blocked: boolean;
-  restore: (value: Data) => void;
+  restore: (value: Data, current: () => boolean) => void;
+  invalidateRestore: () => void;
 }) {
   const [sync, toggle] = useState(false);
   const [stamp, timestamp] = useState<string>();
   const [snapshot, remember] = useState<Data>();
   const [preview, show] = useState(false);
   const [online, connected] = useState(navigator.onLine);
-  const latest = useRef({ data, blocked });
-  latest.current = { data, blocked };
+  const latest = useRef({ data, blocked, apply, restore, invalidateRestore, reportCloud });
+  latest.current = { data, blocked, apply, restore, invalidateRestore, reportCloud };
   function clear() {
     version(null);
     timestamp(undefined);
@@ -53,6 +55,10 @@ export function Cloud({
     };
   }, []);
   const owner = useRef("");
+  const generation = useRef(0);
+  const alive = useRef(true);
+  const running = useRef<number | null>(null);
+  const [epoch, setEpoch] = useState(0);
   const [identity, account] = useState("");
   const [message, msg] = useState(""),
     [email, set] = useState(""),
@@ -60,19 +66,34 @@ export function Cloud({
     [rev, version] = useState<number | null>(null),
     [busy, wait] = useState(false);
   useEffect(() => {
+    alive.current = true;
     if (!client) return;
     const { data } = client.auth.onAuthStateChange((_, s) => {
       if (owner.current === (s?.user.id ?? "")) return;
-      reportCloud("");
+      // Invalidate A synchronously, even if React has not remounted the children.
       owner.current = s?.user.id ?? "";
+      generation.current++;
+      running.current = null;
+      setEpoch(generation.current);
+      latest.current.invalidateRestore();
+      latest.current.reportCloud("");
+      wait(false);
       toggle(false);
       msg("");
       id(owner.current);
       account(s?.user.email ?? "");
       clear();
     });
-    return () => data.subscription.unsubscribe();
+    return () => {
+      alive.current = false;
+      generation.current++;
+      data.subscription.unsubscribe();
+    };
   }, []);
+  const currentActor = useCallback(() => alive.current && owner.current === user && generation.current === epoch, [user, epoch]);
+  const guardedApply = (value: Data) => currentActor() && latest.current.apply(value);
+  const guardedRestore = (value: Data) => { if (currentActor()) latest.current.restore(value, currentActor); };
+  const guardedReport = (value: string) => { if (currentActor()) latest.current.reportCloud(value); };
   if (!client)
     return (
       <p>
@@ -83,7 +104,9 @@ export function Cloud({
     );
   const db = client;
   async function run(action: string) {
-    if (busy) return;
+    if (!currentActor() || running.current !== null) return;
+    running.current = epoch;
+    const current = () => currentActor() && running.current === epoch;
     wait(true);
     msg("");
     try {
@@ -96,6 +119,7 @@ export function Cloud({
               location.origin + location.pathname + "?studio=1&account=1",
           },
         });
+        if (!current()) return;
         if (error) throw error;
         msg(t("Откройте ссылку в почте.|Check your email."));
         return;
@@ -106,8 +130,8 @@ export function Cloud({
         return;
       }
       const { data: session, error: err } = await db.auth.getUser();
-      if (owner.current !== user || err || session.user?.id !== user)
-        throw err ?? Error();
+      if (!current()) return;
+      if (err || session.user?.id !== user) throw err ?? Error();
       if (action === "delete") {
         if (
           !(await ask(
@@ -116,16 +140,18 @@ export function Cloud({
             "Удалить навсегда|Delete permanently",
             true,
           )) ||
-          owner.current !== user
+          !current()
         )
           return;
         const { error } = await db.rpc("touchline_delete_self", {
           expected_owner: user,
         });
         if (error) throw error;
-        if (owner.current !== user) return;
+        if (!current()) return;
         clear();
         await db.auth.signOut({ scope: "local" });
+        // Only the intended transition to the signed-out state may report success.
+        if (!current() && (owner.current !== "" || generation.current !== epoch + 1)) return;
         msg(
           t(
             "Аккаунт удалён. Локальные данные сохранены.|Account deleted. Local data retained.",
@@ -153,7 +179,7 @@ export function Cloud({
         )
           return;
         if (
-          owner.current !== user ||
+          !current() ||
           latest.current.data !== data ||
           latest.current.blocked
         )
@@ -170,7 +196,7 @@ export function Cloud({
           .select("revision,saved_at")
           .single();
         if (error) throw error;
-        if (owner.current !== user) return;
+        if (!current()) return;
         version(saved.revision);
         timestamp(saved.saved_at);
         remember(data);
@@ -184,7 +210,7 @@ export function Cloud({
         .eq("owner", user)
         .maybeSingle();
       if (error) throw error;
-      if (owner.current !== user) return;
+      if (!current()) return;
       version(row?.revision ?? 0);
       timestamp(row?.saved_at);
       const remote = row ? validate(row.payload) : undefined;
@@ -207,7 +233,7 @@ export function Cloud({
         )
           return;
         if (
-          owner.current !== user ||
+          !current() ||
           latest.current.blocked ||
           data !== latest.current.data
         )
@@ -223,7 +249,7 @@ export function Cloud({
         const cleared = Object.fromEntries(
           Object.keys(data).map((k) => [k, undefined]),
         );
-        if (!apply({ ...cleared, ...remote })) throw Error();
+        if (!guardedApply({ ...cleared, ...remote })) throw Error();
         show(false);
         msg(t("Библиотека восстановлена|Library restored"));
         return;
@@ -234,7 +260,7 @@ export function Cloud({
           : t("Копии пока нет|No backup yet"),
       );
     } catch (error) {
-      if (owner.current !== user) return;
+      if (!current()) return;
       clear();
       const code = (error as { code?: string })?.code;
       if (code === "23514")
@@ -264,7 +290,7 @@ export function Cloud({
         ),
       );
     } finally {
-      wait(false);
+      if (current()) { running.current = null; wait(false); }
     }
   }
   return (
@@ -272,10 +298,13 @@ export function Cloud({
       <legend>{t("Облако|Cloud")}</legend>
       {user && (
         <Sync
-          key={`sync-${user}`}
-          {...{ db, user, data, t, apply, blocked, reportCloud }}
+          key={`sync-${user}-${epoch}`}
+          {...{ db, user, data, t, blocked, currentActor }}
+          apply={guardedApply}
+          reportCloud={guardedReport}
           enabled={sync}
           toggle={(v) => {
+            if (!currentActor()) return;
             toggle(v);
             clear();
             msg("");
@@ -351,8 +380,9 @@ export function Cloud({
       )}
       {user && (
         <Profile
-          key={`profile-${user}`}
-          {...{ user, db, data, t, restore }}
+          key={`profile-${user}-${epoch}`}
+          {...{ user, db, data, t, currentActor }}
+          restore={guardedRestore}
           blocked={blocked || sync}
         />
       )}

@@ -10,6 +10,7 @@ export function Profile({
   t,
   restore,
   blocked,
+  currentActor,
 }: {
   db: SupabaseClient;
   user: string;
@@ -17,6 +18,7 @@ export function Profile({
   t: T;
   restore: (v: Data) => void;
   blocked: boolean;
+  currentActor: () => boolean;
 }) {
   const [profile, set] = useState({ display_name: "", club: "", team: "" }),
     [exists, found] = useState(false),
@@ -33,13 +35,15 @@ export function Profile({
       alive.current = false;
     };
   }, []);
+  const current = () => alive.current && currentActor();
   async function run(action: string) {
+    if (!current()) return;
     wait(true);
     msg("");
     try {
       const auth = await db.auth.getUser();
-      if (!alive.current || auth.error || auth.data.user?.id !== user)
-        throw Error();
+      if (!current()) return;
+      if (auth.error || auth.data.user?.id !== user) throw Error();
       if (action === "load") {
         const [p, r, c] = await Promise.all([
           db
@@ -58,6 +62,7 @@ export function Profile({
             .eq("owner", user)
             .maybeSingle(),
         ]);
+        if (!current()) return;
         if (p.error || r.error || c.error) throw Error();
         if (p.data)
           set({
@@ -77,7 +82,8 @@ export function Profile({
           .select("payload")
           .eq("owner", user)
           .single();
-        if (!alive.current || result.error) throw Error();
+        if (!current()) return;
+        if (result.error) throw Error();
         restore(validate(result.data.payload));
         return;
       }
@@ -87,6 +93,7 @@ export function Profile({
           .insert({ owner: user })
           .select("expires_at")
           .single();
+        if (!current()) return;
         if (result.error) throw Error();
         trial(result.data.expires_at);
         return;
@@ -103,18 +110,20 @@ export function Profile({
       )
         .select("owner")
         .single();
+      if (!current()) return;
       if (result.error) throw Error();
       if (personal) found(true);
       else saved(true);
       msg(t("Сохранено|Saved"));
     } catch {
+      if (!current()) return;
       msg(
         t(
           "Ошибка профиля. Проверьте подключение и обновите данные.|Profile error. Check connection and reload data.",
         ),
       );
     } finally {
-      wait(false);
+      if (current()) wait(false);
     }
   }
   const active = Date.parse(expires) > Date.now();
@@ -167,7 +176,7 @@ export function Profile({
                     "Заменить|Replace",
                   ))
                 )
-                  void run("save");
+                  if (current()) void run("save");
               }}
             >
               {t("Записать контрольную копию|Save recovery point")}

@@ -140,6 +140,11 @@ const team = z.object({
     .max(60),
 });
 const plan = z.object({
+  // Snapshot of the coaching decision. Fixture changes never rewrite a plan.
+  micro: z.object({
+    load: z.enum(["low", "medium", "high"]),
+    dates: z.array(z.iso.date()).max(2),
+  }).optional(),
   attendance: attendance.optional(),
   method: z
     .object({

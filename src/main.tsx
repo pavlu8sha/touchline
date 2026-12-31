@@ -1,3 +1,4 @@
+import { Microcycle } from "./Microcycle";
 import { RondoLab } from "./RondoLab";
 import { DuelLab } from "./DuelLab";
 import { kids } from "./kids";
@@ -1340,6 +1341,7 @@ function App() {
                 );
               })}
             </div>
+            <Microcycle {...{ date, data, list, t, commit, open }} />
             <small className="dots legend">
               <i /> {t("план|planned")} <i className="done" />{" "}
               {t("проведено|completed")}

@@ -13,6 +13,7 @@ import { Video } from "./Video";
 import { Welcome } from "./Welcome";
 import { Replay } from "./Replay";
 import { Show } from "./Show";
+import { review66 } from "./review66";
 import { academy } from "./academy";
 import { Month, Workshop } from "./Workshop";
 import { methods, cycle, pathways } from "./cycle";
@@ -148,7 +149,8 @@ const labs: [number, string, string][] = [
     "3D: удар, вратарь, защита|3D: shot, keeper, defender",
   ],
 ];
-const catalogue = [...library, ...methods, ...academy, ...fieldwork];
+const pilot = import.meta.env.VITE_COACH_REVIEW === "66" ? review66 : [];
+const catalogue = [...library, ...methods, ...academy, ...fieldwork, ...pilot];
 const route = new URLSearchParams(location.search);
 function App() {
   const [data, set] = useState<Data>(initial ?? fresh()),
@@ -559,9 +561,9 @@ function App() {
               ? methods.some((m) => m.id === d.id) &&
                 (path < 0 || pathways[path].keys.includes(d.id.slice(7)))
               : mode === 4
-                ? d.id.startsWith("academy-v1-") &&
+                ? (variant === -1 && pilot.some(x => x.id === d.id)) || d.id.startsWith("academy-v1-") &&
                   (variant === -1 || d.id.endsWith("-" + variant))
-                : mode === 6
+                : mode === 7 ? pilot.some(x => x.id === d.id) : mode === 6
                   ? fieldwork.some((x) => x.id === d.id)
                   : data.favorites.includes(d.id))) &&
       (!filed || filed.drills.includes(d.id)) &&
@@ -748,6 +750,7 @@ function App() {
               "Академия|Academy",
               "Малыши U5–U7|U5–U7",
               "Из конспектов|From sessions",
+              ...(pilot.length ? ["На проверке U7–U13|Review U7–U13"] : []),
             ].map((s, i) => (
               <button
                 key={i}
@@ -2170,7 +2173,7 @@ function App() {
         {modal === "compose" && (
           <Compose
             from={p}
-            list={[...data.own, ...library, ...academy, ...fieldwork]}
+            list={[...data.own, ...library, ...academy, ...fieldwork, ...pilot]}
             log={data.log}
             t={t}
             apply={async (q) => {
@@ -2182,7 +2185,7 @@ function App() {
           <Roll
             team={squadOf(p)!}
             p={p}
-            list={[...data.own, ...library, ...academy, ...fieldwork]}
+            list={[...data.own, ...library, ...academy, ...fieldwork, ...pilot]}
             t={t}
             apply={(q) => {
               close();

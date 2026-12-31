@@ -1,3 +1,4 @@
+import { StockFields } from "./Adapt";
 import { useState } from "react";
 import { Clock3, RefreshCw, Shuffle } from "lucide-react";
 import { type Drill, type Plan, issues } from "./data";
@@ -28,6 +29,7 @@ export function Compose({
     time: clamp("time", from.time),
     topic: 1,
     team: from.team,
+    stock: from.stock,
   }));
   const make = (w: Wish) => compose(w, list, log, t, topics);
   const [draft, setDraft] = useState(() => make(wish));
@@ -85,6 +87,14 @@ export function Compose({
           </div>
         ))}
       </div>
+      <details>
+        <summary>{t("Доступный инвентарь|Available equipment")}</summary>
+        <StockFields
+          t={t}
+          stock={wish.stock}
+          change={(stock) => change({ stock })}
+        />
+      </details>
       <div className="tools themes">
         {topics.slice(1).map((name, i) => (
           <button

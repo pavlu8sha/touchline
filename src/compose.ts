@@ -1,6 +1,7 @@
 import {
   type Drill,
   type Plan,
+  stockItems,
   empty,
   issues,
   lastUsed,
@@ -9,6 +10,7 @@ import {
 } from "./data.ts";
 /* "Plan in a minute": picks drills for a group, a time and a theme. */
 export type Wish = {
+  stock?: Plan["stock"];
   age: number;
   players: number;
   time: number;
@@ -96,7 +98,15 @@ export function options(
   log: Plan[],
   used = new Set<string>(),
 ): Drill[] {
-  const young = list.filter((d) => suits(d, w.age) && !used.has(family(d)));
+  const young = list.filter((d) => {
+    if (!suits(d, w.age) || used.has(family(d))) return false;
+    if ((w.stock || d.id.startsWith("pilot66-")) && d.size > w.players)
+      return false;
+    const groups = Math.floor(w.players / d.size);
+    return stockItems.every(
+      (key) => groups * d[key] <= (w.stock?.[key] ?? Infinity),
+    );
+  });
   let fits = young.filter((d) =>
     role === "main"
       ? d.topic === w.topic
@@ -148,11 +158,13 @@ export function compose(
     return {
       phase: t(s.phase),
       note: t(
-        s.role === "game" && !exercise
-          ? "Свободная игра малыми составами на маленькие ворота.|Free play in small sides on small goals."
-          : s.role && !exercise
-            ? "Игра с мячом на выбор тренера.|Ball game of the coach's choice."
-            : s.note,
+        s.role && !exercise && w.stock
+          ? "Нет подходящего упражнения. Проверьте инвентарь и состав.|No suitable drill. Check equipment and squad."
+          : s.role === "game" && !exercise
+            ? "Свободная игра малыми составами на маленькие ворота.|Free play in small sides on small goals."
+            : s.role && !exercise
+              ? "Игра с мячом на выбор тренера.|Ball game of the coach's choice."
+              : s.note,
       ),
       min: mins[i],
       ...(exercise ? { exercise: structuredClone(exercise) } : {}),
@@ -164,6 +176,7 @@ export function compose(
     plan: {
       ...empty(),
       age: w.age,
+      ...(w.stock ? { stock: w.stock } : {}),
       players: w.players,
       time: w.time,
       team: w.team,

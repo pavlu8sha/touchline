@@ -1,3 +1,4 @@
+import { surfaceMap } from "./surfaces.ts";
 import * as T from "three";
 
 // Classify the original GLB palette before applying team colours. One draw
@@ -15,7 +16,7 @@ export function sportswear(
   const positions = geometry.getAttribute("position");
   const profile = red ? 3 : (n - 1) % 3;
   const hairColor = new T.Color([0x39251a,0x1d1716,0x64412b,0x271e1c][profile]);
-  const surface = new T.BufferAttribute(new Float32Array(colors.count * 2), 2);
+  const surface = new T.BufferAttribute(new Float32Array(colors.count * 4), 4);
   for (let i = 0; i < colors.count; i++) {
     const r = colors.getX(i),
       b = colors.getZ(i);
@@ -36,32 +37,35 @@ export function sportswear(
       const orbit=Math.exp(-(((Math.abs(x)-.032)/.022)**2+((y-1.646)/.011)**2));
       const shade=1-.38*orbit;
       colors.setXYZ(i,skin.r*shade,skin.g*shade,skin.b*shade);
-      surface.setXY(i,.57,0);
+      surface.setXYZW(i,.57,0,1,0);
       continue;
     }
     const color = shirt ? kit : body ? skin : null;
     if (color) colors.setXYZ(i, color.r, color.g, color.b);
-    surface.setXY(
+    surface.setXYZW(
       i,
-      boot ? 0.34 : body ? 0.61 : shirt ? 0.82 : 0.92,
-      shirt ? 1 : 0,
+      hair ? .69 : boot ? 0.34 : body ? 0.61 : shirt ? 0.82 : 0.92,
+      shirt ? 1 : 0, body ? 1 : 0, hair ? 1 : 0,
     );
   }
   geometry.computeVertexNormals();
   geometry.setAttribute("finish", surface);
   return fabric();
 }
-/** Needs a "finish" attribute: roughness, and 1 where there is shirt cloth. */
+/** Needs a "finish" attribute: roughness, cloth, skin and hair masks. */
 export function fabric() {
   const mat = new T.MeshStandardMaterial({
     vertexColors: true,
     side: T.DoubleSide,
   });
+  const detail = surfaceMap();
+  mat.addEventListener("dispose", () => detail.dispose());
   mat.onBeforeCompile = (shader) => {
-    const vary = "varying vec2 vFinish; varying vec3 vRest;\n";
+    shader.uniforms.uDetail = { value: detail };
+    const vary = "varying vec4 vFinish; varying vec3 vRest;\n";
     shader.vertexShader =
       vary +
-      "attribute vec2 finish;\n" +
+      "attribute vec4 finish;\n" +
       shader.vertexShader.replace(
         "#include <begin_vertex>",
         `
@@ -71,12 +75,19 @@ export function fabric() {
       );
     shader.fragmentShader =
       vary +
-      shader.fragmentShader.replace(
+      "uniform sampler2D uDetail;\n" + shader.fragmentShader.replace(
         "#include <roughnessmap_fragment>",
         `
       #include <roughnessmap_fragment>
       roughnessFactor=vFinish.x;
       float cloth=smoothstep(.35,.95,vFinish.y);
+      vec2 uvRest=vec2(vRest.x+.52*vRest.z,vRest.y-.37*vRest.z);
+      float pores=(texture2D(uDetail,vRest.xy*6.).r+texture2D(uDetail,vRest.zy*6.).r-1.)*.55;
+      float fibre=texture2D(uDetail,vec2(vRest.x+.63*vRest.z+.25*vRest.y,vRest.y-vRest.z)*vec2(5.,2.)).g-.5;
+      float yarn=texture2D(uDetail,uvRest*13.).b-.5;
+      float grain=.23*pores*vFinish.z+.94*fibre*vFinish.w+.31*yarn*cloth;
+      diffuseColor.rgb*=1.+grain;
+      roughnessFactor=clamp(roughnessFactor-grain*.26,.26,.98);
       float rib=vRest.x*145.0+2.0*sin(vRest.y*19.0)+vRest.z*27.0;
       float folds=cos(rib)*(1.0-smoothstep(.8,3.14,fwidth(rib)));
       float panel=smoothstep(.115,.17,abs(vRest.x))*(1.0-smoothstep(.18,.21,abs(vRest.x)));

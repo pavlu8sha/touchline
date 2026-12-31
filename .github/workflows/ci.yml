@@ -36,13 +36,16 @@ jobs:
         with:
           ref: ${{ github.event.pull_request.head.sha || github.sha }}
           persist-credentials: false
-          fetch-depth: ${{ inputs.integrate && '0' || '1' }}
+          fetch-depth: ${{ (inputs.integrate || (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository)) && '0' || '1' }}
 
       - name: Identify revision
+        id: revision
         env:
           EXPECTED: ${{ github.event.pull_request.head.sha || github.sha }}
           PR: ${{ inputs.pr }}
           INTEGRATE: ${{ inputs.integrate }}
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          SAME_REPO_PR: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository }}
         run: |
           test "$(git rev-parse HEAD)" = "$EXPECTED"
           # A manually selected PR may predate the CI helper. Keep the runner
@@ -64,6 +67,28 @@ jobs:
             git checkout --detach FETCH_HEAD
           fi
           echo "Testing $(git rev-parse HEAD) · tree $(git rev-parse HEAD^{tree})" | tee -a "$GITHUB_STEP_SUMMARY"
+          # Require actual 3D tests on our own PRs that change the 3D pipeline.
+          # Compare from the exact PR merge base, not a stale branch name.
+          media=false
+          if [[ "$SAME_REPO_PR" == true ]]; then
+            [[ "$BASE_SHA" =~ ^[0-9a-f]{40}$ && "$EXPECTED" =~ ^[0-9a-f]{40}$ ]]
+            if ! git cat-file -e "$BASE_SHA^{commit}"; then
+              git fetch --no-tags origin "$BASE_SHA"
+            fi
+            base=$(git merge-base "$BASE_SHA" "$EXPECTED")
+            changed=$(git diff --name-only "$base" "$EXPECTED" -- \
+              src/scene.ts src/scenes.ts src/stage.ts src/athlete.ts src/athlete.glb \
+              src/sportswear.ts src/squad.ts src/surfaces.ts src/trainingBase.ts \
+              src/daylight.ts src/probe.ts src/terrain/ src/camera.ts src/motion.ts \
+              src/spatial.ts src/rondo.ts src/duel.ts src/stride.ts src/gaits.ts \
+              src/kicks.ts src/footwork.ts src/Replay.tsx src/RondoLab.tsx src/Video.tsx \
+              tests/rondo.py tests/spatial.py tests/video.py scripts/ci-browser.sh)
+            if [[ -n "$changed" ]]; then
+              media=true
+              printf '3D paths changed:\n%s\n' "$changed"
+            fi
+          fi
+          echo "media=$media" >> "$GITHUB_OUTPUT"
 
       - uses: actions/setup-node@v6
         with:
@@ -78,12 +103,38 @@ jobs:
       - uses: actions/setup-python@v6
         with:
           python-version: '3.12'
-      - name: Install Playwright and bundled Chromium
+      - name: Install Playwright and select browser
+        env:
+          MEDIA_REQUIRED: ${{ inputs.media || steps.revision.outputs.media == 'true' }}
         run: |
           python3 -m pip install playwright==1.55.0
-          python3 -m playwright install --with-deps chromium
           mkdir -p "$RUNNER_TEMP/ci-bin"
-          ln -s "$(python3 -c 'from playwright.sync_api import sync_playwright; p = sync_playwright().start(); print(p.chromium.executable_path); p.stop()')" "$RUNNER_TEMP/ci-bin/chromium"
+          if [[ "$MEDIA_REQUIRED" == true ]]; then
+            # Ubuntu's standard runner already provides Google Chrome.
+            # Prove this executable works; do not wait for a second browser download.
+            chrome=$(command -v google-chrome)
+            test -x "$chrome"
+            "$chrome" --version
+            ln -s "$chrome" "$RUNNER_TEMP/ci-bin/chromium"
+            export PATH="$RUNNER_TEMP/ci-bin:$PATH"
+            python3 - <<'PY'
+          import shutil
+          from playwright.sync_api import sync_playwright
+          executable = shutil.which("chromium")
+          assert executable, "Chrome executable missing"
+          with sync_playwright() as pw:
+              browser = pw.chromium.launch(executable_path=executable, args=["--enable-unsafe-swiftshader"])
+              page = browser.new_page()
+              page.goto("about:blank")
+              page.set_content("<title>Touchline CI browser check</title>")
+              assert page.title() == "Touchline CI browser check"
+              print("Verified media browser:", browser.version)
+              browser.close()
+          PY
+          else
+            python3 -m playwright install --with-deps chromium
+            ln -s "$(python3 -c 'from playwright.sync_api import sync_playwright; p = sync_playwright().start(); print(p.chromium.executable_path); p.stop()')" "$RUNNER_TEMP/ci-bin/chromium"
+          fi
           echo "$RUNNER_TEMP/ci-bin" >> "$GITHUB_PATH"
       - name: Mobile RU/EN, planner, persistence and export
         id: browser
@@ -95,12 +146,22 @@ jobs:
         run: |
           npx vite build --outDir dist-account
           python3 tests/account-switch.py
-      - name: Optional 3D and video
-        if: inputs.media
+      - name: Ensure ffprobe for media checks
+        if: inputs.media || steps.revision.outputs.media == 'true'
+        timeout-minutes: 8
+        run: |
+          if ! command -v ffprobe >/dev/null; then
+            # Only install required dependencies, with bounded network retries.
+            apt_options=(-o Acquire::Retries=2 -o Acquire::http::Timeout=30 -o Acquire::https::Timeout=30)
+            sudo apt-get "${apt_options[@]}" update
+            sudo apt-get "${apt_options[@]}" install -y --no-install-recommends ffmpeg
+          fi
+          command -v ffprobe
+          ffprobe -version
+      - name: 3D and video (required for 3D changes)
+        if: inputs.media || steps.revision.outputs.media == 'true'
         id: media
         run: |
-          sudo apt-get update
-          sudo apt-get install -y ffmpeg
           bash "$RUNNER_TEMP/ci-browser.sh" media
       - name: Results
         if: always()

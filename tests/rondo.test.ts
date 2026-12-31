@@ -71,3 +71,17 @@ test("athlete variants keep boots and joints aligned, with distinct hair and fin
   }
   assert.equal(heights.size,4);
 });
+
+import { surfaceMap } from "../src/surfaces.ts";
+test("material tiles are deterministic and filter detail at distance", () => {
+  const a = surfaceMap(), b = surfaceMap();
+  assert.deepEqual(a.image.data, b.image.data);
+  assert.equal(a.generateMipmaps, true);
+  for (let channel=0;channel<3;channel++){
+    const samples = new Set<number>();
+    for(let i=channel;i<a.image.data.length;i+=4) samples.add(a.image.data[i]);
+    assert.ok(samples.size > 8);
+  }
+  a.dispose();
+  b.dispose();
+});

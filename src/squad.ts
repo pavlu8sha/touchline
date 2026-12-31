@@ -101,7 +101,7 @@ export function squad(
     const g = keep(base.clone()),
       colors = g.getAttribute("color"),
       height = g.getAttribute("position"),
-      finish = new T.BufferAttribute(new Float32Array(colors.count * 2), 2),
+      finish = new T.BufferAttribute(new Float32Array(colors.count * 4), 4),
       own = [kit.shirt, kit.shorts, kit.skin, kit.hair].map(
         (c) => new T.Color(c),
       );
@@ -117,7 +117,7 @@ export function squad(
       /* Boots shine, cloth does not. */
       const rough =
         height.getY(i) < 0.112 ? 0.34 : k === 2 ? 0.61 : k ? 0.92 : 0.82;
-      finish.setXY(i, rough, k ? 0 : 1);
+      finish.setXYZW(i, k === 3 ? .69 : rough, k === 0 ? 1 : 0, k === 2 ? 1 : 0, k === 3 ? 1 : 0);
     }
     g.setAttribute("finish", finish);
     shapes.set(key, g);

@@ -9,6 +9,7 @@ kill -0 "$server"
 case "${1:-smoke}" in
   smoke) python3 tests/browser.py ;;
   media)
+    python3 tests/rondo.py
     python3 tests/spatial.py
     python3 tests/video.py ;;
   *) echo "Expected smoke or media" >&2; exit 2 ;;

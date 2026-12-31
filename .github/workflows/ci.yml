@@ -88,6 +88,13 @@ jobs:
       - name: Mobile RU/EN, planner, persistence and export
         id: browser
         run: bash "$RUNNER_TEMP/ci-browser.sh"
+      - name: Synthetic account switch and recovery
+        env:
+          VITE_SUPABASE_URL: https://synthetic.invalid
+          VITE_SUPABASE_PUBLISHABLE_KEY: synthetic
+        run: |
+          npx vite build --outDir dist-account
+          python3 tests/account-switch.py
       - name: Optional 3D and video
         if: inputs.media
         id: media

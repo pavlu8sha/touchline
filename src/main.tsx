@@ -174,9 +174,21 @@ function App() {
     [times, minutes] = useState<number[]>([]),
     [date, day] = useState(today),
     [toast, say] = useState(""),
-    [pending, offer] = useState<Data>(),
+    [pending, setPending] = useState<Data>(),
     [print, preview] = useState<Plan>(),
     [animate, play] = useState(false);
+  // Recovery points are account-bound until explicitly restored. A local JSON
+  // preview is not: switching accounts must not discard an independent file.
+  const pendingToken = useRef(0);
+  const pendingActor = useRef<(() => boolean) | undefined>(undefined);
+  function offer(value: Data | undefined) {
+    pendingToken.current++; pendingActor.current = undefined; setPending(value);
+  }
+  function offerCloud(value: Data, current: () => boolean) {
+    if (!current()) return;
+    pendingToken.current++; pendingActor.current = current; setPending(value);
+  }
+  function invalidateCloudOffer() { if (pendingActor.current) offer(undefined); }
   const popup = useRef<HTMLDialogElement>(null);
   const t = (s: string) => s.split("|")[+en] ?? s;
   const p = data.draft,
@@ -415,6 +427,9 @@ function App() {
   }
   async function restore() {
     if (!pending || fault) return;
+    const token = pendingToken.current, actor = pendingActor.current;
+    const current = () => token === pendingToken.current && (!actor || actor());
+    if (!current()) return;
     if (
       !(await ask(
         t,
@@ -423,6 +438,7 @@ function App() {
       ))
     )
       return;
+    if (!current()) return;
     download(data);
     if (commit(pending)) {
       offer(undefined);
@@ -1915,7 +1931,8 @@ function App() {
               reportCloud={reportCloud}
               data={data}
               t={t}
-              restore={offer}
+              restore={offerCloud}
+              invalidateRestore={invalidateCloudOffer}
               apply={commit}
               blocked={!!modal || !!pending || fault}
             />

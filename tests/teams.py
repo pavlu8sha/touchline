@@ -100,9 +100,10 @@ with sync_playwright() as pw:
     # Names never enter a shared link.
     p.locator(".planTab").click()
     p.locator("aside .shareButton").click()
-    p.wait_for_function("document.querySelector('.shareBox input').value")
+    p.get_by_label("Автор").fill("Тренер Тест")
+    p.wait_for_function("document.querySelector('.shareBox input[readonly]')?.value")
     text = p.evaluate("""async () => {
-        const code = document.querySelector('.shareBox input').value.split('#plan=')[1];
+        const code = document.querySelector('.shareBox input[readonly]').value.split('#plan=')[1];
         const raw = atob(code.replaceAll('-', '+').replaceAll('_', '/'));
         const s = new Blob([Uint8Array.from(raw, c => c.charCodeAt(0))]).stream();
         return new Response(s.pipeThrough(new DecompressionStream('deflate-raw'))).text();

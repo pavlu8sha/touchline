@@ -5,6 +5,7 @@ import {
   type Plan,
   type Team,
   issues,
+  drillEquipment,
   suits,
   today,
   uid,
@@ -78,8 +79,9 @@ export function renameTeam(data: Data, id: string, name: string) {
   const old = data.teams?.find((g) => g.id === id);
   if (!old) return {};
   const move = (q: Plan) =>
-    norm(q.team) === norm(old.name) ? { ...q, team: name } : q;
+    (q.teamId ? q.teamId === id : norm(q.team) === norm(old.name)) ? { ...q, teamId: id, team: name } : q;
   return {
+    retiredTeamNames: [...new Set([...(data.retiredTeamNames ?? []), norm(old.name)])],
     teams: data.teams!.map((g) => (g.id === id ? { ...g, name } : g)),
     plans: data.plans.map(move),
     draft: move(data.draft),
@@ -99,6 +101,7 @@ export function better(d: Drill, p: Plan, list: Drill[], limit = 2) {
         suits(a, p.age) &&
         a.size <= p.players &&
         p.players % a.size < now &&
+        !drillEquipment(a, p).lack.length &&
         !used.has(family(a)),
     )
     .sort(

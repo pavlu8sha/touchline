@@ -4,6 +4,8 @@ import {
   alternatives,
   issues,
   shortage,
+  drillEquipment,
+  equipmentStatus,
   stockItems,
   total,
   type Drill,
@@ -53,6 +55,7 @@ export function StockFields({
           />
         </label>
       ))}
+      <small style={{ gridColumn: "1 / -1" }}>{t("Пусто — запас неизвестен; 0 — предметов нет.|Blank = stock unknown; 0 = none on hand.")}</small>
     </div>
   );
 }
@@ -79,6 +82,20 @@ export function Shortage({ q, t }: { q: Plan; t: T }) {
   );
 }
 
+/** Reuse the same inventory math in catalogue, manual adaptation and Roll. */
+export function equipmentText(status: ReturnType<typeof equipmentStatus>, t: T) {
+  const lack = status.lack.map(({ item, need, have }) =>
+    t(itemNames[item]) + " " + need + "/" + have);
+  return [
+    lack.length ? t("Не хватает (нужно/есть)|Short (need/on hand)") + ": " + lack.join(", ") : "",
+    status.unknown.length ? t("Запас неизвестен|Stock unknown") + ": " +
+      status.unknown.map(item => t(itemNames[item])).join(", ") : "",
+  ].filter(Boolean).join(" · ");
+}
+export function DrillEquipment({ d, p, t }: { d: Drill; p: Pick<Plan, "players" | "stock">; t: T }) {
+  const status = drillEquipment(d, p), text = equipmentText(status, t);
+  return text ? <small className={status.lack.length ? "warn equipmentHint" : "equipmentHint"}>{text}</small> : null;
+}
 export function describe(d: Drill, q: Plan, t: T) {
   const x = issues(d, q);
   return [
@@ -189,7 +206,8 @@ export function Adapt({
                 </b>
               </div>
               {note && <small className="warn">{note}</small>}
-              {old && (note || swap[i]) && (
+              {d && <DrillEquipment d={d} p={result} t={t} />}
+              {old && (note || swap[i] || (d && drillEquipment(d, result).lack.length > 0)) && (
                 <select
                   aria-label={t("Замена|Replacement")}
                   value={swap[i] ?? ""}
@@ -204,7 +222,7 @@ export function Adapt({
                   </option>
                   {alts.map((a) => (
                     <option key={a.id} value={a.id}>
-                      {t(a.name)} · {a.size} · U{a.age}+
+                      {t(a.name)} · {a.size} · U{a.age}+{equipmentText(drillEquipment(a, result), t) && " · " + equipmentText(drillEquipment(a, result), t)}
                     </option>
                   ))}
                 </select>

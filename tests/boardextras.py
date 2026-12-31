@@ -60,6 +60,7 @@ with sync_playwright() as pw:
 
     # The link opens for a newcomer, who keeps a copy.
     click(p, "Отправить ссылкой")
+    p.get_by_label("Автор").fill("Тренер Тест")
     field = p.get_by_label("Ссылка на схему")
     expect(field).not_to_have_value("")
     link = field.input_value()

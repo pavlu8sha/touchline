@@ -1,3 +1,4 @@
+import { Microcycle } from "./Microcycle";
 import { RondoLab } from "./RondoLab";
 import { DuelLab } from "./DuelLab";
 import { kids } from "./kids";
@@ -53,6 +54,9 @@ import {
 import "@fontsource-variable/manrope/index.css";
 import "./style.css";
 import "./layout.css";
+import "@fontsource-variable/sofia-sans-extra-condensed/index.css";
+import "./look.css";
+import { scenes } from "./scenes";
 import { SessionSheet, SheetTools } from "./SessionSheet";
 import { topics, levels } from "../studio/catalog";
 import {
@@ -64,6 +68,7 @@ import {
   uid,
   completed,
   inventory,
+  drillEquipment,
   total,
   lastUsed,
   type Data,
@@ -77,7 +82,8 @@ import { Editor } from "./Editor";
 import { Compose } from "./Compose";
 import { Roll, RollCall, TeamPicker, Teams } from "./Teams";
 import { findTeam, present, rollFor } from "./teams.ts";
-import { Shared, SharedDrill, ShareDrill, ShareLink } from "./Share";
+import { Origin, Shared, SharedDrill, ShareDrill, ShareLink } from "./Share";
+import { derive, locked, taken } from "./credit.ts";
 import { decode, decodeDrill, drillMark, mark } from "./share.ts";
 import { FolderBar, FolderPicker } from "./Folders";
 import { Session, unlockSound } from "./Session";
@@ -90,7 +96,7 @@ import {
   stored,
 } from "./live.ts";
 import { Cloud } from "./Cloud";
-import { Adapt, StockFields, Shortage, describe } from "./Adapt";
+import { Adapt, StockFields, Shortage, DrillEquipment, describe } from "./Adapt";
 const key = "touchline.v2";
 let previous: string | null = null;
 function boot() {
@@ -131,7 +137,21 @@ const icons = [
 ];
 /** Everyday tabs first, then review and reference. */
 const order = [0, 1, 2, 3, 8, 7, 4, 6, 5];
-const catalogue = [...library, ...methods, ...academy, ...fieldwork];
+/** Live 3D scenes: the screen each one opens, its name and what it shows. */
+const labs: [number, string, string][] = [
+  [
+    8,
+    "Рондо 3×1|Rondo 3v1",
+    "3D: передачи и приём|3D: passing and first touch",
+  ],
+  [
+    7,
+    "Дуэль у ворот|Goal duel",
+    "3D: удар, вратарь, защита|3D: shot, keeper, defender",
+  ],
+];
+let pilot: Drill[] = [];
+let catalogue = [...library, ...methods, ...academy, ...fieldwork];
 const route = new URLSearchParams(location.search);
 function App() {
   const [data, set] = useState<Data>(initial ?? fresh()),
@@ -149,6 +169,7 @@ function App() {
     [mode, scope] = useState(0),
     [level, rank] = useState(0),
     [fits, match] = useState(false),
+    [equipmentFits, setEquipmentFits] = useState(false),
     [duration, limit] = useState(0);
   const [spatial, setSpatial] = useState(false),
     [frameIndex, framePick] = useState(0);
@@ -156,9 +177,21 @@ function App() {
     [times, minutes] = useState<number[]>([]),
     [date, day] = useState(today),
     [toast, say] = useState(""),
-    [pending, offer] = useState<Data>(),
+    [pending, setPending] = useState<Data>(),
     [print, preview] = useState<Plan>(),
     [animate, play] = useState(false);
+  // Recovery points are account-bound until explicitly restored. A local JSON
+  // preview is not: switching accounts must not discard an independent file.
+  const pendingToken = useRef(0);
+  const pendingActor = useRef<(() => boolean) | undefined>(undefined);
+  function offer(value: Data | undefined) {
+    pendingToken.current++; pendingActor.current = undefined; setPending(value);
+  }
+  function offerCloud(value: Data, current: () => boolean) {
+    if (!current()) return;
+    pendingToken.current++; pendingActor.current = current; setPending(value);
+  }
+  function invalidateCloudOffer() { if (pendingActor.current) offer(undefined); }
   const popup = useRef<HTMLDialogElement>(null);
   const t = (s: string) => s.split("|")[+en] ?? s;
   const p = data.draft,
@@ -357,6 +390,12 @@ function App() {
     );
   }
   function draw(d?: Drill, i = -1) {
+    if (d && locked(d))
+      return say(
+        t(
+          "Автор просит не менять эту схему|The author asks not to change this drawing",
+        ),
+      );
     pick(d);
     edit(i);
     show("edit");
@@ -391,6 +430,9 @@ function App() {
   }
   async function restore() {
     if (!pending || fault) return;
+    const token = pendingToken.current, actor = pendingActor.current;
+    const current = () => token === pendingToken.current && (!actor || actor());
+    if (!current()) return;
     if (
       !(await ask(
         t,
@@ -399,6 +441,7 @@ function App() {
       ))
     )
       return;
+    if (!current()) return;
     download(data);
     if (commit(pending)) {
       offer(undefined);
@@ -421,6 +464,7 @@ function App() {
             {d.field} {t("м|m")}
           </span>
         </div>
+        <Origin d={d} t={t} />
         <h3>{t(d.goal)}</h3>
         <p>{t(d.rules)}</p>
         <div className="gear">
@@ -441,6 +485,7 @@ function App() {
               ),
           )}
         </div>
+        <DrillEquipment d={d} p={p} t={t} />
         <dl className="points">
           {[d.cue, d.easy, d.hard].map(
             (v, i) =>
@@ -517,11 +562,12 @@ function App() {
     [variant, variantSet] = useState(-1),
     [visible, more] = useState(24),
     [compact, density] = useState(false),
+    [sifting, sift] = useState(false),
     [folder, openFolder] = useState("");
   const filed = data.folders?.find((f) => f.id === folder);
   useEffect(
     () => more(24),
-    [mode, path, variant, topic, level, duration, query, fits, folder],
+    [mode, path, variant, topic, level, duration, query, fits, equipmentFits, folder, p.stock, p.players],
   );
   const found = list.filter(
     (d) =>
@@ -534,14 +580,15 @@ function App() {
               ? methods.some((m) => m.id === d.id) &&
                 (path < 0 || pathways[path].keys.includes(d.id.slice(7)))
               : mode === 4
-                ? d.id.startsWith("academy-v1-") &&
+                ? (variant === -1 && pilot.some(x => x.id === d.id)) || d.id.startsWith("academy-v1-") &&
                   (variant === -1 || d.id.endsWith("-" + variant))
-                : mode === 6
+                : mode === 9 ? pilot.some(x => x.id === d.id) : mode === 6
                   ? fieldwork.some((x) => x.id === d.id)
                   : data.favorites.includes(d.id))) &&
       (!filed || filed.drills.includes(d.id)) &&
       (!topic || d.topic === topic) &&
       (!fits || !warning(d, p)) &&
+      (!equipmentFits || !drillEquipment(d, p).lack.length) &&
       (!level || d.level === level) &&
       (!duration || d.min <= duration) &&
       [d.name, d.goal, d.rules, d.cue, d.easy, d.hard, d.field, topics[d.topic]]
@@ -569,6 +616,7 @@ function App() {
     rank(0);
     limit(0);
     match(false);
+    setEquipmentFits(false);
     openFolder("");
   }
   function inspect(d: Drill) {
@@ -585,7 +633,7 @@ function App() {
     return (
       <article className="card" key={d.id}>
         <button className="view" onClick={() => inspect(d)}>
-          <Field d={d} />
+          <Field d={d} close />
           <div className="caption">
             <div className="eyebrow">
               {t(topics[d.topic])} · U{d.age}+ {d.frames.length > 1 && <Play />}
@@ -599,6 +647,7 @@ function App() {
               {d.size} <Clock3 />
               {d.min} {min}
             </span>
+            {(p.stock || equipmentFits) && <DrillEquipment d={d} p={p} t={t} />}
             {last.any && (
               <small>
                 {p.team.trim()
@@ -641,6 +690,10 @@ function App() {
     );
   }
   function catalog() {
+    const wanted = query.trim().toLowerCase();
+    const shown = labs.filter(([, ...words]) =>
+      words.join(" ").toLowerCase().includes(wanted),
+    );
     if (mode === 8) return <RondoLab t={t} back={reset} />;
     if (mode === 7)
       return (
@@ -659,18 +712,56 @@ function App() {
       );
     return (
       <>
-        {!p.blocks.length && !query && (
-          <button className="quick" onClick={() => show("compose")}>
-            <Sparkles />
-            <span>
-              <b>{t("План за минуту|Plan in a minute")}</b>
-              {t(
-                "Возраст, состав, время и тема. Остальное подберём.|Age, squad, time and theme. We pick the rest.",
-              )}
-            </span>
-            <ChevronRight />
-          </button>
-        )}
+        <div className="hero">
+          {searchbar}
+          <div className="themePick">
+            {topics.map((s, i) => (
+              <button
+                key={i}
+                className={topic === i ? "selected" : ""}
+                aria-pressed={topic === i}
+                onClick={() => filter(i)}
+              >
+                <span aria-hidden="true">
+                  <Field d={scenes[i]} close numbered={false} />
+                </span>
+                {t(s)}
+              </button>
+            ))}
+          </div>
+        </div>
+        <div className="starts">
+          {!p.blocks.length && !query && (
+            <button className="quick" onClick={() => show("compose")}>
+              <Sparkles />
+              <span>
+                <b>{t("План за минуту|Plan in a minute")}</b>
+                {t(
+                  "Возраст, состав, время и тема. Остальное подберём.|Age, squad, time and theme. We pick the rest.",
+                )}
+              </span>
+              <ChevronRight />
+            </button>
+          )}
+          {!mode && !folder && shown.length > 0 && (
+            <div className="labs">
+              {shown.map(([target, name, about]) => (
+                <button
+                  key={target}
+                  aria-label={t(name)}
+                  title={t(about)}
+                  onClick={() => scope(target)}
+                >
+                  <Play />
+                  <span>
+                    <b>{t(name)}</b>
+                    {t(about)}
+                  </span>
+                </button>
+              ))}
+            </div>
+          )}
+        </div>
         <div className="tools">
           <div className="switch">
             {[
@@ -681,8 +772,6 @@ function App() {
               "Академия|Academy",
               "Малыши U5–U7|U5–U7",
               "Из конспектов|From sessions",
-              "Дуэль у ворот|Goal duel",
-              "Рондо 3×1|Rondo 3v1",
             ].map((s, i) => (
               <button
                 key={i}
@@ -692,8 +781,12 @@ function App() {
                 {t(s)}
               </button>
             ))}
+            {pilot.length > 0 && (
+              <button className={mode === 9 ? "active" : ""} onClick={() => scope(9)}>
+                {t("На проверке U7–U13|Review U7–U13")}
+              </button>
+            )}
           </div>
-          {searchbar}
         </div>
         <FolderBar
           current={folder}
@@ -703,17 +796,6 @@ function App() {
           }}
           {...{ data, list, t, commit, undoable }}
         />
-        <div className="tools chips">
-          {topics.map((s, i) => (
-            <button
-              key={i}
-              className={topic === i ? "chip selected" : "chip"}
-              onClick={() => filter(i)}
-            >
-              {t(s)}
-            </button>
-          ))}
-        </div>
         {mode === 3 && (
           <article className="row">
             <div className="tools">
@@ -769,7 +851,15 @@ function App() {
             </label>
           </section>
         )}
-        <div className="tools filters">
+        <div className={sifting ? "tools filters open" : "tools filters"}>
+          <button
+            className={level || duration || fits || equipmentFits ? "sift on" : "sift"}
+            aria-expanded={sifting}
+            onClick={() => sift(!sifting)}
+          >
+            <SlidersHorizontal />
+            {t("Фильтры|Filters")}
+          </button>
           <select
             aria-label="Level"
             value={level}
@@ -802,6 +892,10 @@ function App() {
             />
             {t("Под мой состав|Fits squad")}
           </label>
+          <label className={equipmentFits ? "on" : ""}>
+            <input type="checkbox" checked={equipmentFits} onChange={e => setEquipmentFits(e.target.checked)} />
+            {t("По заданному запасу|Use entered equipment")}
+          </label>
           <small>
             {found.length} {t("упр.|drills")}
           </small>
@@ -809,6 +903,7 @@ function App() {
             {t(compact ? "Крупные карточки|Large cards" : "Компактно|Compact")}
           </button>
         </div>
+        {equipmentFits && <small>{t("Учитываем запас из плана. Пустые поля — запас неизвестен, не ноль.|Uses equipment from your plan. Blank fields mean unknown, not zero.")}</small>}
         <div className={compact ? "cards dense" : "cards"}>
           {found.slice(0, visible).map(card)}
         </div>
@@ -896,7 +991,7 @@ function App() {
               aria-label="Team"
               placeholder={t("Группа|Team")}
               value={p.team}
-              onChange={(e) => draft({ team: e.target.value })}
+              onChange={(e) => draft({ team: e.target.value, teamId: findTeam(teams, e.target.value)?.id, attendance: undefined })}
             />
             <input
               type="date"
@@ -944,6 +1039,7 @@ function App() {
           choose={(g) =>
             draft({
               team: g.name,
+              teamId: g.id,
               age: g.age,
               ...(g.players.length ? { players: g.players.length } : {}),
               attendance: undefined,
@@ -1015,7 +1111,7 @@ function App() {
             <div className="block" key={i}>
               <div className="blockHead">
                 {d ? (
-                  <Field d={d} frame={d.frames[d.cover ?? 0]} />
+                  <Field d={d} frame={d.frames[d.cover ?? 0]} close="tiny" />
                 ) : (
                   <span className="pause">
                     <Clock3 />
@@ -1279,6 +1375,7 @@ function App() {
                 );
               })}
             </div>
+            <Microcycle {...{ date, data, list, t, commit, open }} />
             <small className="dots legend">
               <i /> {t("план|planned")} <i className="done" />{" "}
               {t("проведено|completed")}
@@ -1851,7 +1948,8 @@ function App() {
               reportCloud={reportCloud}
               data={data}
               t={t}
-              restore={offer}
+              restore={offerCloud}
+              invalidateRestore={invalidateCloudOffer}
               apply={commit}
               blocked={!!modal || !!pending || fault}
             />
@@ -1939,7 +2037,15 @@ function App() {
           <Editor
             source={selected}
             t={t}
-            save={(d, use) => {
+            save={(drawn, use) => {
+              const d = {
+                ...drawn,
+                credit: derive(
+                  selected && { ...selected, name: t(selected.name) },
+                  drawn.name,
+                  catalogue.some((c) => c.id === selected?.id),
+                ),
+              };
               const own = [d, ...data.own];
               if (use) add(d, { own }, slot);
               else commit({ own });
@@ -2008,10 +2114,12 @@ function App() {
               drill={selected.id}
               {...{ data, t, commit }}
             />
-            <button onClick={() => show("shareDrill")}>
-              <Share2 />
-              {t("Отправить ссылкой|Send as a link")}
-            </button>
+            {!locked(selected) && (
+              <button onClick={() => show("shareDrill")}>
+                <Share2 />
+                {t("Отправить ссылкой|Send as a link")}
+              </button>
+            )}
             <Voice d={selected} t={t} en={en} />
             {!spatial && <Video d={selected} t={t} />}
             {selected.id.startsWith("academy-v1-") && (
@@ -2048,18 +2156,14 @@ function App() {
               </small>
             )}
             <div className="pair actions">
-              <button
-                onClick={() => {
-                  pick(selected);
-                  edit(-1);
-                  show("edit");
-                }}
-              >
-                <Pencil />
-                {selected.duel
-                  ? t("Копия для доски|Board copy")
-                  : t("Мой вариант|Adapt")}
-              </button>
+              {!locked(selected) && (
+                <button onClick={() => draw(selected)}>
+                  <Pencil />
+                  {selected.duel
+                    ? t("Копия для доски|Board copy")
+                    : t("Мой вариант|Adapt")}
+                </button>
+              )}
               <button
                 className="lime"
                 onClick={() => {
@@ -2103,7 +2207,7 @@ function App() {
         {modal === "compose" && (
           <Compose
             from={p}
-            list={[...data.own, ...library, ...academy, ...fieldwork]}
+            list={[...data.own, ...library, ...academy, ...fieldwork, ...pilot]}
             log={data.log}
             t={t}
             apply={async (q) => {
@@ -2115,7 +2219,7 @@ function App() {
           <Roll
             team={squadOf(p)!}
             p={p}
-            list={[...data.own, ...library, ...academy, ...fieldwork]}
+            list={[...data.own, ...library, ...academy, ...fieldwork, ...pilot]}
             t={t}
             apply={(q) => {
               close();
@@ -2129,10 +2233,35 @@ function App() {
           />
         )}
         {modal === "share" && sending && (
-          <ShareLink p={sending} catalogue={catalogue} en={en} t={t} />
+          <ShareLink
+            p={sending}
+            author={data.author ?? ""}
+            publish={(author, credit) => {
+              const put = (q: Plan) =>
+                q.id === sending.id ? { ...q, credit } : q;
+              commit({
+                author,
+                draft: put(p),
+                plans: data.plans.map(put),
+              });
+            }}
+            {...{ catalogue, en, t }}
+          />
         )}
         {modal === "shareDrill" && selected && (
-          <ShareDrill d={selected} catalogue={catalogue} en={en} t={t} />
+          <ShareDrill
+            d={selected}
+            author={data.author ?? ""}
+            publish={(d) =>
+              commit({
+                author: d.credit!.author,
+                own: data.own.map((o) =>
+                  o.id === d.id ? { ...o, credit: d.credit } : o,
+                ),
+              })
+            }
+            {...{ catalogue, en, t }}
+          />
         )}
         {modal === "scheme" && scheme && (
           <SharedDrill
@@ -2155,7 +2284,14 @@ function App() {
             p={shared}
             t={t}
             take={() => {
-              if (!commit({ plans: [{ ...shared, id: uid() }, ...data.plans] }))
+              if (
+                !commit({
+                  plans: [
+                    { ...shared, id: uid(), credit: taken(shared.credit) },
+                    ...data.plans,
+                  ],
+                })
+              )
                 return;
               close();
               navigate(1);
@@ -2193,6 +2329,7 @@ function App() {
               const entry = {
                 ...record,
                 attendance: marks,
+                teamId: logged?.id,
                 players: marks
                   ? Math.min(100, Math.max(1, present(marks)))
                   : record.players,
@@ -2210,7 +2347,7 @@ function App() {
               <input
                 required
                 value={record.team}
-                onChange={(e) => log({ ...record, team: e.target.value })}
+                onChange={(e) => log({ ...record, team: e.target.value, teamId: undefined, attendance: undefined })}
               />
             </label>
             <input
@@ -2366,14 +2503,25 @@ function Numeric({
 }
 /* Closing a dialog goes back in history; the browser must not undo our scroll. */
 history.scrollRestoration = "manual";
-createRoot(document.getElementById("root")!).render(
-  route.has("welcome") ||
-    (!route.has("studio") && import.meta.env.VITE_PUBLIC_HOME === "true") ? (
-    <Welcome />
-  ) : (
-    <App />
-  ),
-);
+function mount() {
+  createRoot(document.getElementById("root")!).render(
+    route.has("welcome") ||
+      (!route.has("studio") && import.meta.env.VITE_PUBLIC_HOME === "true") ? (
+      <Welcome />
+    ) : (
+      <App />
+    ),
+  );
+}
+// The review batch is absent from the public bundle, not simply hidden in UI.
+// Vite statically removes this import unless the private build opts in.
+if (import.meta.env.VITE_COACH_REVIEW === "66") {
+  void import("./review66").then(({ review66 }) => {
+    pilot = review66;
+    catalogue = [...catalogue, ...pilot];
+    mount();
+  }, () => mount()); // offline review chunk failure leaves the original catalogue
+} else mount();
 if (
   import.meta.env.PROD &&
   location.protocol !== "file:" &&

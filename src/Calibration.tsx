@@ -93,7 +93,7 @@ export function useMatching({
               : t(
                   send
                     ? "Поле найдено. Проверьте игроков на схеме.|Pitch found. Check the players on the diagram."
-                    : "Поле найдено. Жёлтые линии должны лечь на разметку.|Pitch found. The yellow lines should lie on the pitch lines.",
+                    : "Поле найдено. Голубые линии должны лечь на разметку.|Pitch found. The blue lines should lie on the pitch lines.",
                 );
   const bad =
     spot < 0 && (f === "line" || f === "mixed" || (ready(f) && f.error > 3));
@@ -137,7 +137,7 @@ export function useMatching({
           if (near.d < 8) pick(near.i === spot ? -1 : near.i);
         }}
       >
-        <rect x="-6" y="-6" width={L + 12} height={W + 12} fill="#258060" />
+        <rect x="-6" y="-6" width={L + 12} height={W + 12} fill="#2b8747" />
         <g fill="none" stroke="#ffffffb0" strokeWidth=".5">
           <rect width={L} height={W} />
           <path
@@ -158,7 +158,7 @@ export function useMatching({
                 cx={x}
                 cy={y}
                 r="2.6"
-                fill={side(s) === "red" ? "#f46441" : "#143457"}
+                fill={side(s) === "red" ? "#e5383b" : "#1d4ed8"}
                 stroke="white"
                 strokeWidth=".6"
               />

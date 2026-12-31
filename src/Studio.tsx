@@ -106,7 +106,7 @@ export function Studio({
                       return v.x + "," + v.y;
                     }).join(" ")}
                     fill="none"
-                    stroke="#ffed65"
+                    stroke="#4cc3ff"
                     strokeWidth="1.5"
                     strokeDasharray="4 2"
                   />
@@ -115,7 +115,7 @@ export function Studio({
                     cy={p.y}
                     r="7"
                     fill="none"
-                    stroke="#ffed65"
+                    stroke="#4cc3ff"
                   />
                 </svg>
               </div>
@@ -151,7 +151,7 @@ export function Studio({
                               ? "#629bff"
                               : q.type === "red"
                                 ? "#f57763"
-                                : "#eac443",
+                                : "#ffffff",
                         }}
                       />
                       <em style={{ left: time + "%" }} />

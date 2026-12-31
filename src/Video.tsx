@@ -1,17 +1,10 @@
 import { useEffect, useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
 import { flushSync } from "react-dom";
-import {
-  Output,
-  BufferTarget,
-  Mp4OutputFormat,
-  CanvasSource,
-  canEncodeVideo,
-} from "mediabunny";
+import type { Output } from "mediabunny";
 import { Field } from "./Field";
 import { Gif } from "./Gif";
-import { loadAthlete } from "./athlete";
-import { type Look, scene } from "./scene";
+import type { Look, scene } from "./scene";
 import { playback } from "./spatial";
 import type { Drill } from "./data";
 import type { T } from "./Editor";
@@ -55,6 +48,13 @@ export function Video({
       const ctx = canvas.getContext("2d")!;
       if (seconds > 180) throw new RangeError();
       const bitrate = 4500000;
+      const {
+        Output,
+        BufferTarget,
+        Mp4OutputFormat,
+        CanvasSource,
+        canEncodeVideo,
+      } = await import("mediabunny");
       if (
         !window.VideoEncoder ||
         !(await canEncodeVideo("avc", { width: w, height: h, bitrate }))
@@ -68,15 +68,16 @@ export function Video({
       const source = new CanvasSource(canvas, { codec: "avc", bitrate });
       output.addVideoTrack(source, { frameRate: fps });
       if (camera) {
-        await loadAthlete().catch(() => {});
-        engine = scene(layer, d, true);
+        const stage = await import("./stage");
+        await stage.loadAthlete().catch(() => {});
+        engine = stage.scene(layer, d, true);
       }
       await output.start();
       const count = Math.ceil((seconds + 1) * fps);
       for (let i = 0; i < count; i++) {
         job.signal.throwIfAborted();
         const u = Math.min(1, Math.max(0, (i / fps - 0.4) / seconds));
-        ctx.fillStyle = "#102d34";
+        ctx.fillStyle = "#0b1d14";
         ctx.fillRect(0, 0, w, h);
         if (camera && engine) {
           engine.draw(u, camera);
@@ -91,12 +92,12 @@ export function Video({
             "data:image/svg+xml;charset=utf-8," +
             encodeURIComponent(new XMLSerializer().serializeToString(svg));
           await image.decode();
-          ctx.fillStyle = "#258060";
+          ctx.fillStyle = "#2b8747";
           ctx.fillRect(0, (h - w / 2) / 2, w, w / 2);
           ctx.drawImage(image, 0, (h - w / 2) / 2, w, w / 2);
         }
         ctx.textAlign = "center";
-        ctx.fillStyle = "#c2f857";
+        ctx.fillStyle = "#ffffff";
         ctx.font = "bold 24px sans-serif";
         ctx.fillText(
           "TOUCHLINE   /   " + (camera ? "3D" : "2D"),
@@ -110,7 +111,7 @@ export function Video({
           ctx.font = "28px sans-serif";
           ctx.fillText(t(d.cue || d.goal), w / 2, 1045, w - 84);
         }
-        ctx.fillStyle = "#c2f857";
+        ctx.fillStyle = "#ffffff";
         ctx.fillRect(0, h - 5, w * u, 5);
         await source.add(i / fps, 1 / fps);
         if (i % 5 === 0) {

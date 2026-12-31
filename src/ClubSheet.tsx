@@ -1,8 +1,8 @@
+import { signed, theirs } from "./credit.ts";
 import { useState } from "react";
 import { Field } from "./Field";
 import { total, type Plan } from "./data";
 import type { T } from "./Editor";
-import { writeDeck } from "./deck";
 import "./club.css";
 
 export function ExportDeck({ q, t, done }: { q: Plan; t: T; done: boolean }) {
@@ -16,6 +16,7 @@ export function ExportDeck({ q, t, done }: { q: Plan; t: T; done: boolean }) {
           set(true);
           warn(false);
           try {
+            const { writeDeck } = await import("./deck");
             await writeDeck(q, t, done);
           } catch {
             warn(true);
@@ -162,6 +163,11 @@ export function ClubSheet({
                 {d && (
                   <>
                     <p>{t(d.rules)}</p>
+                    {theirs(d) && signed(d.credit) && (
+                      <small>
+                        {t("Автор|Author")}: {signed(d.credit)}
+                      </small>
+                    )}
                     {slides && (
                       <>
                         <p>

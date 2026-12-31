@@ -1,0 +1,133 @@
+name: Touchline CI
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      pr:
+        description: "Optional PR number to check its current head"
+        type: string
+      integrate:
+        description: "Test the current heads of #68 and #69 together on main"
+        type: boolean
+        default: false
+      media:
+        description: "Also test 3D and video export"
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: touchline-ci-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: true
+
+jobs:
+  verify:
+    name: Verify Touchline
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          persist-credentials: false
+          fetch-depth: ${{ (inputs.integrate || (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository)) && '0' || '1' }}
+
+      - name: Identify revision
+        id: revision
+        env:
+          EXPECTED: ${{ github.event.pull_request.head.sha || github.sha }}
+          PR: ${{ inputs.pr }}
+          INTEGRATE: ${{ inputs.integrate }}
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          SAME_REPO_PR: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository }}
+        run: |
+          test "$(git rev-parse HEAD)" = "$EXPECTED"
+          # A manually selected PR may predate the CI helper. Keep the runner
+          # from the workflow revision and run it against the selected tree.
+          git show "$EXPECTED:scripts/ci-browser.sh" > "$RUNNER_TEMP/ci-browser.sh"
+          echo "Event $GITHUB_EVENT_NAME · checkout $EXPECTED" | tee -a "$GITHUB_STEP_SUMMARY"
+          if [[ "$INTEGRATE" == true ]]; then
+            test -z "$PR" && test "$GITHUB_REF" = refs/heads/main || exit 1
+            git config user.name 'Touchline CI'
+            git config user.email 'ci@example.invalid'
+            for number in 68 69; do
+              git fetch --no-tags origin "refs/pull/$number/head"
+              echo "PR #$number · $(git rev-parse FETCH_HEAD)" | tee -a "$GITHUB_STEP_SUMMARY"
+              git merge --no-edit --no-ff FETCH_HEAD
+            done
+          elif [[ -n "$PR" ]]; then
+            [[ "$PR" =~ ^[1-9][0-9]*$ ]] || exit 1
+            git fetch --depth=1 --no-tags origin "refs/pull/$PR/head"
+            git checkout --detach FETCH_HEAD
+          fi
+          echo "Testing $(git rev-parse HEAD) · tree $(git rev-parse HEAD^{tree})" | tee -a "$GITHUB_STEP_SUMMARY"
+          # Require actual 3D tests on our own PRs that change the 3D pipeline.
+          # Compare from the exact PR merge base, not a stale branch name.
+          media=false
+          if [[ "$SAME_REPO_PR" == true ]]; then
+            [[ "$BASE_SHA" =~ ^[0-9a-f]{40}$ && "$EXPECTED" =~ ^[0-9a-f]{40}$ ]]
+            if ! git cat-file -e "$BASE_SHA^{commit}"; then
+              git fetch --no-tags origin "$BASE_SHA"
+            fi
+            base=$(git merge-base "$BASE_SHA" "$EXPECTED")
+            changed=$(git diff --name-only "$base" "$EXPECTED" -- \
+              src/scene.ts src/scenes.ts src/stage.ts src/athlete.ts src/athlete.glb \
+              src/sportswear.ts src/squad.ts src/surfaces.ts src/trainingBase.ts \
+              src/daylight.ts src/probe.ts src/terrain/ src/camera.ts src/motion.ts \
+              src/spatial.ts src/rondo.ts src/duel.ts src/stride.ts src/gaits.ts \
+              src/kicks.ts src/footwork.ts src/Replay.tsx src/RondoLab.tsx src/Video.tsx \
+              tests/rondo.py tests/spatial.py tests/video.py scripts/ci-browser.sh)
+            if [[ -n "$changed" ]]; then
+              media=true
+              printf '3D paths changed:\n%s\n' "$changed"
+            fi
+          fi
+          echo "media=$media" >> "$GITHUB_OUTPUT"
+
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24
+      - run: npm ci
+      - name: Node and PGlite tests
+        id: tests
+        run: npm test
+      - name: TypeScript and production build
+        id: build
+        run: npm run build
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.12'
+      - name: Install Playwright and bundled Chromium
+        run: |
+          python3 -m pip install playwright==1.55.0
+          python3 -m playwright install --with-deps chromium
+          mkdir -p "$RUNNER_TEMP/ci-bin"
+          ln -s "$(python3 -c 'from playwright.sync_api import sync_playwright; p = sync_playwright().start(); print(p.chromium.executable_path); p.stop()')" "$RUNNER_TEMP/ci-bin/chromium"
+          echo "$RUNNER_TEMP/ci-bin" >> "$GITHUB_PATH"
+      - name: Mobile RU/EN, planner, persistence and export
+        id: browser
+        run: bash "$RUNNER_TEMP/ci-browser.sh"
+      - name: Synthetic account switch and recovery
+        env:
+          VITE_SUPABASE_URL: https://synthetic.invalid
+          VITE_SUPABASE_PUBLISHABLE_KEY: synthetic
+        run: |
+          npx vite build --outDir dist-account
+          python3 tests/account-switch.py
+      - name: 3D and video (required for 3D changes)
+        if: inputs.media || steps.revision.outputs.media == 'true'
+        id: media
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y ffmpeg
+          bash "$RUNNER_TEMP/ci-browser.sh" media
+      - name: Results
+        if: always()
+        run: |
+          echo "Tests ${{ steps.tests.outcome }} · build ${{ steps.build.outcome }} · browser ${{ steps.browser.outcome }} · media ${{ steps.media.outcome }}" >> "$GITHUB_STEP_SUMMARY"

@@ -68,6 +68,7 @@ import {
   uid,
   completed,
   inventory,
+  drillEquipment,
   total,
   lastUsed,
   type Data,
@@ -95,7 +96,7 @@ import {
   stored,
 } from "./live.ts";
 import { Cloud } from "./Cloud";
-import { Adapt, StockFields, Shortage, describe } from "./Adapt";
+import { Adapt, StockFields, Shortage, DrillEquipment, describe } from "./Adapt";
 const key = "touchline.v2";
 let previous: string | null = null;
 function boot() {
@@ -149,7 +150,8 @@ const labs: [number, string, string][] = [
     "3D: удар, вратарь, защита|3D: shot, keeper, defender",
   ],
 ];
-const catalogue = [...library, ...methods, ...academy, ...fieldwork];
+let pilot: Drill[] = [];
+let catalogue = [...library, ...methods, ...academy, ...fieldwork];
 const route = new URLSearchParams(location.search);
 function App() {
   const [data, set] = useState<Data>(initial ?? fresh()),
@@ -167,6 +169,7 @@ function App() {
     [mode, scope] = useState(0),
     [level, rank] = useState(0),
     [fits, match] = useState(false),
+    [equipmentFits, setEquipmentFits] = useState(false),
     [duration, limit] = useState(0);
   const [spatial, setSpatial] = useState(false),
     [frameIndex, framePick] = useState(0);
@@ -482,6 +485,7 @@ function App() {
               ),
           )}
         </div>
+        <DrillEquipment d={d} p={p} t={t} />
         <dl className="points">
           {[d.cue, d.easy, d.hard].map(
             (v, i) =>
@@ -563,7 +567,7 @@ function App() {
   const filed = data.folders?.find((f) => f.id === folder);
   useEffect(
     () => more(24),
-    [mode, path, variant, topic, level, duration, query, fits, folder],
+    [mode, path, variant, topic, level, duration, query, fits, equipmentFits, folder, p.stock, p.players],
   );
   const found = list.filter(
     (d) =>
@@ -576,14 +580,15 @@ function App() {
               ? methods.some((m) => m.id === d.id) &&
                 (path < 0 || pathways[path].keys.includes(d.id.slice(7)))
               : mode === 4
-                ? d.id.startsWith("academy-v1-") &&
+                ? (variant === -1 && pilot.some(x => x.id === d.id)) || d.id.startsWith("academy-v1-") &&
                   (variant === -1 || d.id.endsWith("-" + variant))
-                : mode === 6
+                : mode === 9 ? pilot.some(x => x.id === d.id) : mode === 6
                   ? fieldwork.some((x) => x.id === d.id)
                   : data.favorites.includes(d.id))) &&
       (!filed || filed.drills.includes(d.id)) &&
       (!topic || d.topic === topic) &&
       (!fits || !warning(d, p)) &&
+      (!equipmentFits || !drillEquipment(d, p).lack.length) &&
       (!level || d.level === level) &&
       (!duration || d.min <= duration) &&
       [d.name, d.goal, d.rules, d.cue, d.easy, d.hard, d.field, topics[d.topic]]
@@ -611,6 +616,7 @@ function App() {
     rank(0);
     limit(0);
     match(false);
+    setEquipmentFits(false);
     openFolder("");
   }
   function inspect(d: Drill) {
@@ -641,6 +647,7 @@ function App() {
               {d.size} <Clock3 />
               {d.min} {min}
             </span>
+            {(p.stock || equipmentFits) && <DrillEquipment d={d} p={p} t={t} />}
             {last.any && (
               <small>
                 {p.team.trim()
@@ -774,6 +781,11 @@ function App() {
                 {t(s)}
               </button>
             ))}
+            {pilot.length > 0 && (
+              <button className={mode === 9 ? "active" : ""} onClick={() => scope(9)}>
+                {t("На проверке U7–U13|Review U7–U13")}
+              </button>
+            )}
           </div>
         </div>
         <FolderBar
@@ -841,7 +853,7 @@ function App() {
         )}
         <div className={sifting ? "tools filters open" : "tools filters"}>
           <button
-            className={level || duration || fits ? "sift on" : "sift"}
+            className={level || duration || fits || equipmentFits ? "sift on" : "sift"}
             aria-expanded={sifting}
             onClick={() => sift(!sifting)}
           >
@@ -880,6 +892,10 @@ function App() {
             />
             {t("Под мой состав|Fits squad")}
           </label>
+          <label className={equipmentFits ? "on" : ""}>
+            <input type="checkbox" checked={equipmentFits} onChange={e => setEquipmentFits(e.target.checked)} />
+            {t("По заданному запасу|Use entered equipment")}
+          </label>
           <small>
             {found.length} {t("упр.|drills")}
           </small>
@@ -887,6 +903,7 @@ function App() {
             {t(compact ? "Крупные карточки|Large cards" : "Компактно|Compact")}
           </button>
         </div>
+        {equipmentFits && <small>{t("Учитываем запас из плана. Пустые поля — запас неизвестен, не ноль.|Uses equipment from your plan. Blank fields mean unknown, not zero.")}</small>}
         <div className={compact ? "cards dense" : "cards"}>
           {found.slice(0, visible).map(card)}
         </div>
@@ -2190,7 +2207,7 @@ function App() {
         {modal === "compose" && (
           <Compose
             from={p}
-            list={[...data.own, ...library, ...academy, ...fieldwork]}
+            list={[...data.own, ...library, ...academy, ...fieldwork, ...pilot]}
             log={data.log}
             t={t}
             apply={async (q) => {
@@ -2202,7 +2219,7 @@ function App() {
           <Roll
             team={squadOf(p)!}
             p={p}
-            list={[...data.own, ...library, ...academy, ...fieldwork]}
+            list={[...data.own, ...library, ...academy, ...fieldwork, ...pilot]}
             t={t}
             apply={(q) => {
               close();
@@ -2486,14 +2503,25 @@ function Numeric({
 }
 /* Closing a dialog goes back in history; the browser must not undo our scroll. */
 history.scrollRestoration = "manual";
-createRoot(document.getElementById("root")!).render(
-  route.has("welcome") ||
-    (!route.has("studio") && import.meta.env.VITE_PUBLIC_HOME === "true") ? (
-    <Welcome />
-  ) : (
-    <App />
-  ),
-);
+function mount() {
+  createRoot(document.getElementById("root")!).render(
+    route.has("welcome") ||
+      (!route.has("studio") && import.meta.env.VITE_PUBLIC_HOME === "true") ? (
+      <Welcome />
+    ) : (
+      <App />
+    ),
+  );
+}
+// The review batch is absent from the public bundle, not simply hidden in UI.
+// Vite statically removes this import unless the private build opts in.
+if (import.meta.env.VITE_COACH_REVIEW === "66") {
+  void import("./review66").then(({ review66 }) => {
+    pilot = review66;
+    catalogue = [...catalogue, ...pilot];
+    mount();
+  }, () => mount()); // offline review chunk failure leaves the original catalogue
+} else mount();
 if (
   import.meta.env.PROD &&
   location.protocol !== "file:" &&

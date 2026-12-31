@@ -5,6 +5,7 @@ import {
   type Plan,
   type Team,
   issues,
+  drillEquipment,
   suits,
   today,
   uid,
@@ -100,6 +101,7 @@ export function better(d: Drill, p: Plan, list: Drill[], limit = 2) {
         suits(a, p.age) &&
         a.size <= p.players &&
         p.players % a.size < now &&
+        !drillEquipment(a, p).lack.length &&
         !used.has(family(a)),
     )
     .sort(

@@ -371,7 +371,7 @@ export function completed(p: Plan, mins: number[]) {
       .filter((b) => b.min),
   });
 }
-export function inventory(p: Plan) {
+export function inventory(p: Pick<Plan, 'players' | 'blocks'>) {
   const counts = { balls: 0, bibs: 0, cones: 0, goals: 0, dummy: 0, ladder: 0 };
   for (const { exercise: d } of p.blocks) {
     if (!d) continue;
@@ -446,14 +446,29 @@ export function alternatives(d: Drill, p: Plan, list: Drill[], limit = 3) {
     )
     .slice(0, limit);
 }
-export function shortage(p: Plan) {
+/** Only quantities the coach supplied are hard constraints. Omitted is unknown, never zero. */
+export function equipmentStatus(p: Pick<Plan, "players" | "blocks" | "stock">) {
   const need = inventory(p);
-  return stockItems.flatMap((item) => {
+  const lack = stockItems.flatMap((item) => {
     const have = p.stock?.[item];
     return have !== undefined && need[item] > have
       ? [{ item, need: need[item], have }]
       : [];
   });
+  const unknown = stockItems.filter(item => need[item] > 0 && p.stock?.[item] === undefined);
+  return { lack, unknown, need };
+}
+/** One drill on all complete grids. In manual browsing show at least one grid
+ * even if the squad is too small; squad validation remains independent. */
+export function drillEquipment(d: Drill, p: Pick<Plan, "players" | "stock">) {
+  return equipmentStatus({
+    players: Math.max(p.players, d.size),
+    stock: p.stock,
+    blocks: [{ exercise: d, min: d.min, note: "" }],
+  });
+}
+export function shortage(p: Pick<Plan, "players" | "blocks" | "stock">) {
+  return equipmentStatus(p).lack;
 }
 const norm = (s: string) => s.trim().toLowerCase();
 export function lastUsed(log: Plan[], id: string, team: string) {

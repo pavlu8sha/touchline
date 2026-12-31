@@ -1,3 +1,4 @@
+import { Microcycle } from "./Microcycle";
 import { RondoLab } from "./RondoLab";
 import { DuelLab } from "./DuelLab";
 import { kids } from "./kids";
@@ -957,7 +958,7 @@ function App() {
               aria-label="Team"
               placeholder={t("Группа|Team")}
               value={p.team}
-              onChange={(e) => draft({ team: e.target.value })}
+              onChange={(e) => draft({ team: e.target.value, teamId: findTeam(teams, e.target.value)?.id, attendance: undefined })}
             />
             <input
               type="date"
@@ -1005,6 +1006,7 @@ function App() {
           choose={(g) =>
             draft({
               team: g.name,
+              teamId: g.id,
               age: g.age,
               ...(g.players.length ? { players: g.players.length } : {}),
               attendance: undefined,
@@ -1340,6 +1342,7 @@ function App() {
                 );
               })}
             </div>
+            <Microcycle {...{ date, data, list, t, commit, open }} />
             <small className="dots legend">
               <i /> {t("план|planned")} <i className="done" />{" "}
               {t("проведено|completed")}
@@ -2292,6 +2295,7 @@ function App() {
               const entry = {
                 ...record,
                 attendance: marks,
+                teamId: logged?.id,
                 players: marks
                   ? Math.min(100, Math.max(1, present(marks)))
                   : record.players,
@@ -2309,7 +2313,7 @@ function App() {
               <input
                 required
                 value={record.team}
-                onChange={(e) => log({ ...record, team: e.target.value })}
+                onChange={(e) => log({ ...record, team: e.target.value, teamId: undefined, attendance: undefined })}
               />
             </label>
             <input

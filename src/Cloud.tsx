@@ -1,3 +1,4 @@
+import { backupBytes, backupLimit } from "./backup";
 import { ask } from "./ask";
 import { Profile } from "./Profile";
 import { Sync } from "./Sync";
@@ -30,6 +31,27 @@ export function Cloud({
   restore: (value: Data) => void;
 }) {
   const [sync, toggle] = useState(false);
+  const [stamp, timestamp] = useState<string>();
+  const [snapshot, remember] = useState<Data>();
+  const [preview, show] = useState(false);
+  const [online, connected] = useState(navigator.onLine);
+  const latest = useRef({ data, blocked });
+  latest.current = { data, blocked };
+  function clear() {
+    version(null);
+    timestamp(undefined);
+    remember(undefined);
+    show(false);
+  }
+  useEffect(() => {
+    const update = () => connected(navigator.onLine);
+    window.addEventListener("online", update);
+    window.addEventListener("offline", update);
+    return () => {
+      window.removeEventListener("online", update);
+      window.removeEventListener("offline", update);
+    };
+  }, []);
   const owner = useRef("");
   const [identity, account] = useState("");
   const [message, msg] = useState(""),
@@ -47,7 +69,7 @@ export function Cloud({
       msg("");
       id(owner.current);
       account(s?.user.email ?? "");
-      version(null);
+      clear();
     });
     return () => data.subscription.unsubscribe();
   }, []);
@@ -61,12 +83,13 @@ export function Cloud({
     );
   const db = client;
   async function run(action: string) {
+    if (busy) return;
     wait(true);
     msg("");
     try {
       if (action === "login" || action === "signup") {
         const { error } = await db.auth.signInWithOtp({
-          email,
+          email: email.trim(),
           options: {
             shouldCreateUser: action === "signup",
             emailRedirectTo:
@@ -78,14 +101,47 @@ export function Cloud({
         return;
       }
       if (action === "logout") {
-        const { error } = await db.auth.signOut();
+        const { error } = await db.auth.signOut({ scope: "local" });
         if (error) throw error;
         return;
       }
       const { data: session, error: err } = await db.auth.getUser();
       if (owner.current !== user || err || session.user?.id !== user)
-        throw Error();
+        throw err ?? Error();
+      if (action === "delete") {
+        if (
+          !(await ask(
+            t,
+            "Удалить аккаунт, профиль и все облачные копии навсегда? Локальная библиотека останется.|Permanently delete your account, profile and all cloud copies? The local library will remain.",
+            "Удалить навсегда|Delete permanently",
+            true,
+          )) ||
+          owner.current !== user
+        )
+          return;
+        const { error } = await db.rpc("touchline_delete_self", {
+          expected_owner: user,
+        });
+        if (error) throw error;
+        if (owner.current !== user) return;
+        clear();
+        await db.auth.signOut({ scope: "local" });
+        msg(
+          t(
+            "Аккаунт удалён. Локальные данные сохранены.|Account deleted. Local data retained.",
+          ),
+        );
+        return;
+      }
       if (action === "backup") {
+        if (backupBytes(data) > backupLimit) {
+          msg(
+            t(
+              "Копия больше 5 МБ. Скачайте локальную копию и уменьшите библиотеку.|Backup exceeds 5 MB. Download a local copy and reduce the library size.",
+            ),
+          );
+          return;
+        }
         if (rev === null) throw Error();
         if (
           rev > 0 &&
@@ -96,9 +152,14 @@ export function Cloud({
           ))
         )
           return;
-        if (owner.current !== user) throw Error();
+        if (
+          owner.current !== user ||
+          latest.current.data !== data ||
+          latest.current.blocked
+        )
+          throw Error();
         const table = db.from("touchline_backups");
-        const { error } = await (
+        const { error, data: saved } = await (
           rev
             ? table
                 .update({ payload: data, revision: rev + 1 })
@@ -106,30 +167,97 @@ export function Cloud({
                 .eq("revision", rev)
             : table.insert({ owner: user, payload: data, revision: 1 })
         )
-          .select("revision")
+          .select("revision,saved_at")
           .single();
         if (error) throw error;
         if (owner.current !== user) return;
-        version(rev + 1);
+        version(saved.revision);
+        timestamp(saved.saved_at);
+        remember(data);
+        show(false);
         msg(t("Копия сохранена|Backup saved"));
         return;
       }
       const { data: row, error } = await db
         .from("touchline_backups")
-        .select("revision,payload")
+        .select("revision,payload,saved_at")
         .eq("owner", user)
         .maybeSingle();
       if (error) throw error;
       if (owner.current !== user) return;
       version(row?.revision ?? 0);
-      if (row && action === "restore") restore(validate(row.payload));
+      timestamp(row?.saved_at);
+      const remote = row ? validate(row.payload) : undefined;
+      remember(remote);
+      show(!!remote && action === "restore");
+      if (action === "replace") {
+        if (
+          !remote ||
+          row?.revision !== rev ||
+          latest.current.blocked ||
+          data !== latest.current.data
+        )
+          throw Error();
+        if (
+          !(await ask(
+            t,
+            "Заменить библиотеку на устройстве? Сначала скачаем её копию.|Replace the device library? A copy will download first.",
+            "Заменить|Replace",
+          ))
+        )
+          return;
+        if (
+          owner.current !== user ||
+          latest.current.blocked ||
+          data !== latest.current.data
+        )
+          return;
+        const a = document.createElement("a");
+        a.href = URL.createObjectURL(
+          new Blob([JSON.stringify(data)], { type: "application/json" }),
+        );
+        a.download = "Touchline-before-restore.json";
+        a.click();
+        setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+        // The host commit merges partial drafts. Clear absent optional keys on full restore.
+        const cleared = Object.fromEntries(
+          Object.keys(data).map((k) => [k, undefined]),
+        );
+        if (!apply({ ...cleared, ...remote })) throw Error();
+        show(false);
+        msg(t("Библиотека восстановлена|Library restored"));
+        return;
+      }
       msg(
         row
           ? t("Версия|Revision") + " " + row.revision
           : t("Копии пока нет|No backup yet"),
       );
-    } catch {
-      version(null);
+    } catch (error) {
+      if (owner.current !== user) return;
+      clear();
+      const code = (error as { code?: string })?.code;
+      if (code === "23514")
+        return msg(
+          t(
+            "Проверьте формат копии и лимит 5 МБ.|Check backup format and 5 MB limit.",
+          ),
+        );
+      if (["23505", "PGRST116", "40001"].includes(code ?? ""))
+        return msg(
+          t(
+            "Версия изменилась на другом устройстве. Проверьте копию снова.|Changed on another device. Check the backup again.",
+          ),
+        );
+      if (
+        user &&
+        [401, 403].includes((error as { status?: number })?.status ?? 0)
+      )
+        return msg(
+          t(
+            "Сессия истекла. Выйдите и войдите снова.|Session expired. Sign out and sign in again.",
+          ),
+        );
       msg(
         t(
           "Ошибка доступа или версия изменилась. Проверьте подключение и повторите.|Access failed or revision changed. Check connection and retry.",
@@ -149,12 +277,71 @@ export function Cloud({
           enabled={sync}
           toggle={(v) => {
             toggle(v);
-            version(null);
+            clear();
             msg("");
           }}
         />
       )}
       <b>{identity}</b>
+      {!online && (
+        <p role="status">
+          {t(
+            "Нет сети. Продолжайте работу на устройстве.|Offline. Keep working on this device.",
+          )}
+        </p>
+      )}
+      {user && !sync && (
+        <>
+          <p>
+            {blocked
+              ? t("Проверьте локальные изменения|Review local changes")
+              : t("Библиотека на устройстве|Library on this device")}{" "}
+            · {data.own.length} {t("упр.|drills")} · {data.plans.length}{" "}
+            {t("планов|plans")}
+          </p>
+          <p>
+            {rev === null
+              ? t("Облако не проверено|Cloud not checked")
+              : !snapshot
+                ? t("Копии пока нет|No backup yet")
+                : JSON.stringify(snapshot) === JSON.stringify(data)
+                  ? t("Совпадает с проверенной копией|Matches checked backup")
+                  : t("Копии различаются|Copies differ")}
+            {stamp && (
+              <>
+                {" "}
+                · {t("Последняя копия|Last backup")}{" "}
+                {new Date(stamp).toLocaleString()}
+              </>
+            )}
+          </p>
+          {preview && snapshot && (
+            <article>
+              <b>
+                {t("Облачная библиотека|Cloud library")} · v{rev}
+              </b>
+              <p>
+                {snapshot.own.length} {t("упр.|drills")} ·{" "}
+                {snapshot.plans.length} {t("планов|plans")} ·{" "}
+                {snapshot.log.length} {t("занятий|sessions")}
+              </p>
+              <p>{snapshot.draft.title}</p>
+              <ul>
+                {snapshot.plans.slice(0, 3).map((p) => (
+                  <li key={p.id}>{p.title}</li>
+                ))}
+              </ul>
+              <button
+                disabled={blocked || !online}
+                onClick={() => run("replace")}
+              >
+                {t("Заменить библиотеку|Replace library")}
+              </button>
+              <button onClick={() => show(false)}>{t("Отмена|Cancel")}</button>
+            </article>
+          )}
+        </>
+      )}
       {sync && (
         <p>
           {t(
@@ -176,32 +363,49 @@ export function Cloud({
       </p>
       {user ? (
         <div className="tools">
-          <button disabled={sync} onClick={() => run("check")}>
+          <button disabled={sync || !online} onClick={() => run("check")}>
             {t("Проверить|Check")}
           </button>
           <button
-            disabled={blocked || sync || rev === null}
+            disabled={!online || preview || blocked || sync || rev === null}
             onClick={() => run("backup")}
           >
             {t("В облако|Back up")}
           </button>
-          <button disabled={sync || !rev} onClick={() => run("restore")}>
+          <button
+            disabled={!online || blocked || sync || !rev}
+            onClick={() => run("restore")}
+          >
             {t("Восстановить|Restore")}
+          </button>
+          <button
+            disabled={!online || sync || blocked}
+            onClick={() => run("delete")}
+          >
+            {t("Удалить аккаунт|Delete account")}
           </button>
           <button onClick={() => run("logout")}>{t("Выйти|Sign out")}</button>
         </div>
       ) : (
         <>
           <input
+            aria-label="Email"
+            autoComplete="email"
             placeholder="Email"
             type="email"
             value={email}
             onChange={(e) => set(e.target.value)}
           />
-          <button onClick={() => run("signup")}>
+          <button
+            disabled={!online || !email.trim()}
+            onClick={() => run("signup")}
+          >
             {t("Создать аккаунт по почте|Register by email")}
           </button>
-          <button onClick={() => run("login")}>
+          <button
+            disabled={!online || !email.trim()}
+            onClick={() => run("login")}
+          >
             {t("Получить ссылку для входа|Email sign-in link")}
           </button>
         </>

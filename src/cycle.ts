@@ -160,6 +160,7 @@ export function proposeDay(
     date: string;
     load: Load;
     dates: string[];
+    teamId?: string;
     goal: string;
     stock?: Stock;
   },
@@ -182,16 +183,33 @@ export function proposeDay(
   return {
     ...plan,
     date: w.date,
+    teamId: w.teamId,
     goal: w.goal.trim() || plan.goal,
     stock: w.stock,
     micro: { load: w.load, dates: [...w.dates] },
   };
 }
-export function occupied(data: Data, plan: Pick<Plan, "team" | "date">) {
+type GroupRef = Pick<Plan, "team" | "teamId" | "attendance">;
+const nameKey = (s: string) => s.trim().toLowerCase();
+export function sameGroup(data: Data, a: GroupRef, b: GroupRef) {
+  const left = a.attendance?.team ?? a.teamId;
+  const right = b.attendance?.team ?? b.teamId;
+  if (left && right) return left === right;
+  const key = nameKey(a.team);
+  if (!key || key !== nameKey(b.team) || data.retiredTeamNames?.includes(key)) return false;
+  const possible = new Set([left, right].filter(Boolean));
+  for (const group of data.teams ?? []) if (nameKey(group.name) === key) possible.add(group.id);
+  for (const row of data.log) {
+    const id = row.attendance?.team ?? row.teamId;
+    if (id && nameKey(row.team) === key) possible.add(id);
+  }
+  return possible.size <= 1;
+}
+export function occupied(data: Data, plan: GroupRef & Pick<Plan, "date">) {
   return [...data.log, ...data.plans].some(
     (p) =>
       p.date === plan.date &&
-      p.team.trim().toLowerCase() === plan.team.trim().toLowerCase(),
+      sameGroup(data, p, plan),
   );
 }
 export function addWeek(data: Data, proposals: Plan[]) {

@@ -9,6 +9,7 @@ import {
   matchLabel,
   nearby,
   occupied,
+  sameGroup,
   proposeDay,
   suggestLoad,
   weekDays,
@@ -174,7 +175,7 @@ function Week({
   const sessions = (plans: Plan[], d: string) =>
     plans.filter(
       (p) =>
-        p.date === d && p.team.trim().toLowerCase() === group.toLowerCase(),
+        p.date === d && sameGroup(data, p, {team: group, teamId: team.id}),
     );
   const blocks = (p: Plan) =>
     p.blocks
@@ -226,6 +227,7 @@ function Week({
           dates: near(d),
           load: cfg.load ?? recommended(d),
           team: group,
+          teamId: team.id,
           age: team.age,
           players,
           stock,

@@ -140,6 +140,7 @@ const team = z.object({
     .max(60),
 });
 const plan = z.object({
+  teamId: z.string().optional(),
   // Snapshot of the coaching decision. Fixture changes never rewrite a plan.
   micro: z.object({
     load: z.enum(["low", "medium", "high"]),
@@ -190,6 +191,7 @@ const listing = z.object({
 });
 export type Listing = z.infer<typeof listing>;
 const schema = z.object({
+  retiredTeamNames: z.array(z.string()).optional(),
   /** How the coach signs links. */
   author: signature,
   teams: z.array(team).max(50).optional(),

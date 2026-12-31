@@ -97,6 +97,7 @@ export function pack(p: Plan, catalogue: Drill[]) {
     review: __,
     stock: ___,
     attendance: ____,
+    teamId: _teamId,
     credit,
     blocks,
     ...rest
@@ -132,6 +133,7 @@ export function unpack(value: unknown, catalogue: Drill[]): Plan {
     }),
   });
   delete plan.attendance;
+  delete plan.teamId;
   return plan;
 }
 async function through(

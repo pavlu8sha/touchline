@@ -470,6 +470,7 @@ function TeamCard({
               )
             )
               commit({
+                retiredTeamNames: [...new Set([...(data.retiredTeamNames ?? []), g.name.trim().toLowerCase()])],
                 teams: teams.filter((x) => x.id !== g.id),
                 matches: data.matches?.filter((x) => x.team !== g.id),
               });

@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {
-  addWeek,
+  addWeek, sameGroup, occupied,
   matchLabel,
   nearby,
   proposeDay,
@@ -101,4 +101,26 @@ test("preview respects stock, minutes, overrides and history, no duplicates afte
   assert.equal(addWeek(next, [p]), undefined);
   assert.equal(addWeek({ ...next, plans: [] }, [p]), undefined);
   assert.equal(addWeek(data, [p])?.length, 1);
+});
+
+test("weekly report and booking keep the original team after rename and name reuse", () => {
+  const date = "2025-12-01";
+  const a = { ...team, id: "A", name: "U11" };
+  const b = { ...team, id: "B", name: "U10" };
+  const old = { ...fresh().draft, date, team: "U10" };
+  const data = validate({ ...fresh(), teams: [a,b], log: [
+    {...old, attendance: {team:"A", here:[], guests:0, of:0}}
+  ]});
+  const first = {...old, teamId:a.id, team:a.name};
+  const second = {...old, teamId:b.id};
+  assert.equal(sameGroup(data,data.log[0],first),true);
+  assert.equal(sameGroup(data,data.log[0],second),false);
+  assert.equal(occupied(data,first),true);
+  assert.equal(occupied(data,second),false);
+  assert.equal(addWeek(data,[first]),undefined);
+  assert.equal(addWeek(data,[second])?.length,1);
+  assert.equal(sameGroup(data,old,second),false);
+  assert.equal(sameGroup({...data,log:[]},old,second),true);
+  assert.equal(sameGroup({...data,log:[],retiredTeamNames:["u10"]},old,second),false);
+  assert.equal(validate({...data,plans:[first]}).plans[0].teamId,"A");
 });

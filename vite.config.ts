@@ -1,7 +1,8 @@
 import { defineConfig } from "vite";
 import { viteSingleFile } from "vite-plugin-singlefile";
-export default defineConfig({
+/* `--mode file` packs everything into one index.html that opens from a disk. */
+export default defineConfig(({ mode }) => ({
   assetsInclude: ["**/*.glb"],
   base: "./",
-  plugins: [viteSingleFile()],
-});
+  plugins: mode === "file" ? [viteSingleFile()] : [],
+}));

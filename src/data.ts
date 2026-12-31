@@ -2,6 +2,7 @@ import { z } from "zod";
 import { label, review } from "./review.ts";
 import { match } from "./match.ts";
 import { folder } from "./folders.ts";
+import { credit, planCredit, signature } from "./credit.ts";
 import { guides } from "./guides.ts";
 import { drills, difficulty } from "../studio/catalog.js";
 import { decode, readWorkspace } from "../studio/model.js";
@@ -61,6 +62,7 @@ const behaviour = z.object({
   defence: z.enum(["press", "cover", "mark"]),
 });
 const drill = z.object({
+  credit: credit.optional(),
   tactics: z
     .object({
       blue: behaviour,
@@ -138,6 +140,12 @@ const team = z.object({
     .max(60),
 });
 const plan = z.object({
+  teamId: z.string().optional(),
+  // Snapshot of the coaching decision. Fixture changes never rewrite a plan.
+  micro: z.object({
+    load: z.enum(["low", "medium", "high"]),
+    dates: z.array(z.iso.date()).max(2),
+  }).optional(),
   attendance: attendance.optional(),
   method: z
     .object({
@@ -167,6 +175,7 @@ const plan = z.object({
   time: z.int().min(1).max(360),
   goal: z.string(),
   blocks: z.array(block),
+  credit: planCredit.optional(),
   review: z.string(),
   stock: stock.optional(),
 });
@@ -182,6 +191,9 @@ const listing = z.object({
 });
 export type Listing = z.infer<typeof listing>;
 const schema = z.object({
+  retiredTeamNames: z.array(z.string()).optional(),
+  /** How the coach signs links. */
+  author: signature,
   teams: z.array(team).max(50).optional(),
   market: z.array(listing).optional(),
   reviews: z.array(review).optional(),
@@ -359,7 +371,7 @@ export function completed(p: Plan, mins: number[]) {
       .filter((b) => b.min),
   });
 }
-export function inventory(p: Plan) {
+export function inventory(p: Pick<Plan, 'players' | 'blocks'>) {
   const counts = { balls: 0, bibs: 0, cones: 0, goals: 0, dummy: 0, ladder: 0 };
   for (const { exercise: d } of p.blocks) {
     if (!d) continue;
@@ -434,14 +446,29 @@ export function alternatives(d: Drill, p: Plan, list: Drill[], limit = 3) {
     )
     .slice(0, limit);
 }
-export function shortage(p: Plan) {
+/** Only quantities the coach supplied are hard constraints. Omitted is unknown, never zero. */
+export function equipmentStatus(p: Pick<Plan, "players" | "blocks" | "stock">) {
   const need = inventory(p);
-  return stockItems.flatMap((item) => {
+  const lack = stockItems.flatMap((item) => {
     const have = p.stock?.[item];
     return have !== undefined && need[item] > have
       ? [{ item, need: need[item], have }]
       : [];
   });
+  const unknown = stockItems.filter(item => need[item] > 0 && p.stock?.[item] === undefined);
+  return { lack, unknown, need };
+}
+/** One drill on all complete grids. In manual browsing show at least one grid
+ * even if the squad is too small; squad validation remains independent. */
+export function drillEquipment(d: Drill, p: Pick<Plan, "players" | "stock">) {
+  return equipmentStatus({
+    players: Math.max(p.players, d.size),
+    stock: p.stock,
+    blocks: [{ exercise: d, min: d.min, note: "" }],
+  });
+}
+export function shortage(p: Pick<Plan, "players" | "blocks" | "stock">) {
+  return equipmentStatus(p).lack;
 }
 const norm = (s: string) => s.trim().toLowerCase();
 export function lastUsed(log: Plan[], id: string, team: string) {

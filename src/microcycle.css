@@ -1,0 +1,62 @@
+.micro {
+  margin: 1rem 0;
+  overflow-wrap: anywhere;
+}
+.micro :is(summary, label, details, form) {
+  margin-block: 0.75rem;
+}
+.micro label {
+  display: grid;
+  gap: 0.3rem;
+  min-width: 0;
+}
+.micro :is(input:not([type="checkbox"]), select) {
+  width: 100%;
+  min-width: 0;
+  max-width: 100%;
+  box-sizing: border-box;
+}
+.microGrid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(135px, 100%), 1fr));
+  align-items: end;
+  gap: 0.5rem;
+}
+.microDay,
+.microReport article {
+  border-top: 1px solid #9995;
+  padding-block: 0.5rem;
+  break-inside: avoid;
+}
+.microDay > label:first-child {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+.microReport small {
+  display: block;
+}
+.microReport p {
+  margin: 0.3rem 0;
+}
+.microPaper {
+  display: none;
+}
+@media print {
+  @page cycleWeek {
+    size: A4 portrait;
+    margin: 14mm;
+  }
+  body.printMicro #root {
+    display: none !important;
+  }
+  body.printMicro .microPaper {
+    display: block;
+    page: cycleWeek;
+    color: #111;
+    overflow-wrap: anywhere;
+  }
+  .microPaper small {
+    color: #333;
+  }
+}

@@ -1,3 +1,4 @@
+import { Microcycle } from "./Microcycle";
 import { RondoLab } from "./RondoLab";
 import { DuelLab } from "./DuelLab";
 import { kids } from "./kids";
@@ -13,7 +14,6 @@ import { Video } from "./Video";
 import { Welcome } from "./Welcome";
 import { Replay } from "./Replay";
 import { Show } from "./Show";
-import { review66 } from "./review66";
 import { academy } from "./academy";
 import { Month, Workshop } from "./Workshop";
 import { methods, cycle, pathways } from "./cycle";
@@ -68,6 +68,7 @@ import {
   uid,
   completed,
   inventory,
+  drillEquipment,
   total,
   lastUsed,
   type Data,
@@ -95,7 +96,7 @@ import {
   stored,
 } from "./live.ts";
 import { Cloud } from "./Cloud";
-import { Adapt, StockFields, Shortage, describe } from "./Adapt";
+import { Adapt, StockFields, Shortage, DrillEquipment, describe } from "./Adapt";
 const key = "touchline.v2";
 let previous: string | null = null;
 function boot() {
@@ -149,8 +150,8 @@ const labs: [number, string, string][] = [
     "3D: удар, вратарь, защита|3D: shot, keeper, defender",
   ],
 ];
-const pilot = import.meta.env.VITE_COACH_REVIEW === "66" ? review66 : [];
-const catalogue = [...library, ...methods, ...academy, ...fieldwork, ...pilot];
+let pilot: Drill[] = [];
+let catalogue = [...library, ...methods, ...academy, ...fieldwork];
 const route = new URLSearchParams(location.search);
 function App() {
   const [data, set] = useState<Data>(initial ?? fresh()),
@@ -168,6 +169,7 @@ function App() {
     [mode, scope] = useState(0),
     [level, rank] = useState(0),
     [fits, match] = useState(false),
+    [equipmentFits, setEquipmentFits] = useState(false),
     [duration, limit] = useState(0);
   const [spatial, setSpatial] = useState(false),
     [frameIndex, framePick] = useState(0);
@@ -175,9 +177,21 @@ function App() {
     [times, minutes] = useState<number[]>([]),
     [date, day] = useState(today),
     [toast, say] = useState(""),
-    [pending, offer] = useState<Data>(),
+    [pending, setPending] = useState<Data>(),
     [print, preview] = useState<Plan>(),
     [animate, play] = useState(false);
+  // Recovery points are account-bound until explicitly restored. A local JSON
+  // preview is not: switching accounts must not discard an independent file.
+  const pendingToken = useRef(0);
+  const pendingActor = useRef<(() => boolean) | undefined>(undefined);
+  function offer(value: Data | undefined) {
+    pendingToken.current++; pendingActor.current = undefined; setPending(value);
+  }
+  function offerCloud(value: Data, current: () => boolean) {
+    if (!current()) return;
+    pendingToken.current++; pendingActor.current = current; setPending(value);
+  }
+  function invalidateCloudOffer() { if (pendingActor.current) offer(undefined); }
   const popup = useRef<HTMLDialogElement>(null);
   const t = (s: string) => s.split("|")[+en] ?? s;
   const p = data.draft,
@@ -416,6 +430,9 @@ function App() {
   }
   async function restore() {
     if (!pending || fault) return;
+    const token = pendingToken.current, actor = pendingActor.current;
+    const current = () => token === pendingToken.current && (!actor || actor());
+    if (!current()) return;
     if (
       !(await ask(
         t,
@@ -424,6 +441,7 @@ function App() {
       ))
     )
       return;
+    if (!current()) return;
     download(data);
     if (commit(pending)) {
       offer(undefined);
@@ -467,6 +485,7 @@ function App() {
               ),
           )}
         </div>
+        <DrillEquipment d={d} p={p} t={t} />
         <dl className="points">
           {[d.cue, d.easy, d.hard].map(
             (v, i) =>
@@ -548,7 +567,7 @@ function App() {
   const filed = data.folders?.find((f) => f.id === folder);
   useEffect(
     () => more(24),
-    [mode, path, variant, topic, level, duration, query, fits, folder],
+    [mode, path, variant, topic, level, duration, query, fits, equipmentFits, folder, p.stock, p.players],
   );
   const found = list.filter(
     (d) =>
@@ -569,6 +588,7 @@ function App() {
       (!filed || filed.drills.includes(d.id)) &&
       (!topic || d.topic === topic) &&
       (!fits || !warning(d, p)) &&
+      (!equipmentFits || !drillEquipment(d, p).lack.length) &&
       (!level || d.level === level) &&
       (!duration || d.min <= duration) &&
       [d.name, d.goal, d.rules, d.cue, d.easy, d.hard, d.field, topics[d.topic]]
@@ -596,6 +616,7 @@ function App() {
     rank(0);
     limit(0);
     match(false);
+    setEquipmentFits(false);
     openFolder("");
   }
   function inspect(d: Drill) {
@@ -626,6 +647,7 @@ function App() {
               {d.size} <Clock3 />
               {d.min} {min}
             </span>
+            {(p.stock || equipmentFits) && <DrillEquipment d={d} p={p} t={t} />}
             {last.any && (
               <small>
                 {p.team.trim()
@@ -831,7 +853,7 @@ function App() {
         )}
         <div className={sifting ? "tools filters open" : "tools filters"}>
           <button
-            className={level || duration || fits ? "sift on" : "sift"}
+            className={level || duration || fits || equipmentFits ? "sift on" : "sift"}
             aria-expanded={sifting}
             onClick={() => sift(!sifting)}
           >
@@ -870,6 +892,10 @@ function App() {
             />
             {t("Под мой состав|Fits squad")}
           </label>
+          <label className={equipmentFits ? "on" : ""}>
+            <input type="checkbox" checked={equipmentFits} onChange={e => setEquipmentFits(e.target.checked)} />
+            {t("По заданному запасу|Use entered equipment")}
+          </label>
           <small>
             {found.length} {t("упр.|drills")}
           </small>
@@ -877,6 +903,7 @@ function App() {
             {t(compact ? "Крупные карточки|Large cards" : "Компактно|Compact")}
           </button>
         </div>
+        {equipmentFits && <small>{t("Учитываем запас из плана. Пустые поля — запас неизвестен, не ноль.|Uses equipment from your plan. Blank fields mean unknown, not zero.")}</small>}
         <div className={compact ? "cards dense" : "cards"}>
           {found.slice(0, visible).map(card)}
         </div>
@@ -964,7 +991,7 @@ function App() {
               aria-label="Team"
               placeholder={t("Группа|Team")}
               value={p.team}
-              onChange={(e) => draft({ team: e.target.value })}
+              onChange={(e) => draft({ team: e.target.value, teamId: findTeam(teams, e.target.value)?.id, attendance: undefined })}
             />
             <input
               type="date"
@@ -1012,6 +1039,7 @@ function App() {
           choose={(g) =>
             draft({
               team: g.name,
+              teamId: g.id,
               age: g.age,
               ...(g.players.length ? { players: g.players.length } : {}),
               attendance: undefined,
@@ -1347,6 +1375,7 @@ function App() {
                 );
               })}
             </div>
+            <Microcycle {...{ date, data, list, t, commit, open }} />
             <small className="dots legend">
               <i /> {t("план|planned")} <i className="done" />{" "}
               {t("проведено|completed")}
@@ -1919,7 +1948,8 @@ function App() {
               reportCloud={reportCloud}
               data={data}
               t={t}
-              restore={offer}
+              restore={offerCloud}
+              invalidateRestore={invalidateCloudOffer}
               apply={commit}
               blocked={!!modal || !!pending || fault}
             />
@@ -2299,6 +2329,7 @@ function App() {
               const entry = {
                 ...record,
                 attendance: marks,
+                teamId: logged?.id,
                 players: marks
                   ? Math.min(100, Math.max(1, present(marks)))
                   : record.players,
@@ -2316,7 +2347,7 @@ function App() {
               <input
                 required
                 value={record.team}
-                onChange={(e) => log({ ...record, team: e.target.value })}
+                onChange={(e) => log({ ...record, team: e.target.value, teamId: undefined, attendance: undefined })}
               />
             </label>
             <input
@@ -2472,14 +2503,25 @@ function Numeric({
 }
 /* Closing a dialog goes back in history; the browser must not undo our scroll. */
 history.scrollRestoration = "manual";
-createRoot(document.getElementById("root")!).render(
-  route.has("welcome") ||
-    (!route.has("studio") && import.meta.env.VITE_PUBLIC_HOME === "true") ? (
-    <Welcome />
-  ) : (
-    <App />
-  ),
-);
+function mount() {
+  createRoot(document.getElementById("root")!).render(
+    route.has("welcome") ||
+      (!route.has("studio") && import.meta.env.VITE_PUBLIC_HOME === "true") ? (
+      <Welcome />
+    ) : (
+      <App />
+    ),
+  );
+}
+// The review batch is absent from the public bundle, not simply hidden in UI.
+// Vite statically removes this import unless the private build opts in.
+if (import.meta.env.VITE_COACH_REVIEW === "66") {
+  void import("./review66").then(({ review66 }) => {
+    pilot = review66;
+    catalogue = [...catalogue, ...pilot];
+    mount();
+  }, () => mount()); // offline review chunk failure leaves the original catalogue
+} else mount();
 if (
   import.meta.env.PROD &&
   location.protocol !== "file:" &&

@@ -1,7 +1,7 @@
 import {
   type Drill,
   type Plan,
-  stockItems,
+  drillEquipment,
   empty,
   issues,
   lastUsed,
@@ -11,6 +11,7 @@ import {
 /* "Plan in a minute": picks drills for a group, a time and a theme. */
 export type Wish = {
   stock?: Plan["stock"];
+  teamId?: Plan["teamId"];
   age: number;
   players: number;
   time: number;
@@ -102,10 +103,7 @@ export function options(
     if (!suits(d, w.age) || used.has(family(d))) return false;
     if ((w.stock || d.id.startsWith("pilot66-")) && d.size > w.players)
       return false;
-    const groups = Math.floor(w.players / d.size);
-    return stockItems.every(
-      (key) => groups * d[key] <= (w.stock?.[key] ?? Infinity),
-    );
+    return drillEquipment(d, w).lack.length === 0;
   });
   let fits = young.filter((d) =>
     role === "main"
@@ -180,6 +178,7 @@ export function compose(
       players: w.players,
       time: w.time,
       team: w.team,
+      ...(w.teamId ? { teamId: w.teamId } : {}),
       title: t(names[w.topic]) + " · U" + w.age,
       goal: main ? t(main.cue || main.goal) : "",
       blocks,

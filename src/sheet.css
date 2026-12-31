@@ -411,28 +411,42 @@ dialog.print header {
   background: white;
   fill: white;
 }
+.ink .pitch .mown,
+.ink .pitch .shade {
+  fill: none;
+}
 .ink .pitch > g:first-of-type {
   stroke: #88978e;
 }
-.ink .pitch > g[transform],
-.ink .pitch > path,
-.ink .pitch > g path[stroke] {
-  stroke: #0b2432;
+.ink .pitch > path[marker-end],
+.ink .pitch .net {
+  stroke: #0b1d14;
 }
 .ink .pitch marker path {
-  fill: #0b2432;
+  fill: #0b1d14;
 }
 .ink .pitch > rect[stroke] {
+  fill: #f1f1e4;
   stroke: #586431;
 }
-.ink .pitch circle[fill="#143457"] {
-  fill: #143457;
+.ink .pitch [data-piece="goal"] path:not(.net) {
+  fill: none;
+  stroke: #0b1d14;
 }
-.ink .pitch circle[fill="#f46441"] {
-  fill: #fff;
+.ink .pitch .kit {
+  stroke: #0b1d14;
 }
-.ink .pitch circle[fill="#f46441"] + text {
-  fill: #0b2432;
+.ink .pitch .kit.red {
+  fill: white;
+}
+.ink .pitch text.red {
+  fill: #0b1d14;
+}
+.ink .pitch .hole {
+  fill: white;
+}
+.ink .pitch .look {
+  fill: #0b1d1424;
 }
 @media print {
   .v1 {

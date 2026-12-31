@@ -1,10 +1,12 @@
 """Build with VITE_SUPABASE_URL=https://synthetic.invalid and a synthetic publishable key. All API calls intercepted."""
 import json
+import os
 import shutil
 import time
 from playwright.sync_api import sync_playwright
 
 user = {"id":"00000000-0000-4000-8000-000000000001","email":"demo@example.invalid"}
+other_user = {"id":"00000000-0000-4000-8000-000000000002","email":"second@example.invalid"}
 session = {"user":user,"access_token":"fake","refresh_token":"fake","expires_at":int(time.time())+3600}
 db = {}
 records = {}
@@ -13,7 +15,7 @@ def mock(route):
     if req.method=="OPTIONS":
         return route.fulfill(status=204,headers={"access-control-allow-origin":"*","access-control-allow-methods":"POST, GET, PATCH","access-control-allow-headers":"*"})
     if "/auth/v1/user" in req.url:
-        body=user
+        body=other_user if req.headers.get("authorization","").endswith("fake-other") else user
     elif any(key in req.url for key in ("touchline_profiles","touchline_trials","touchline_checkpoints")):
         table=req.url.split("?")[0].split("/")[-1]
         if req.method=="GET":
@@ -33,7 +35,7 @@ def mock(route):
     route.fulfill(json=body,headers={"access-control-allow-origin":"*"})
 
 with sync_playwright() as pw:
-    b=pw.chromium.launch(executable_path=shutil.which("chromium"))
+    b=pw.chromium.launch(executable_path=os.environ.get("CHROMIUM_EXECUTABLE") or shutil.which("chromium"))
     p=b.new_page()
     p.route("https://synthetic.invalid/**",mock)
     p.add_init_script("localStorage.setItem('sb-synthetic-auth-token',"+json.dumps(json.dumps(session))+")")
@@ -92,7 +94,7 @@ with sync_playwright() as pw:
 
 # Registration must opt in to account creation. No email leaves this test.
 with sync_playwright() as pw:
-    b = pw.chromium.launch(executable_path=shutil.which("chromium"))
+    b = pw.chromium.launch(executable_path=os.environ.get("CHROMIUM_EXECUTABLE") or shutil.which("chromium"))
     p = b.new_page()
     p.set_default_timeout(8000)
     calls = []
@@ -112,3 +114,24 @@ with sync_playwright() as pw:
     assert calls==[True,False],calls
     b.close()
     print("Registration PASS")
+
+# Supabase broadcasts a new session from another tab. Both panels must remount.
+with sync_playwright() as pw:
+    b = pw.chromium.launch(executable_path=os.environ.get("CHROMIUM_EXECUTABLE") or shutil.which("chromium"))
+    p = b.new_page()
+    p.set_default_timeout(8000)
+    p.route("https://synthetic.invalid/**", mock)
+    p.add_init_script("localStorage.setItem('sb-synthetic-auth-token',"+json.dumps(json.dumps(session))+")")
+    p.goto("http://127.0.0.1:43228/?studio=1&account=1")
+    field = p.get_by_label("Имя", exact=True)
+    field.fill("Private draft A")
+    other = {**session, "user":other_user, "access_token":"fake-other"}
+    p.evaluate("""s => {
+      localStorage.setItem('sb-synthetic-auth-token', JSON.stringify(s));
+      new BroadcastChannel('sb-synthetic-auth-token').postMessage({event:'SIGNED_IN',session:s});
+    }""",other)
+    p.get_by_text(other["user"]["email"],exact=True).wait_for()
+    assert field.count()==1 and field.input_value()!="Private draft A"
+    assert p.get_by_role("button",name="Включить синхронизацию",exact=True).count()==1
+    b.close()
+    print("Account switch PASS")

@@ -3,8 +3,7 @@ import { Maximize2, Minimize2, Minus, Pause, Play, Plus } from "lucide-react";
 import { Video } from "./Video";
 import type { Drill } from "./data";
 import type { T } from "./Editor";
-import { loadAthlete } from "./athlete";
-import { type Look, scene } from "./scene";
+import type { Look, scene } from "./scene";
 import { playback } from "./spatial";
 
 const stand: Look = { angle: 0, tilt: 38, zoom: 1, paths: true, badges: true };
@@ -29,7 +28,8 @@ export function Replay({
     slider = useRef<HTMLInputElement>(null),
     view = useRef<ReturnType<typeof scene> | null>(null);
   const { seconds, illustration } = useMemo(() => playback(d), [d]);
-  const [failed, fail] = useState(false),
+  const [failed, fail] = useState<"" | "network" | "webgl">(""),
+    [ready, open] = useState(false),
     [look, aim] = useState<Look>(() =>
       d.id === "rondo-3v1"
         ? { ...stand, angle: 12, tilt: 20, zoom: 1.36, badges: false }
@@ -63,8 +63,9 @@ export function Replay({
       frames = 0,
       gone = false,
       stop = () => {};
-    function start() {
-      const engine = scene(el, d);
+    function start(make: typeof scene) {
+      const engine = make(el, d);
+      open(true);
       view.current = engine;
       const resize = new ResizeObserver(() => {
         engine.resize();
@@ -76,7 +77,7 @@ export function Replay({
         dirty.current = true;
       });
       sight.observe(el);
-      const lost = () => fail(true);
+      const lost = () => fail("webgl");
       el.addEventListener("webglcontextlost", lost);
       const loop = (at: number) => {
         id = requestAnimationFrame(loop);
@@ -108,11 +109,15 @@ export function Replay({
         view.current = null;
       };
     }
-    /* Without the model the scene draws simple figures. */
-    loadAthlete()
-      .catch(() => {})
-      .then(() => gone || start())
-      .catch(() => fail(true));
+    import("./stage").then(
+      ({ loadAthlete, scene }) =>
+        /* Without the model the scene draws simple figures. */
+        loadAthlete()
+          .catch(() => {})
+          .then(() => gone || start(scene))
+          .catch(() => fail("webgl")),
+      () => gone || fail("network"),
+    );
     return () => {
       gone = true;
       stop();
@@ -162,7 +167,9 @@ export function Replay({
     return (
       <p role="alert">
         {t(
-          "Браузер не открыл WebGL 2. Переключитесь на схему 2D.|WebGL 2 unavailable. Switch back to 2D.",
+          failed === "network"
+            ? "3D не загрузилось. Проверьте интернет и обновите страницу.|3D did not load. Check the connection and refresh the page."
+            : "Браузер не открыл WebGL 2. Переключитесь на схему 2D.|WebGL 2 unavailable. Switch back to 2D.",
         )}
       </p>
     );
@@ -297,6 +304,11 @@ export function Replay({
             held.current = false;
           }}
         />
+        {!ready && (
+          <p className="whose" role="status">
+            {t("Загружаем 3D…|Loading 3D…")}
+          </p>
+        )}
         {look.eyes && (
           <p className="whose" role="status">
             {t(

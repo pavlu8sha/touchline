@@ -22,6 +22,7 @@ import {
   turnout,
 } from "./teams.ts";
 import { ask } from "./ask";
+import { DrillEquipment, Shortage } from "./Adapt";
 import type { T } from "./Editor";
 
 export function RollCall({
@@ -136,6 +137,7 @@ export function Roll({
                 {d.size <= count &&
                   " · " + t("ждут|waiting") + " " + issues(d, next).spare}
               </small>
+              <DrillEquipment d={d} p={next} t={t} />
               <div className="tools">
                 <button
                   type="button"
@@ -151,7 +153,7 @@ export function Roll({
                     aria-pressed={a.id === swaps[i]}
                     onClick={() => swap({ ...swaps, [i]: a.id })}
                   >
-                    {t(a.name)} · {a.size}
+                    <span>{t(a.name)} · {a.size}<DrillEquipment d={a} p={next} t={t} /></span>
                   </button>
                 ))}
               </div>
@@ -159,6 +161,8 @@ export function Roll({
           ))}
         </section>
       )}
+      {!!count && <Shortage q={result()} t={t} />}
+      {!!count && result().blocks.filter(b => b.exercise && b.exercise.size > count).map((b,i) => <DrillEquipment key={i} d={b.exercise!} p={next} t={t} />)}
       <div className="actions">
         <button
           className="lime"
@@ -470,6 +474,7 @@ function TeamCard({
               )
             )
               commit({
+                retiredTeamNames: [...new Set([...(data.retiredTeamNames ?? []), g.name.trim().toLowerCase()])],
                 teams: teams.filter((x) => x.id !== g.id),
                 matches: data.matches?.filter((x) => x.team !== g.id),
               });

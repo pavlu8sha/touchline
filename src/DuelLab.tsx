@@ -111,7 +111,7 @@ export function DuelLab({
           )}
           <p>
             {t(
-              "3 игрока · 24 × 18 м · 10 мин. Вратарь в жёлтом. Учебная модель для сравнения решений.|3 players · 24 × 18 m · 10 min. Keeper in yellow. A training model for comparing decisions.",
+              "3 игрока · 24 × 18 м · 10 мин. Вратарь в оранжевом. Учебная модель для сравнения решений.|3 players · 24 × 18 m · 10 min. Keeper in orange. A training model for comparing decisions.",
             )}
           </p>
           <div className="tools">

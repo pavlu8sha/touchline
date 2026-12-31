@@ -32,7 +32,7 @@
   }
   input[type="file"] {
     padding: 8px;
-    background: #f7faf8;
+    background: #f3f5ee;
     border-style: dashed;
     border-color: #b9cbc4;
     font-size: 13px;
@@ -135,7 +135,7 @@
   }
   .card .plus.used {
     background: var(--ink);
-    color: var(--lime);
+    color: white;
   }
   .empty {
     padding: 40px 20px;
@@ -167,10 +167,10 @@
     background: #2c9470;
   }
   .week .active .dots i {
-    border-color: var(--lime);
+    border-color: white;
   }
   .week .active .dots .done {
-    background: var(--lime);
+    background: var(--accent);
   }
   .legend {
     justify-content: flex-start;
@@ -211,7 +211,7 @@
     padding: 10px;
     border: 1px solid var(--edge);
     border-radius: 16px;
-    background: #fbfdfc;
+    background: #ffffff;
   }
   .blockHead {
     display: grid;
@@ -275,7 +275,7 @@
     padding: 7px 9px;
     font-size: 13px;
     border-color: transparent;
-    background: #eff5f2;
+    background: #f3f5ee;
   }
   .block > input {
     font-weight: 650;
@@ -324,7 +324,7 @@
     padding: 0;
     border-radius: 50%;
     border: 0;
-    background: #edf3f0;
+    background: #eef1e8;
   }
   /* Its own toolbar sticks instead, see sheet.css. */
   dialog.print > header {
@@ -380,7 +380,7 @@
   .points > div {
     padding: 12px 14px;
     border-radius: 14px;
-    background: #f1f6f4;
+    background: #f3f5ee;
   }
   .points dt {
     font-size: 12px;
@@ -421,7 +421,7 @@
     font-weight: 750;
   }
   .editor button[aria-pressed="true"] {
-    color: var(--lime);
+    color: white;
     background: var(--ink);
     border-color: var(--ink);
   }
@@ -433,7 +433,7 @@
     height: auto;
     aspect-ratio: 1;
     background: none;
-    border: 2px solid var(--lime);
+    border: 2px solid white;
     box-shadow: 0 0 0 1px #0b302680;
     pointer-events: none;
   }
@@ -516,7 +516,7 @@
     flex: none;
     margin: -8px -6px -8px 0;
     padding: 8px 10px;
-    color: var(--lime);
+    color: white;
     background: none;
     border: 0;
     font-weight: 750;
@@ -557,12 +557,49 @@
   .quick b {
     display: block;
     font-size: 16px;
-    color: var(--lime);
+    color: white;
   }
   .quick svg:first-child {
     width: 24px;
     height: 24px;
-    color: var(--lime);
+    color: white;
+  }
+
+  /* Live 3D scenes above the catalogue */
+  .labs {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+    gap: 10px;
+  }
+  .labs button {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    min-width: 0;
+    padding: 12px;
+    border-radius: 16px;
+    text-align: left;
+  }
+  .labs button svg:first-child {
+    flex: none;
+    width: 34px;
+    height: 34px;
+    padding: 9px;
+    border-radius: 50%;
+    color: var(--on);
+    background: var(--accent);
+  }
+  .labs span {
+    min-width: 0;
+    font-size: 12px;
+    font-weight: 500;
+    line-height: 1.35;
+    color: var(--muted);
+  }
+  .labs b {
+    display: block;
+    font-size: 14px;
+    color: var(--ink);
   }
 
   /* Teams and attendance */
@@ -658,7 +695,7 @@
     margin: 6px 0 12px;
   }
   .uneven button[aria-pressed="true"] {
-    color: var(--lime);
+    color: white;
     background: var(--ink);
   }
   .rollCall .actions button,
@@ -745,7 +782,7 @@
     padding: 10px 6px 6px;
     border-radius: 16px;
     text-align: center;
-    background: #f1f6f4;
+    background: #f3f5ee;
   }
   .wish > div > div {
     display: flex;
@@ -803,13 +840,35 @@
     padding: 0;
     justify-content: center;
     border: 0;
-    background: #f1f6f4;
+    background: #f3f5ee;
   }
 
   /* Shared plan */
   .shareBox input {
     width: 100%;
     color: var(--muted);
+  }
+  .shareBox label {
+    display: grid;
+    gap: 6px;
+  }
+  .shareBox .check {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    min-height: 44px;
+  }
+  .shareBox .check input {
+    flex: none;
+    width: 20px;
+    min-height: 0;
+    height: 20px;
+  }
+  .origin {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 2px 16px;
+    font-size: 14px;
   }
   .shared article {
     display: grid;
@@ -829,7 +888,7 @@
     padding: 10px 14px;
     border-radius: 14px;
     font-weight: 700;
-    background: #eefbd0;
+    background: #e6f1e9;
   }
   .shared .note {
     white-space: pre-wrap;
@@ -914,7 +973,7 @@
     padding: 12px 14px;
     border-radius: 14px;
     font-weight: 700;
-    background: #eefbd0;
+    background: #e6f1e9;
   }
   .session .note {
     white-space: pre-wrap;
@@ -1012,6 +1071,27 @@
 }
 
 @media screen and (max-width: 760px) {
+  /* Scene shortcuts swipe in one row, so the pitch stays on screen. */
+  .rondoLab .tools,
+  .goalLab .tools {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+  .rondoLab .tools button,
+  .goalLab .tools button {
+    flex: none;
+  }
+  .goalLab h2 {
+    margin: 14px 0 6px;
+  }
+  .goalLab > p {
+    margin-bottom: 12px;
+  }
+  .cinema .beats span {
+    flex: none;
+  }
+
   input,
   select,
   textarea,
@@ -1053,7 +1133,7 @@
     gap: 6px;
     padding: 12px;
     border-radius: 22px;
-    background: #112f33;
+    background: #0f2a1b;
     box-shadow: 0 20px 50px #07151066;
     animation: rise 0.2s ease-out;
   }
@@ -1149,14 +1229,14 @@
     height: 22px;
   }
   .tabButton.current {
-    color: #0c5a43;
+    color: #0b1d14;
   }
   .mobile .planTab {
     gap: 0;
     margin: 0 4px;
     border-radius: 18px;
-    color: #142c16;
-    background: var(--lime);
+    color: var(--on);
+    background: var(--accent);
   }
   .planTab b {
     font-size: 19px;
@@ -1168,7 +1248,7 @@
     color: inherit;
   }
   .mobile .planTab.current {
-    color: var(--lime);
+    color: white;
     background: var(--ink);
   }
 
@@ -1286,7 +1366,7 @@
   }
   .palette button[aria-pressed="false"] {
     border-color: transparent;
-    background: #f1f6f4;
+    background: #f3f5ee;
   }
   .actions {
     bottom: calc(-1 * max(16px, env(safe-area-inset-bottom)));
@@ -1313,7 +1393,7 @@
     min-height: 46px;
     text-align: left;
     font-weight: 650;
-    background: #f1f6f4;
+    background: #f3f5ee;
     border-color: transparent;
   }
   .settings span {
@@ -1372,7 +1452,7 @@
     gap: 0;
     padding: 4px 14px;
     border-radius: 14px;
-    background: #f1f6f4;
+    background: #f3f5ee;
   }
   .points > div {
     display: grid;
@@ -1434,8 +1514,8 @@
 }
 .goalControls {
   padding: 16px;
-  background: #f2f6f3;
-  color: #123433;
+  background: #f3f5ee;
+  color: #0b1d14;
   border-radius: 16px;
 }
 .goalControls label,
@@ -1454,11 +1534,10 @@
   margin-top: 6px;
 }
 .goalLab .tools {
-  flex-wrap: wrap;
   gap: 6px;
 }
 .goalLab button[aria-pressed="true"] {
-  background: #103335;
+  background: #0b1d14;
   color: white;
 }
 @media (max-width: 1100px) {
@@ -1468,8 +1547,8 @@
 }
 .teamPlay {
   padding: 12px;
-  background: #f0f5f3;
-  color: #123433;
+  background: #f3f5ee;
+  color: #0b1d14;
   border-radius: 14px;
   min-width: 0;
 }
@@ -1532,4 +1611,10 @@
   .teamPlay .sides {
     grid-template-columns: 1fr;
   }
+}
+
+@media screen {
+  .equipmentHint { display: block; white-space: normal; overflow-wrap: anywhere; line-height: 1.3; }
+  .card .equipmentHint { margin-top: 6px; }
+  .uneven .tools button > span { min-width: 0; overflow-wrap: anywhere; }
 }

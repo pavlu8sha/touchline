@@ -14,8 +14,10 @@ export function Sync({
   toggle,
   blocked,
   reportCloud,
+  currentActor,
 }: {
   reportCloud: (s: string) => void;
+  currentActor: () => boolean;
   data: Data;
   user: string;
   db: SupabaseClient;
@@ -37,27 +39,29 @@ export function Sync({
     dirty && status === "Синхронизировано|Synced"
       ? "Ожидает отправки|Pending upload"
       : status;
-  useEffect(() => reportCloud(message), [message, reportCloud]);
+  useEffect(() => { if (currentActor()) reportCloud(message); }, [message, reportCloud, currentActor]);
 
   useEffect(() => {
-    if (!enabled) return;
+    if (!enabled || !currentActor()) return;
     let active = true,
       timer = 0;
+    const current = () => active && currentActor();
     const tick = async () => {
       try {
+        if (!current()) return;
         if (latest.current.blocked) {
           set("Ожидание закрытия редактора|Waiting for editor to close");
           return;
         }
         const { data: auth, error: err } = await db.auth.getUser();
-        if (!active) return;
+        if (!current()) return;
         if (err || auth.user?.id !== user) throw Error();
         const { data: row, error } = await db
           .from("touchline_backups")
           .select("revision,payload")
           .eq("owner", user)
           .maybeSingle();
-        if (!active || latest.current.blocked) return;
+        if (!current() || latest.current.blocked) return;
         if (error) throw error;
         const local = latest.current.data;
         const action = decide(base.current, local, row);
@@ -69,6 +73,7 @@ export function Sync({
           return;
         }
         let saved = local;
+        if (!current()) return;
         if (action === "pull") {
           saved = validate(row!.payload);
           if (!latest.current.apply(saved)) {
@@ -77,6 +82,7 @@ export function Sync({
             return;
           }
         }
+        if (!current()) return;
         if (action === "push") {
           const table = db.from("touchline_backups");
           const { error } = await (
@@ -89,19 +95,19 @@ export function Sync({
           )
             .select("revision")
             .single();
-          if (!active) return;
+          if (!current()) return;
           if (error) throw error;
         }
         base.current = JSON.stringify(validate(saved));
         setRevision(row?.revision ?? 0);
         set("Синхронизировано|Synced");
       } catch {
-        if (active)
+        if (current())
           set(
             "Ошибка связи или версии. Повтор через 15 секунд.|Connection or version error. Retrying in 15 seconds.",
           );
       } finally {
-        if (active) timer = window.setTimeout(tick, 15000);
+        if (current()) timer = window.setTimeout(tick, 15000);
       }
     };
     void tick();
@@ -109,7 +115,7 @@ export function Sync({
       active = false;
       clearTimeout(timer);
     };
-  }, [enabled, user, db, retry]);
+  }, [enabled, user, db, retry, currentActor]);
   return (
     <section className="workshop">
       <b>{t("Синхронизация устройств|Device sync")}</b>
@@ -121,6 +127,7 @@ export function Sync({
       <div className="tools">
         <button
           onClick={async () => {
+            if (!currentActor()) return;
             if (
               !enabled &&
               !(await ask(
@@ -130,6 +137,7 @@ export function Sync({
               ))
             )
               return;
+            if (!currentActor()) return;
             base.current = null;
             set(enabled ? "Остановлено|Stopped" : "Проверка…|Checking…");
             toggle(!enabled);

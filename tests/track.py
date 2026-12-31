@@ -86,7 +86,7 @@ with sync_playwright() as pw:
     p.wait_for_selector("dialog[open] .editor")
     expect(p.locator(".frameBar button")).to_have_count(5 + 2)
     click("Перенос")
-    spot = p.locator(".board g[transform] circle").first.bounding_box()
+    spot = p.locator(".board g[data-piece] .kit").first.bounding_box()
     p.mouse.click(spot["x"] + spot["width"] / 2, spot["y"] + spot["height"] / 2)
     click("Обзор игрока")
     p.get_by_label("Куда смотрит").fill("40")

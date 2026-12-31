@@ -272,7 +272,7 @@ export function Cloud({
       <legend>{t("Облако|Cloud")}</legend>
       {user && (
         <Sync
-          key={user}
+          key={`sync-${user}`}
           {...{ db, user, data, t, apply, blocked, reportCloud }}
           enabled={sync}
           toggle={(v) => {
@@ -351,7 +351,7 @@ export function Cloud({
       )}
       {user && (
         <Profile
-          key={user}
+          key={`profile-${user}`}
           {...{ user, db, data, t, restore }}
           blocked={blocked || sync}
         />

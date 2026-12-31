@@ -112,3 +112,24 @@ with sync_playwright() as pw:
     assert calls==[True,False],calls
     b.close()
     print("Registration PASS")
+
+# Supabase broadcasts a new session from another tab. Both panels must remount.
+with sync_playwright() as pw:
+    b = pw.chromium.launch(executable_path=shutil.which("chromium"))
+    p = b.new_page()
+    p.set_default_timeout(8000)
+    p.route("https://synthetic.invalid/**", mock)
+    p.add_init_script("localStorage.setItem('sb-synthetic-auth-token',"+json.dumps(json.dumps(session))+")")
+    p.goto("http://127.0.0.1:43228/?studio=1&account=1")
+    field = p.get_by_label("Имя", exact=True)
+    field.fill("Private draft A")
+    other = {**session, "user":{"id":"00000000-0000-4000-8000-000000000002","email":"second@example.invalid"}}
+    p.evaluate("""s => {
+      localStorage.setItem('sb-synthetic-auth-token', JSON.stringify(s));
+      new BroadcastChannel('sb-synthetic-auth-token').postMessage({event:'SIGNED_IN',session:s});
+    }""",other)
+    p.get_by_text(other["user"]["email"],exact=True).wait_for()
+    assert field.count()==1 and field.input_value()!="Private draft A"
+    assert p.get_by_role("button",name="Включить синхронизацию",exact=True).count()==1
+    b.close()
+    print("Account switch PASS")

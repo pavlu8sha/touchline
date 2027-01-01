@@ -81,7 +81,7 @@ import { Field, Motion } from "./Field";
 import { Editor } from "./Editor";
 import { Compose } from "./Compose";
 import { Roll, RollCall, TeamPicker, Teams } from "./Teams";
-import { findTeam, present, rollFor } from "./teams.ts";
+import { planTeam, unavailableTeam, selectTeam, present, rollFor } from "./teams.ts";
 import { Origin, Shared, SharedDrill, ShareDrill, ShareLink } from "./Share";
 import { derive, locked, taken } from "./credit.ts";
 import { decode, decodeDrill, drillMark, mark } from "./share.ts";
@@ -929,7 +929,7 @@ function App() {
     );
   }
   const teams = data.teams ?? [],
-    squadOf = (q: Plan) => findTeam(teams, q.team);
+    squadOf = (q: Plan) => planTeam(data, q);
   const logged = modal === "log" ? squadOf(record) : undefined,
     rolled = logged?.players.length ? logged : undefined;
   function rail() {
@@ -990,8 +990,9 @@ function App() {
             <input
               aria-label="Team"
               placeholder={t("Группа|Team")}
-              value={p.team}
-              onChange={(e) => draft({ team: e.target.value, teamId: findTeam(teams, e.target.value)?.id, attendance: undefined })}
+              value={squadOf(p)?.name ?? p.team}
+              readOnly={!!(p.teamId || p.attendance)}
+              onChange={(e) => draft({ team: e.target.value })}
             />
             <input
               type="date"
@@ -1036,15 +1037,9 @@ function App() {
           teams={teams}
           p={p}
           t={t}
-          choose={(g) =>
-            draft({
-              team: g.name,
-              teamId: g.id,
-              age: g.age,
-              ...(g.players.length ? { players: g.players.length } : {}),
-              attendance: undefined,
-            })
-          }
+          team={squadOf(p)}
+          unavailable={unavailableTeam(data, p)}
+          choose={(g) => draft(selectTeam(p, g))}
           roll={() => show("roll")}
           manage={() => navigate(8)}
         />
@@ -2329,7 +2324,8 @@ function App() {
               const entry = {
                 ...record,
                 attendance: marks,
-                teamId: logged?.id,
+                teamId: record.attendance?.team ?? record.teamId ?? logged?.id,
+                team: logged?.name ?? record.team,
                 players: marks
                   ? Math.min(100, Math.max(1, present(marks)))
                   : record.players,
@@ -2346,10 +2342,21 @@ function App() {
               {t("Группа|Group")}
               <input
                 required
-                value={record.team}
+                readOnly={!!(record.teamId || record.attendance)}
+                value={logged?.name ?? record.team}
                 onChange={(e) => log({ ...record, team: e.target.value, teamId: undefined, attendance: undefined })}
               />
             </label>
+            {unavailableTeam(data, record) && <p role="status">{t("Группа недоступна. Без нового выбора сохранится прежняя группа.|Team unavailable. Keep the original team or select another.")}</p>}
+            {teams.length > 0 && <select aria-label={t("Выбрать группу|Select team")}
+              value={logged?.id ?? ""}
+              onChange={e => {
+                const g = teams.find(x => x.id === e.target.value);
+                if (g) log(selectTeam(record, g));
+              }}>
+              <option disabled value="">{t("Выбрать группу|Select team")}</option>
+              {teams.map(g => <option value={g.id} key={g.id}>{g.name}</option>)}
+            </select>}
             <input
               required
               type="date"

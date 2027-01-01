@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import {
   better,
   findTeam,
+  planTeam, selectTeam, unavailableTeam,
   present,
   readNames,
   renameTeam,
@@ -132,4 +133,25 @@ test("better drills leave fewer players waiting and do not repeat", () => {
         assert.ok(!p.blocks.some((x) => x.exercise?.id === a.id));
       }
     }
+});
+
+test("deleted or renamed team cannot silently pass its plan or marks to a namesake", () => {
+  const original = { ...entry("2026-01-01", ["a"]), teamId: team.id, team: team.name };
+  const blue = { ...team, name: "U10 Blue" };
+  const other = { ...team, id: "new", players: [{id:"z",name:"Z"}] };
+  const data = validate({ ...fresh(), teams: [blue, other], log: [original], retiredTeamNames:["u10"] });
+  const after = { ...data, teams: [other] };
+  assert.equal(planTeam(data, original)?.id, team.id);
+  assert.equal(planTeam(after, original), undefined);
+  assert.ok(unavailableTeam(after, original));
+  assert.equal(planTeam(after, {...original, attendance:undefined}), undefined);
+  assert.equal(planTeam(after, {...original, teamId:other.id}), undefined);
+  const legacy = { ...empty(), team:"U10" };
+  assert.equal(planTeam(after, legacy), undefined);
+  assert.equal(planTeam({...fresh(), teams:[other]}, legacy)?.id, other.id);
+  const chosen = selectTeam(original, other);
+  assert.equal(chosen.teamId, other.id);
+  assert.equal(chosen.attendance, undefined);
+  assert.equal(planTeam(after, chosen)?.players[0].id, "z");
+  assert.equal(after.log[0].attendance?.team, team.id);
 });

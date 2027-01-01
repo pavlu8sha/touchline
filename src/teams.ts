@@ -1,3 +1,4 @@
+import { sameGroup } from "./cycle.ts";
 import {
   type Attendance,
   type Data,
@@ -14,6 +15,27 @@ import { family } from "./compose.ts";
 const norm = (s: string) => s.trim().toLowerCase();
 export const findTeam = (teams: Team[], name: string) =>
   name.trim() ? teams.find((g) => norm(g.name) === norm(name)) : undefined;
+export function planTeam(data: Data, plan: Plan) {
+  const id = plan.attendance?.team ?? plan.teamId;
+  if (id !== undefined) return data.teams?.find(team => team.id === id);
+  const team = findTeam(data.teams ?? [], plan.team);
+  return team && sameGroup(data, plan, { team: team.name, teamId: team.id })
+    ? team : undefined;
+}
+
+export function selectTeam(plan: Plan, team: Team): Plan {
+  return {
+    ...plan, team: team.name, teamId: team.id, age: team.age,
+    players: team.players.length || plan.players,
+    attendance: plan.attendance?.team === team.id ? plan.attendance : undefined,
+  };
+}
+
+export function unavailableTeam(data: Data, plan: Plan) {
+  return !planTeam(data, plan) && !!(plan.attendance || plan.teamId ||
+    findTeam(data.teams ?? [], plan.team) || data.retiredTeamNames?.includes(norm(plan.team)));
+}
+
 /** One player per line; commas work too, since lists get pasted from chats. */
 export const readNames = (text: string) =>
   text
@@ -79,7 +101,7 @@ export function renameTeam(data: Data, id: string, name: string) {
   const old = data.teams?.find((g) => g.id === id);
   if (!old) return {};
   const move = (q: Plan) =>
-    (q.teamId ? q.teamId === id : norm(q.team) === norm(old.name)) ? { ...q, teamId: id, team: name } : q;
+    planTeam(data, q)?.id === id ? { ...q, teamId: id, team: name } : q;
   return {
     retiredTeamNames: [...new Set([...(data.retiredTeamNames ?? []), norm(old.name)])],
     teams: data.teams!.map((g) => (g.id === id ? { ...g, name } : g)),

@@ -490,7 +490,7 @@ function TeamCard({
 
 /** The team line in the plan: pick a saved team, then mark who came. */
 export function TeamPicker({
-  teams,
+  teams, team, unavailable,
   p,
   t,
   choose,
@@ -498,16 +498,19 @@ export function TeamPicker({
   manage,
 }: {
   teams: Team[];
+  team?: Team;
+  unavailable: boolean;
   p: Plan;
   t: T;
   choose: (g: Team) => void;
   roll: () => void;
   manage: () => void;
 }) {
-  const team = findTeam(teams, p.team);
+
   const a = team && p.attendance?.team === team.id ? p.attendance : undefined;
   return (
     <div className="teamPicker">
+      {unavailable && <small role="status">{t("Группа недоступна. Для смены выберите группу вручную.|Team unavailable. Select a team to reassign.")}</small>}
       {teams.length > 0 && !(team && teams.length === 1) && (
         <div className="tools">
           {teams.map((g) => (

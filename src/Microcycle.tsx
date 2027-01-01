@@ -25,7 +25,7 @@ import {
   type Team,
 } from "./data";
 import { newMatch } from "./match";
-import { findTeam } from "./teams";
+import { findTeam, planTeam, unavailableTeam } from "./teams";
 import "./microcycle.css";
 
 type Props = {
@@ -41,7 +41,7 @@ export function Microcycle(props: Props) {
   const { data, date, t, commit } = props;
   const teams = data.teams ?? [];
   const [id, choose] = useState(
-    findTeam(teams, data.draft.team)?.id ?? teams[0]?.id,
+    planTeam(data, data.draft)?.id ?? (unavailableTeam(data, data.draft) ? "" : teams[0]?.id),
   );
   const team = teams.find((x) => x.id === id);
   const [expanded, expand] = useState(false);

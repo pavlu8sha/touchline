@@ -415,7 +415,7 @@ function Week({
         </details>
         {days.map((d) => {
           const cfg = selected[d];
-          const taken = occupied(data, { date: d, team: group });
+          const taken = occupied(data, { date: d, team: group, teamId: team.id });
           return (
             <div key={d} className="microDay">
               <label>

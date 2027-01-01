@@ -117,6 +117,9 @@ test("weekly report and booking keep the original team after rename and name reu
   assert.equal(sameGroup(data,data.log[0],second),false);
   assert.equal(occupied(data,first),true);
   assert.equal(occupied(data,second),false);
+  const planned = { ...data, log: [], plans: [first] };
+  assert.equal(occupied(planned, { date, team: a.name, teamId: a.id }), true);
+  assert.equal(occupied(planned, { date, team: b.name, teamId: b.id }), false);
   assert.equal(addWeek(data,[first]),undefined);
   assert.equal(addWeek(data,[second])?.length,1);
   assert.equal(sameGroup(data,old,second),false);
